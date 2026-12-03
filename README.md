@@ -4,6 +4,11 @@
 
 CareerPilot AI is a full-stack application for personalized job discovery. It parses and verifies a candidate's resume, searches multiple job sources, analyzes job descriptions, ranks roles against the candidate profile, and explains why each role is a match. A human review step keeps the candidate in control: users can approve results or refine the search and run another iteration.
 
+## Live links
+
+- **AWS deployment:** [http://3.80.135.105](http://3.80.135.105)
+- **Working demo video:** [Watch the demo](https://drive.google.com/drive/folders/1elkRcHBnzwvFR42Pb4jnlZGSO2hOlEZ0?usp=drive_link)
+
 ## Why this project stands out
 
 - **Agentic workflow:** LangGraph coordinates role expansion, job search, job-description analysis, matching, explanations, and human review.
