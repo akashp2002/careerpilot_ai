@@ -1,5 +1,7 @@
-# Ignore backend environment file
+```gitignore
+# Environment files
 backend/.env
+.env
 
 # Node modules
 frontend/node_modules/
@@ -14,7 +16,15 @@ backend/dist/
 
 # Python cache
 **/__pycache__/
-*.pyc
+*.py[cod]
+
+# LangGraph runtime and checkpoints
+backend/.langgraph_api/
 
 # Local user uploads
 backend/uploads/
+
+# Virtual environments
+venv/
+.venv/
+```
