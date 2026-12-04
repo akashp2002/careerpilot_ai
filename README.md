@@ -6,7 +6,7 @@ CareerPilot AI is a full-stack application for personalized job discovery. It pa
 
 ## Live links
 
-- **AWS deployment:** [http://3.80.135.105](http://3.80.135.105)
+- **AWS deployment:** [https://ai-careerpilot.duckdns.org/login](https://ai-careerpilot.duckdns.org/login)
 - **Working demo video:** [Watch the demo](https://drive.google.com/drive/folders/1elkRcHBnzwvFR42Pb4jnlZGSO2hOlEZ0?usp=drive_link)
 
 ## Why this project stands out
