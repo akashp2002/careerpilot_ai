@@ -24,6 +24,12 @@ def hitl_node(state: GraphState) -> GraphState:
     if not feedback.get("approved") and "updated_preferences" in feedback:
         state["preferences"] = {**state["preferences"], **feedback["updated_preferences"]}
         state["iteration"] = state.get("iteration", 0) + 1
+        state["search_log"] = [*(state.get("search_log") or []), {
+            "step": "feedback",
+            "round": state.get("search_round", 0),
+            "message": feedback.get("message") or "",
+            "changed": sorted(feedback["updated_preferences"]),
+        }]
 
     logger.debug("HITL feedback applied: approved=%s iteration=%s", feedback.get("approved"), state.get("iteration"))
 

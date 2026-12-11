@@ -35,11 +35,12 @@
   box-shadow: var(--shadow);
 }
 
-.refine-fields {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 14px;
+.refine-panel .text-input {
+  width: 100%;
+}
+
+.refine-panel .submit-btn {
+  margin-top: 14px;
 }
 
 .text-input {
@@ -76,4 +77,40 @@
   max-width: 360px;
   margin: 0 auto;
   padding: 14px 20px;
+}
+.refine-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+
+.refine-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.refine-suggestion {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.refine-suggestion:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.assistant-reply {
+  margin-bottom: 16px;
+  padding: 11px 14px;
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  border-top-left-radius: 4px;
+  font-size: 14px;
 }

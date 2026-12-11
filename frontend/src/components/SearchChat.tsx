@@ -1,0 +1,177 @@
+import { useEffect, useRef, useState } from "react";
+import { chatJobSearch, followJobSearch, searchErrorMessage } from "../api/jobsApi";
+import type { ChatTurn, JobSearchResponse } from "../api/types";
+import "./SearchChat.css";
+
+const MAX_MESSAGE_LENGTH = 600;
+
+interface ChatMessage {
+  id: number;
+  role: "user" | "assistant";
+  text: string;
+  tone?: "error";
+  /** Live steps of a running search, shown under the assistant's message */
+  steps?: string[];
+  running?: boolean;
+}
+
+interface SearchChatProps {
+  skills: string[];
+  onSessionStarted: (sessionId: string) => void;
+  onComplete: (result: JobSearchResponse) => void;
+}
+
+function suggestionsFor(skills: string[]): string[] {
+  const top = skills[0];
+  return [
+    "Jobs that fit my profile, in my city or remote",
+    top ? `${top} roles in Bangalore or Pune, at least 8 LPA` : "Backend roles in Bangalore, at least 8 LPA",
+    "Entry-level data analyst roles anywhere in India, no sales jobs",
+  ];
+}
+
+/**
+ * Conversational job search: the user describes what they want, the
+ * assistant asks for anything missing, then plans and runs the search,
+ * narrating each step as it happens.
+ */
+export default function SearchChat({ skills, onSessionStarted, onComplete }: SearchChatProps) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const nextId = useRef(1);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [messages]);
+
+  const add = (message: Omit<ChatMessage, "id">): number => {
+    const id = nextId.current++;
+    setMessages((current) => [...current, { ...message, id }]);
+    return id;
+  };
+
+  const update = (id: number, change: (m: ChatMessage) => ChatMessage) => {
+    setMessages((current) => current.map((m) => (m.id === id ? change(m) : m)));
+  };
+
+  const send = async (text: string) => {
+    const message = text.trim();
+    if (!message || busy) return;
+
+    // The conversation so far, for context: what was asked and answered
+    const history: ChatTurn[] = messages
+      .filter((m) => m.tone !== "error")
+      .map((m) => ({ role: m.role, content: m.text }));
+
+    setDraft("");
+    setBusy(true);
+    add({ role: "user", text: message });
+    const thinkingId = add({ role: "assistant", text: "Reading your request…", running: true });
+
+    try {
+      const answer = await chatJobSearch(message, history);
+      if (answer.type === "clarify" || !answer.session_id) {
+        update(thinkingId, (m) => ({ ...m, text: answer.reply, running: false }));
+        setBusy(false);
+        return;
+      }
+
+      onSessionStarted(answer.session_id);
+      update(thinkingId, (m) => ({ ...m, text: answer.reply, steps: [] }));
+      const result = await followJobSearch(answer.session_id, (progress) =>
+        update(thinkingId, (m) => ({ ...m, steps: [...(m.steps ?? []), progress.message] }))
+      );
+      update(thinkingId, (m) => ({ ...m, running: false }));
+      onComplete(result);
+    } catch (error) {
+      update(thinkingId, (m) => ({ ...m, running: false }));
+      add({
+        role: "assistant",
+        tone: "error",
+        text: searchErrorMessage(error, "Something went wrong with the search. Try again in a moment."),
+      });
+      setBusy(false);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      void send(draft);
+    }
+  };
+
+  return (
+    <section className="search-chat" aria-label="Job search assistant">
+      <p className="eyebrow mono">FIND ROLES</p>
+      <h2>What are you looking for?</h2>
+
+      <div className="chat-log" ref={listRef} aria-live="polite">
+        <div className="chat-message chat-message--assistant">
+          <p>
+            Tell me the role, where you'd like to work and anything that matters to you, like salary,
+            remote work or roles to avoid. I'll fill in the rest from your resume.
+          </p>
+        </div>
+
+        {messages.map((m) => (
+          <div
+            key={m.id}
+            className={`chat-message chat-message--${m.role} ${m.tone === "error" ? "chat-message--error" : ""}`}
+          >
+            <p>{m.text}</p>
+            {m.steps && m.steps.length > 0 && (
+              <ol className="chat-steps">
+                {m.steps.map((step, i) => (
+                  <li
+                    key={i}
+                    className={m.running && i === m.steps!.length - 1 ? "chat-step chat-step--active" : "chat-step"}
+                  >
+                    {step}
+                  </li>
+                ))}
+              </ol>
+            )}
+            {m.running && (!m.steps || m.steps.length === 0) && <span className="chat-typing" aria-hidden="true" />}
+          </div>
+        ))}
+      </div>
+
+      {messages.length === 0 && (
+        <div className="chat-suggestions">
+          {suggestionsFor(skills).map((s) => (
+            <button key={s} type="button" className="chat-suggestion" onClick={() => void send(s)}>
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <form
+        className="chat-input-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send(draft);
+        }}
+      >
+        <textarea
+          className="chat-input"
+          rows={2}
+          maxLength={MAX_MESSAGE_LENGTH}
+          placeholder='e.g. "Backend roles in Bangalore or remote, at least 12 LPA, no sales roles"'
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={handleKeyDown}
+          disabled={busy}
+          aria-label="Describe the job you're looking for"
+        />
+        <button className="submit-btn chat-send" type="submit" disabled={busy || !draft.trim()}>
+          {busy ? "Searching…" : "Send"}
+        </button>
+      </form>
+    </section>
+  );
+}

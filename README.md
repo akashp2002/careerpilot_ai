@@ -12,7 +12,9 @@ CareerPilot AI is a full-stack application for personalized job discovery. It pa
 ## Why this project stands out
 
 - **Agentic workflow:** LangGraph coordinates role expansion, job search, job-description analysis, matching, explanations, and human review.
-- **Human-in-the-loop by design:** The workflow pauses before final approval and can either finish, re-search, or re-rank based on user feedback.
+- **A real agent, not a fixed pipeline:** A tool-calling planner probes the job boards before committing to a search plan, and a reflection step loops back to broaden the search when the results are thin. Every decision is shown to the user.
+- **Conversational:** Users describe what they want in their own words ("backend roles in Bangalore or remote, at least 12 LPA, no sales"); the assistant asks only for what's missing and fills the rest from the resume.
+- **Human-in-the-loop by design:** The workflow pauses before final approval; refinements in plain language ("add Pune", "only remote") either re-plan the search or just re-rank.
 - **Practical AI product engineering:** Resume parsing, structured profile storage, streaming progress updates, caching, guardrails, authentication, and deployment are connected into one usable flow.
 - **Resilient integrations:** Adzuna and RemoteOK searches run concurrently through MCP tools; individual source failures do not discard the rest of the search.
 - **Production-minded delivery:** PostgreSQL migrations, Redis-backed caching, rate limiting, Playwright E2E coverage, and CI-gated EC2 deployment are included.
@@ -23,13 +25,16 @@ CareerPilot AI is a full-stack application for personalized job discovery. It pa
 flowchart LR
     A[Create account or sign in] --> B[Upload PDF resume]
     B --> C[Parse and verify profile]
-    C --> D[Choose role, locations, salary, remote preference]
-    D --> E[Search and rank jobs]
-    E --> F[Review match explanations]
+    C --> D[Describe the job in your own words]
+    D -->|Something missing| Q[Assistant asks a follow-up]
+    Q --> D
+    D --> E[Agent plans, searches, reflects, ranks]
+    E --> F[Review matches and how the agent searched]
     F --> G{Candidate decision}
     G -->|Approve| H[Start applying]
-    G -->|Refine role or location| D
-    G -->|Adjust salary or remote preference| E
+    G -->|"'add Pune', 'only remote'"| E
+    G -->|"'at least 15 LPA'"| R[Re-rank the same jobs]
+    R --> F
 ```
 
 ## Architecture
@@ -40,18 +45,22 @@ flowchart TB
     UI --> API[FastAPI REST API]
     API --> Auth[JWT authentication]
     API --> Profile[Resume parser and verifier]
-    API --> Graph[LangGraph orchestration]
+    API --> Intent[Request interpreter]
+    Intent --> Graph[LangGraph orchestration]
 
     Profile --> DB[(PostgreSQL)]
-    Graph --> Supervisor[Supervisor / role expansion]
-    Supervisor --> Search[Concurrent job search]
+    Graph --> Planner[Planner agent: tool calls]
+    Planner -->|probe_search| MCP
+    Planner --> Search[Concurrent job search]
     Search --> MCP[MCP job-board server]
     MCP --> Adzuna[Adzuna]
     MCP --> RemoteOK[RemoteOK]
     Search --> Analysis[Job description analysis]
     Analysis --> Cache[(Upstash Redis cache)]
     Analysis --> Matching[Profile matching and ranking]
-    Matching --> Explanation[Match explanations]
+    Matching --> Reflect{Reflection}
+    Reflect -->|Too few strong matches| Planner
+    Reflect --> Explanation[Match explanations]
     Explanation --> HITL[Human review checkpoint]
     HITL --> UI
 
@@ -63,15 +72,24 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    S[Supervisor] --> J[Job search]
+    P[Planner agent] --> J[Job search]
     J --> A[JD analysis]
     A --> M[Matching and ranking]
-    M --> X[Explanations]
+    M --> R{Reflect}
+    R -->|Fewer than 4 strong matches, at most 2 times| B[Broaden: re-plan with the results]
+    B --> J
+    R -->|Enough| X[Explanations]
     X --> H[Human review interrupt]
     H -->|Approve| End((End))
-    H -->|Role or location changed| S
-    H -->|Salary or remote preference changed| M
+    H -->|What or where to search changed| P
+    H -->|Only the salary changed| M
 ```
+
+**Planner agent.** A Groq tool-calling loop with two tools: `probe_search(title, location)` fetches page 1 of live listings so the agent can see what a title really brings back, and `submit_plan(...)` commits to search terms, extra locations, remote, title words to exclude and result depth. Probes go through the same cached MCP client as the search, so they cost no extra API calls. Code then enforces the rules a plan must follow: the requested role and the user's locations are always searched, remote only when allowed, and an exclusion needs evidence (a word the agent saw in a probed title). If tool calling fails, the plan comes from one structured call (Groq, then Gemini), then from fixed rules; the trace records which.
+
+**Reflection.** After ranking, if fewer than 4 jobs score 50 or more, the graph loops back: the planner sees the previous plan and what it found (strong matches, off-target titles, top results) and broadens with new titles, deeper pages, places a commute away or remote. Only listings not seen before are analyzed, and after 2 rounds it stops and shows the best available.
+
+**Search log.** Each plan, search and decision is recorded with its numbers, streamed as progress ("Only 2 strong matches so far. Broadening the search...") and shown on the results page as a timeline.
 
 ## Core capabilities
 
@@ -92,8 +110,11 @@ flowchart LR
 
 ### Personalized job discovery
 
-- Role and location search with salary and remote-work preferences
-- Supervisor node expands search terms from the candidate profile
+- Conversational search: a request in the user's own words becomes structured settings (role, locations, remote, salary, level, skills to require, roles to avoid); missing information is asked for, and anything taken from the resume is said
+- Salary amounts like "12 LPA", "1.2 crore" or "80k a month" are parsed in code, and the summary shown back is built from the final settings, so it always matches what is searched
+- Planner agent with tool calls and a reflect-and-broaden loop (see the workflow above)
+- Off-target titles are dropped before analysis ("Technical Support Engineer" for "Software Engineer"), and so are titles with excluded words
+- Adzuna calls per round are budgeted and repeated calls served from a short-lived cache, to stay within the free quota
 - Concurrent searches across Adzuna and RemoteOK through an MCP server
 - Cross-source deduplication using normalized title and company keys; sources are interleaved so remote listings aren't crowded out
 - Salaries carry their currency (INR/GBP/USD/... per source); the salary filter only compares like with like
@@ -104,7 +125,8 @@ flowchart LR
 - Job-description analysis and profile-based ranking
 - Per-job explanations for why a role matches
 - Human-in-the-loop checkpoint before approval
-- Targeted refinement: source-affecting changes trigger a new search, while ranking-only changes reuse existing listings
+- Refinement in plain language: changes to what or where to search re-plan, salary-only changes re-rank existing listings
+- "How I searched" timeline: probes, plans, searches and reflection decisions
 - Session persistence through LangGraph PostgreSQL checkpoints
 
 ## Technology stack
@@ -274,8 +296,9 @@ Required GitHub repository secrets for deployment:
 | `POST` | `/api/auth/login` | Authenticate with OAuth2 form credentials |
 | `GET` | `/api/profile/status` | Read the current candidate profile summary |
 | `POST` | `/api/resume/upload` | Parse and verify a PDF or Word resume |
-| `POST` | `/api/jobs/search` | Start a background job search; returns a `session_id` |
-| `POST` | `/api/jobs/resume` | Approve or refine a search paused for review; returns the `session_id` |
+| `POST` | `/api/jobs/chat` | Start a search from a request in plain language, or get a follow-up question |
+| `POST` | `/api/jobs/search` | Start a background job search from structured settings; returns a `session_id` |
+| `POST` | `/api/jobs/resume` | Approve or refine a search paused for review (structured or in plain language) |
 | `GET` | `/api/jobs/sessions/{session_id}/events` | Server-sent events: progress, then the result (safe to reconnect) |
 | `GET` | `/health` | Service health check |
 
@@ -286,7 +309,7 @@ Required GitHub repository secrets for deployment:
 - MCP job-board server called in-process (no subprocess per call); RemoteOK's feed is downloaded once and shared across search terms
 - Pooled PostgreSQL connections for LangGraph checkpoints
 - Structured outputs on Groq with schema validation; a schema mismatch or exhausted rate limit falls back to Gemini with the same schema
-- Search-term expansion cached per role and skill set, so different candidates never share each other's terms
+- Search plans cached per request and skill set (degraded plans aren't cached), so repeated searches skip the planner and different candidates never share plans
 - Logging out (or an expired login) clears cached API data and the tab's search results
 - Typed React API clients and query-based server state
 - LangGraph checkpointing for resumable search sessions

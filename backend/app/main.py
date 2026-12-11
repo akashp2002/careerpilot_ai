@@ -5,7 +5,7 @@ import os
 import sys
 import uuid
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import Literal, Optional
 
 if sys.platform == "win32":
     # psycopg's async mode needs a selector event loop on Windows
@@ -20,7 +20,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.types import Command
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 # pyrefly: ignore [missing-import]
 from slowapi import _rate_limit_exceeded_handler
 # pyrefly: ignore [missing-import]
@@ -42,6 +42,12 @@ from app.core.parser import PARSER_VERSION
 from app.core.rate_limit import limiter
 from app.core.security import get_current_user
 from app.core.resume_intake import analyze_resume, read_resume_file
+from app.core.search_intent import (
+    MAX_MESSAGE_CHARS,
+    IntentError,
+    interpret_new_search,
+    interpret_refinement,
+)
 from app.mcp_servers.job_board_server import close_http_client
 from app.models.db_models import CandidateProfile, User
 from app.models.resume import JobSearchRequest, ParsedResume, VerificationFlag, VerifiedResume
@@ -266,12 +272,78 @@ class PreferenceUpdate(BaseModel):
     salary_min: Optional[int] = None
     salary_max: Optional[int] = None
     remote_ok: Optional[bool] = None
+    seniority: Optional[str] = None
+    must_have_skills: Optional[list[str]] = None
+    exclude: Optional[list[str]] = None
 
 
 class JobResumeRequest(BaseModel):
     session_id: str
     approved: bool
     updated_preferences: Optional[PreferenceUpdate] = None
+    # A refinement in the user's own words ("only remote", "add Hyderabad")
+    message: Optional[str] = Field(default=None, max_length=MAX_MESSAGE_CHARS)
+
+
+class ResumeStarted(BaseModel):
+    """`session_id` when the search continues; `reply` says what changed, or
+    asks a question when the message couldn't be applied (no session_id)."""
+    session_id: Optional[str] = None
+    reply: Optional[str] = None
+
+
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=MAX_MESSAGE_CHARS * 2)
+
+
+class JobChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=12)
+
+
+class JobChatResponse(BaseModel):
+    type: Literal["clarify", "search_started"]
+    reply: str
+    session_id: Optional[str] = None
+    preferences: Optional[dict] = None
+
+
+def _candidate_profile(profile_row: CandidateProfile) -> dict:
+    return {
+        "basics": profile_row.basics,
+        "skills": profile_row.skills,
+        "experience": profile_row.experience,
+        "education": profile_row.education,
+        "projects": profile_row.projects,
+    }
+
+
+def _initial_state(profile_row: CandidateProfile, preferences: dict) -> GraphState:
+    return {
+        "candidate_profile": _candidate_profile(profile_row),
+        "preferences": preferences,
+        "plan": {},
+        "search_round": 0,
+        "seen_listing_keys": [],
+        "search_log": [],
+        "raw_listings": [],
+        "analyzed_jobs": [],
+        "ranked_jobs": [],
+        "explanations": {},
+        "iteration": 0,
+        "user_feedback": None,
+    }
+
+
+async def _require_profile(db: AsyncSession, user: User) -> CandidateProfile:
+    profile_row = await db.scalar(select(CandidateProfile).where(CandidateProfile.user_id == user.id))
+    if profile_row is None:
+        raise HTTPException(status_code=404, detail="Upload a resume before searching for jobs.")
+    return profile_row
+
+
+INTENT_FAILED = "I couldn't work that out just now. Please try again in a moment."
 
 
 def _require_own_session(session_id: str, user: User) -> None:
@@ -300,45 +372,66 @@ async def start_job_search(
     current_user: User = Depends(get_current_user),
 ):
     validate_search_inputs(payload.role, payload.locations, payload.salary_min, payload.salary_max)
+    profile_row = await _require_profile(db, current_user)
 
-    profile_row = await db.scalar(
-        select(CandidateProfile).where(CandidateProfile.user_id == current_user.id)
-    )
-    if profile_row is None:
-        raise HTTPException(status_code=404, detail="Upload a resume before searching for jobs.")
-
-    initial_state: GraphState = {
-        "candidate_profile": {
-            "basics": profile_row.basics,
-            "skills": profile_row.skills,
-            "experience": profile_row.experience,
-            "education": profile_row.education,
-            "projects": profile_row.projects,
-        },
-        "preferences": {
-            "role": payload.role,
-            "locations": payload.locations,
-            "salary_min": payload.salary_min,
-            "salary_max": payload.salary_max,
-            "remote_ok": payload.remote_ok,
-            # what the salary numbers above are in; job cards show each
-            # job's own currency, and the filter only compares like with like
-            "salary_currency": preference_currency(),
-        },
-        "raw_listings": [],
-        "analyzed_jobs": [],
-        "ranked_jobs": [],
-        "explanations": {},
-        "iteration": 0,
-        "user_feedback": None,
+    preferences = {
+        "role": payload.role,
+        "locations": payload.locations,
+        "salary_min": payload.salary_min,
+        "salary_max": payload.salary_max,
+        "remote_ok": payload.remote_ok,
+        # what the salary numbers above are in; job cards show each
+        # job's own currency, and the filter only compares like with like
+        "salary_currency": preference_currency(),
     }
-
     session_id = f"{current_user.id}:{uuid.uuid4()}"
-    _start_run(session_id, initial_state)
+    _start_run(session_id, _initial_state(profile_row, preferences))
     return {"session_id": session_id}
 
 
-@app.post("/api/jobs/resume", response_model=SearchStarted, status_code=status.HTTP_202_ACCEPTED)
+@app.post("/api/jobs/chat", response_model=JobChatResponse)
+@limiter.limit("8/minute")
+async def job_search_chat(
+    request: Request,
+    payload: JobChatRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Starts a search from a request in the user's own words.
+
+    Answers with a question instead when the role or the place is missing
+    and the resume doesn't answer it. The client sends the conversation so
+    far, so the answer to that question is read in context.
+    """
+    profile_row = await _require_profile(db, current_user)
+    try:
+        intent = await interpret_new_search(
+            payload.message,
+            [turn.model_dump() for turn in payload.history],
+            _candidate_profile(profile_row),
+            preference_currency(),
+        )
+    except IntentError as e:
+        if str(e) == "empty message":
+            raise HTTPException(status_code=400, detail="Tell me what kind of job you're looking for.")
+        raise HTTPException(status_code=502, detail=INTENT_FAILED)
+
+    if intent.action == "clarify":
+        return {"type": "clarify", "reply": intent.reply}
+
+    preferences = intent.preferences
+    validate_search_inputs(preferences["role"], preferences["locations"], preferences.get("salary_min"), None)
+    session_id = f"{current_user.id}:{uuid.uuid4()}"
+    _start_run(session_id, _initial_state(profile_row, preferences))
+    return {
+        "type": "search_started",
+        "reply": intent.reply,
+        "session_id": session_id,
+        "preferences": {k: v for k, v in preferences.items() if k != "query"},
+    }
+
+
+@app.post("/api/jobs/resume", response_model=ResumeStarted, status_code=status.HTTP_202_ACCEPTED)
 @limiter.limit("10/minute")
 async def resume_job_search(
     request: Request,
@@ -359,8 +452,27 @@ async def resume_job_search(
         )
 
     resume_payload: dict = {"approved": payload.approved}
-    if not payload.approved and payload.updated_preferences:
+    reply = None
+    updates: dict = {}
+    if not payload.approved and payload.message:
+        values = snapshot.values
+        try:
+            intent, updates = await interpret_refinement(
+                payload.message,
+                values.get("preferences") or {},
+                values.get("candidate_profile") or {},
+                (values.get("preferences") or {}).get("salary_currency") or preference_currency(),
+            )
+        except IntentError:
+            raise HTTPException(status_code=502, detail=INTENT_FAILED)
+        if not updates:
+            return {"reply": intent.reply}  # a question back; nothing resumed
+        reply = intent.reply
+        resume_payload["message"] = payload.message
+    elif not payload.approved and payload.updated_preferences:
         updates = payload.updated_preferences.model_dump(exclude_none=True)
+
+    if updates:
         # Validate the preferences the graph will actually use, with the
         # same rules as a new search.
         merged = {**(snapshot.values.get("preferences") or {}), **updates}
@@ -373,7 +485,7 @@ async def resume_job_search(
         resume_payload["updated_preferences"] = updates
 
     _start_run(payload.session_id, Command(resume=resume_payload))
-    return {"session_id": payload.session_id}
+    return {"session_id": payload.session_id, "reply": reply}
 
 
 @app.get("/api/jobs/sessions/{session_id}/events")

@@ -5,26 +5,63 @@ Connects to the FastMCP server in-process (memory transport): calls still go
 through the MCP protocol and tool schemas, but no subprocess is started.
 Previously every call spawned `python -m app.mcp_servers.job_board_server`,
 which on a 1 GB instance meant ~10 cold Python processes per search.
+
+Results are kept for a few minutes. The planner probes a title before
+choosing it and the search then fetches the same title, and a broadened
+search repeats the first round's calls before adding new ones; with the
+cache those repeats cost no API calls (Adzuna's free quota is small).
 """
+
+import json
+import time
 
 from fastmcp import Client
 
 from app.mcp_servers.job_board_server import mcp
 
+RESULT_TTL_SECONDS = 10 * 60
+MAX_CACHED_RESULTS = 500
+
+_results: dict[str, tuple[float, list[dict]]] = {}
+
+
+def _key(tool_name: str, arguments: dict) -> str:
+    return json.dumps([tool_name, arguments], sort_keys=True).lower()
+
+
+def is_cached(tool_name: str, arguments: dict) -> bool:
+    entry = _results.get(_key(tool_name, arguments))
+    return entry is not None and time.monotonic() - entry[0] < RESULT_TTL_SECONDS
+
+
+def clear_cache() -> None:
+    _results.clear()
+
 
 async def _call_tool(tool_name: str, arguments: dict) -> list[dict]:
+    key = _key(tool_name, arguments)
+    if is_cached(tool_name, arguments):
+        return [dict(job) for job in _results[key][1]]
+
     async with Client(mcp) as client:
         result = await client.call_tool(tool_name, arguments, raise_on_error=False)
     if result.is_error:
         raise RuntimeError(f"MCP tool '{tool_name}' failed: {result.content}")
-    return result.data or []
+    data = result.data or []
+
+    if len(_results) >= MAX_CACHED_RESULTS:
+        oldest = min(_results, key=lambda k: _results[k][0])
+        del _results[oldest]
+    _results[key] = (time.monotonic(), data)
+    return [dict(job) for job in data]
 
 
-async def search_adzuna_via_mcp(role: str, location: str, results_limit: int = 10) -> list[dict]:
-    return await _call_tool(
-        "search_jobs",
-        {"role": role, "location": location, "results_limit": results_limit},
-    )
+def adzuna_arguments(role: str, location: str, results_limit: int = 10, page: int = 1) -> dict:
+    return {"role": role, "location": location, "results_limit": results_limit, "page": page}
+
+
+async def search_adzuna_via_mcp(role: str, location: str, results_limit: int = 10, page: int = 1) -> list[dict]:
+    return await _call_tool("search_jobs", adzuna_arguments(role, location, results_limit, page))
 
 
 async def search_remoteok_via_mcp(role: str, results_limit: int = 10) -> list[dict]:
@@ -32,6 +69,11 @@ async def search_remoteok_via_mcp(role: str, results_limit: int = 10) -> list[di
         "search_remoteok_jobs",
         {"role": role, "results_limit": results_limit},
     )
+
+
+def listing_key(job: dict) -> str:
+    """Same job posted twice (two sources, or two search terms) -> same key."""
+    return f"{(job.get('title') or '').strip().lower()}|{(job.get('company') or '').strip().lower()}"
 
 
 def _dedupe_listings(listings: list[dict]) -> list[dict]:
@@ -49,7 +91,7 @@ def _dedupe_listings(listings: list[dict]) -> list[dict]:
     seen = set()
     by_source: dict[str, list[dict]] = {}
     for job in listings:
-        key = ((job.get("title") or "").strip().lower(), (job.get("company") or "").strip().lower())
+        key = listing_key(job)
         if key not in seen:
             seen.add(key)
             by_source.setdefault(job.get("source") or "", []).append(job)

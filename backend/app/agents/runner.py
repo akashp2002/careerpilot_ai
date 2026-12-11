@@ -25,19 +25,47 @@ logger = logging.getLogger(__name__)
 
 FINISHED_RUN_TTL_SECONDS = 15 * 60
 
-# Graph updates arrive when a node FINISHES, so each message describes the
-# step that starts next - what the user is actually waiting on.
+# Graph updates arrive when a node FINISHES. Each message says what that
+# step did (from the search log) and what starts next, which is what the
+# user is actually waiting on.
 NEXT_STEP_LABELS = {
-    "supervisor": "Searching job boards...",
+    "planner": "Searching job boards...",
+    "broaden": "Searching job boards again...",
     "job_search": "Analyzing job requirements...",
     "jd_analysis": "Ranking matches against your profile...",
-    "matching_ranking": "Writing explanations for top matches...",
+    "matching_ranking": "Checking how strong the matches are...",
     "explanation": "Preparing your results...",
     "hitl": "Updating your results...",
     "__interrupt__": "Ready for your review.",
 }
-FIRST_STEP_LABEL = "Expanding search terms based on your profile..."
+FIRST_STEP_LABEL = "Planning the search from your request and resume..."
 RESUME_STEP_LABEL = "Applying your feedback..."
+
+
+def _join(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
+
+
+def describe_step(node: str, update: dict | None) -> str:
+    """Progress message for a finished node, using what it logged."""
+    log = (update or {}).get("search_log") or []
+    last = log[-1] if log else {}
+
+    if node in ("planner", "broaden") and last.get("step") == "plan":
+        probes = len(last.get("probes") or [])
+        tested = f" after testing {probes} search{'es' if probes != 1 else ''}" if probes else ""
+        verb = "Broadened the search" if node == "broaden" else "Planned the search"
+        return f"{verb}{tested}: {_join(last['terms'])} in {_join(last['locations'])}. Searching job boards..."
+    if node == "job_search" and last.get("step") == "search":
+        dropped = last.get("off_target", 0) + last.get("excluded", 0)
+        note = f", skipped {dropped} off-target" if dropped else ""
+        return f"Found {last.get('new', 0)} new listings{note}. Analyzing job requirements..."
+    if node == "reflect" and last.get("step") == "reflect":
+        strong = last.get("strong_matches", 0)
+        if last.get("decision") == "broaden":
+            return f"Only {strong} strong match{'es' if strong != 1 else ''} so far. Broadening the search..."
+        return f"{strong} strong match{'es' if strong != 1 else ''}. Writing explanations for the top ones..."
+    return NEXT_STEP_LABELS.get(node, "Working...")
 
 
 class RunInProgressError(Exception):
@@ -77,6 +105,7 @@ async def build_session_result(graph, session_id: str) -> dict | None:
         # keys starting with "_" are graph internals (e.g. _expanded_roles)
         "preferences": {k: v for k, v in preferences.items() if not k.startswith("_")},
         "iteration": values.get("iteration", 0),
+        "search_log": values.get("search_log", []),
     }
 
 
@@ -136,8 +165,8 @@ class SearchRunner:
                 first_label = RESUME_STEP_LABEL if isinstance(graph_input, Command) else FIRST_STEP_LABEL
                 run.publish({"type": "progress", "node": "start", "message": first_label})
                 async for chunk in self._graph.astream(graph_input, config=config, stream_mode="updates"):
-                    for node_name in chunk:
-                        message = NEXT_STEP_LABELS.get(node_name, "Working...")
+                    for node_name, update in chunk.items():
+                        message = describe_step(node_name, update if isinstance(update, dict) else None)
                         run.publish({"type": "progress", "node": node_name, "message": message})
 
                 result = await build_session_result(self._graph, run.session_id)

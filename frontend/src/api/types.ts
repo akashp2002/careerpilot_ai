@@ -92,6 +92,48 @@ export interface JobSearchRequest {
 
 export type SearchStatus = "awaiting_review" | "completed";
 
+export interface PlanProbe {
+  title: string;
+  location: string;
+  found: number;
+  right_title: number;
+  sample_titles: string[];
+}
+
+/** One step of how the assistant searched, in order. */
+export type SearchLogEntry =
+  | {
+      step: "plan";
+      round: number;
+      mode: "agent" | "single-shot" | "rules" | "cached";
+      terms: string[];
+      locations: string[];
+      exclude: string[];
+      pages: number;
+      rationale: string;
+      probes: PlanProbe[];
+    }
+  | {
+      step: "search";
+      round: number;
+      calls: number;
+      failed_calls: number;
+      fetched: number;
+      excluded: number;
+      off_target: number;
+      new: number;
+    }
+  | {
+      step: "reflect";
+      round: number;
+      ranked: number;
+      strong_matches: number;
+      threshold: number;
+      needed: number;
+      decision: "enough" | "broaden" | "limit";
+    }
+  | { step: "feedback"; round: number; message: string; changed: string[] };
+
 export interface JobSearchResponse {
   session_id: string;
   status: SearchStatus;
@@ -99,11 +141,25 @@ export interface JobSearchResponse {
   explanations: Record<string, string>;
   preferences: Record<string, unknown>;
   iteration: number;
+  search_log?: SearchLogEntry[];
+}
+
+export interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface ChatSearchResponse {
+  type: "clarify" | "search_started";
+  reply: string;
+  session_id?: string | null;
 }
 
 export interface JobResumeRequest {
   session_id: string;
   approved: boolean;
+  /** A change in the user's own words, e.g. "only remote" */
+  message?: string;
   updated_preferences?: {
     role?: string;
     locations?: string[];

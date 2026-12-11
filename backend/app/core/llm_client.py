@@ -131,6 +131,31 @@ async def get_structured_completion(
     return gemini_response.text.strip()
 
 
+async def groq_tool_turn(
+    messages: list[dict],
+    tools: list[dict],
+    model: str,
+    tool_choice: str | dict = "required",
+    max_completion_tokens: int = 1024,
+):
+    """One turn of a tool-calling conversation on Groq.
+
+    Returns the assistant message (with `.tool_calls`). Errors, rate limits
+    included, are raised: the caller runs a loop of these turns and has its
+    own fallback, so retrying here would only stall it.
+    """
+    response = await groq_client.chat.completions.create(
+        model=model,
+        messages=messages,
+        tools=tools,
+        tool_choice=tool_choice,
+        temperature=0,
+        reasoning_effort="low",
+        max_completion_tokens=max_completion_tokens,
+    )
+    return response.choices[0].message
+
+
 TRANSCRIBE_PROMPT = """Transcribe all visible text in this resume document, in reading
 order (finish one column before starting the next). Output plain text only, with
 one line per line of the document. Do not summarize, correct or add anything.

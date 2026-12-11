@@ -31,6 +31,7 @@ REQUEST_TIMEOUT_SECONDS = 10
 REMOTEOK_FEED_TTL_SECONDS = 10 * 60
 # Long descriptions only add LLM tokens; the requirements are near the top.
 MAX_DESCRIPTION_CHARS = 3000
+MAX_ADZUNA_PAGE = 5
 
 _BLOCK_TAGS = re.compile(r"<\s*(br|/p|/div|/li|/h[1-6]|li)\b[^>]*>", re.IGNORECASE)
 _ANY_TAG = re.compile(r"<[^>]+>")
@@ -128,16 +129,18 @@ class AdzunaError(RuntimeError):
 
 
 @mcp.tool()
-async def search_jobs(role: str, location: str, results_limit: int = 10) -> list[dict]:
+async def search_jobs(role: str, location: str, results_limit: int = 10, page: int = 1) -> list[dict]:
     """
     Search live job listings via the Adzuna API.
 
     Args:
         role: Job title or keywords to search for (e.g. "Backend Engineer")
-        location: Location to search in (e.g. "Bangalore", "Remote")
+        location: Location to search in (e.g. "Bangalore")
         results_limit: Max number of listings to return (default 10)
+        page: Results page, from 1 (default 1)
     """
-    url = f"https://api.adzuna.com/v1/api/jobs/{COUNTRY}/search/1"
+    page = min(max(int(page), 1), MAX_ADZUNA_PAGE)
+    url = f"https://api.adzuna.com/v1/api/jobs/{COUNTRY}/search/{page}"
     params = {
         "app_id": APP_ID,
         "app_key": APP_KEY,

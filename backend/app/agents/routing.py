@@ -1,6 +1,9 @@
 from app.agents.state import GraphState
 
-SOURCE_AFFECTING_FIELDS = {"role", "locations"}
+# Changing any of these changes what should be searched, so the planner
+# plans again; anything else (the salary) only re-ranks the jobs found.
+SOURCE_AFFECTING_FIELDS = {"role", "locations", "remote_ok", "seniority", "exclude", "must_have_skills"}
+
 
 def route_after_hitl(state: GraphState) -> str:
     feedback = state.get("user_feedback") or {}
@@ -9,16 +12,10 @@ def route_after_hitl(state: GraphState) -> str:
         return "end"
 
     updated = feedback.get("updated_preferences", {})
-    
-    # Check which source-affecting fields were actually provided and are not empty
     changed_source_fields = {
-        field for field in SOURCE_AFFECTING_FIELDS 
-        if updated.get(field) not in (None, "", [])
+        field for field in SOURCE_AFFECTING_FIELDS
+        if field in updated and updated[field] not in (None, "")
     }
-
-    # If role or locations were actually changed/provided, do a full re-search
     if changed_source_fields:
-        return "supervisor"
-    
-    # Otherwise, only salary/remote/etc. changed -> re-rank existing listings
+        return "planner"
     return "matching_ranking"

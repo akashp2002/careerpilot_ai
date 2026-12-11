@@ -1,49 +1,154 @@
+"""
+Runs the planner's search plan against the job boards.
+
+Fetches every (term, location, page) the plan asks for, within a budget of
+fresh Adzuna calls (cached calls are free, see job_board_client.py), then:
+
+- drops titles containing a word the plan excludes ("Sales Engineer" when
+  "sales" is excluded)
+- drops off-target titles: a listing must be the role of at least one search
+  term (Adzuna's matching is loose and returned "Technical Support Engineer"
+  for "Software Engineer")
+- in a broadened round, passes on only listings not seen in earlier rounds,
+  so they're analyzed once
+
+Each round adds a "search" entry to the search log.
+"""
+
 import asyncio
 import logging
-from app.agents.state import GraphState
-from app.mcp_servers.job_board_client import search_adzuna_via_mcp, search_remoteok_via_mcp, _dedupe_listings
+import re
 
-# Calls are now in-process HTTP requests rather than subprocesses, so a
-# few more can safely run at once.
+from app.agents.state import GraphState
+from app.mcp_servers.job_board_client import (
+    _dedupe_listings,
+    adzuna_arguments,
+    is_cached,
+    listing_key,
+    search_adzuna_via_mcp,
+    search_remoteok_via_mcp,
+)
+from app.mcp_servers.job_board_server import role_matches_title
+
+# Calls are in-process HTTP requests rather than subprocesses, so a few
+# can run at once.
 MAX_CONCURRENT_SEARCHES = 5
+# Fresh (uncached) Adzuna calls per round; the free plan allows few a day.
+# Repeats of earlier calls come from the cache and don't count.
+MAX_NEW_ADZUNA_CALLS = 8
+MAX_NEW_ADZUNA_CALLS_BROADENED = 6
+RESULTS_PER_CALL = 10
 
 logger = logging.getLogger(__name__)
 
 
+def is_remote_location(location: str) -> bool:
+    return location.strip().lower() in {"remote", "anywhere", "work from home", "wfh"}
+
+
+def plan_from_preferences(preferences: dict) -> dict:
+    """The plan a search had before the planner existed (old checkpoints)."""
+    return {
+        "terms": preferences.get("_expanded_roles") or [preferences.get("role", "")],
+        "locations": preferences.get("locations") or [""],
+        "sources": ["adzuna", "remoteok"],
+        "exclude": preferences.get("exclude") or [],
+        "pages": 1,
+    }
+
+
+def _exclusion_pattern(words: list[str]) -> re.Pattern | None:
+    words = [w.strip().lower() for w in words if w and w.strip()]
+    if not words:
+        return None
+    return re.compile(r"(?<![a-z0-9])(?:" + "|".join(re.escape(w) for w in words) + r")(?![a-z0-9])")
+
+
+def filter_listings(listings: list[dict], terms: list[str], exclude: list[str]) -> tuple[list[dict], int, int]:
+    """(kept, excluded_count, off_target_count)."""
+    excluded_re = _exclusion_pattern(exclude)
+    kept, excluded, off_target = [], 0, 0
+    for job in listings:
+        title = job.get("title") or ""
+        if excluded_re and excluded_re.search(title.lower()):
+            excluded += 1
+        elif job.get("source") != "remoteok" and not any(role_matches_title(term, title) for term in terms):
+            # RemoteOK results are already matched on title and tags server-side
+            off_target += 1
+        else:
+            kept.append(job)
+    return kept, excluded, off_target
+
+
 async def job_search_node(state: GraphState) -> GraphState:
     preferences = state.get("preferences", {})
-    search_terms = preferences.get("_expanded_roles") or [preferences.get("role", "")]
-    locations = preferences.get("locations", []) or [""]
+    plan = state.get("plan") or plan_from_preferences(preferences)
+    search_round = state.get("search_round", 0)
+    terms = [t for t in plan.get("terms") or [] if t] or [preferences.get("role", "")]
+    sources = plan.get("sources") or ["adzuna", "remoteok"]
+    pages = max(1, int(plan.get("pages") or 1))
+    city_locations = [loc for loc in plan.get("locations") or [""] if not is_remote_location(loc)]
 
-    logger.info("Querying job boards via MCP: terms=%s, locations=%s", search_terms, locations)
+    # Page 1 of everything first, so a tight budget is spent on breadth.
+    budget = MAX_NEW_ADZUNA_CALLS if search_round == 0 else MAX_NEW_ADZUNA_CALLS_BROADENED
+    adzuna_calls, fresh_calls = [], 0
+    if "adzuna" in sources:
+        for page in range(1, pages + 1):
+            for term in terms:
+                for location in city_locations:
+                    cached = is_cached("search_jobs", adzuna_arguments(term, location, RESULTS_PER_CALL, page))
+                    if not cached:
+                        if fresh_calls >= budget:
+                            continue
+                        fresh_calls += 1
+                    adzuna_calls.append((term, location, page))
 
     semaphore = asyncio.Semaphore(MAX_CONCURRENT_SEARCHES)
 
-    async def adzuna_with_limit(term: str, loc: str):
+    async def adzuna(term: str, location: str, page: int):
         async with semaphore:
-            return await search_adzuna_via_mcp(term, loc, results_limit=10)
+            return await search_adzuna_via_mcp(term, location, results_limit=RESULTS_PER_CALL, page=page)
 
-    async def remoteok_with_limit(term: str):
+    async def remoteok(term: str):
         async with semaphore:
-            return await search_remoteok_via_mcp(term, results_limit=10)
+            # RemoteOK has no pages; more pages means a longer list
+            return await search_remoteok_via_mcp(term, results_limit=RESULTS_PER_CALL * pages)
 
-    # Adzuna genuinely needs one call per (term, location) - it's location-scoped server-side
-    adzuna_tasks = [adzuna_with_limit(term, loc) for term in search_terms for loc in locations]
+    # RemoteOK ignores location, so it's one call per term
+    remoteok_terms = terms if "remoteok" in sources else []
+    logger.info("Round %s: %d Adzuna calls (%d new), RemoteOK terms=%s",
+                search_round, len(adzuna_calls), fresh_calls, remoteok_terms)
 
-    # RemoteOK ignores location entirely - only fetch once per term, not per (term, location)
-    remoteok_tasks = [remoteok_with_limit(term) for term in search_terms]
-
-    adzuna_results, remoteok_results = await asyncio.gather(
-        asyncio.gather(*adzuna_tasks, return_exceptions=True),
-        asyncio.gather(*remoteok_tasks, return_exceptions=True),
+    results = await asyncio.gather(
+        *(adzuna(*call) for call in adzuna_calls),
+        *(remoteok(term) for term in remoteok_terms),
+        return_exceptions=True,
     )
 
-    all_listings = []
-    for result in [*adzuna_results, *remoteok_results]:
+    fetched, failed = [], 0
+    for result in results:
         if isinstance(result, Exception):
-            logger.warning("A job board search failed: %r", result, exc_info=result)
+            failed += 1
+            logger.warning("A job board search failed: %r", result)
             continue
-        all_listings.extend(result)
+        fetched.extend(result)
 
-    state["raw_listings"] = _dedupe_listings(all_listings)
+    unique = _dedupe_listings(fetched)
+    kept, excluded, off_target = filter_listings(unique, terms, plan.get("exclude") or [])
+
+    seen = set(state.get("seen_listing_keys") or [])
+    new = [job for job in kept if listing_key(job) not in seen]
+
+    state["raw_listings"] = new
+    state["seen_listing_keys"] = sorted(seen | {listing_key(job) for job in new})
+    state["search_log"] = [*(state.get("search_log") or []), {
+        "step": "search",
+        "round": search_round,
+        "calls": len(adzuna_calls) + len(remoteok_terms),
+        "failed_calls": failed,
+        "fetched": len(unique),
+        "excluded": excluded,
+        "off_target": off_target,
+        "new": len(new),
+    }]
     return state

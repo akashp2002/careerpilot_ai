@@ -3,13 +3,12 @@ import { useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { uploadResume } from "../api/resumeApi";
 import { getProfileStatus } from "../api/profileApi";
-import { followJobSearch, searchErrorMessage, startJobSearch } from "../api/jobsApi";
 import { useAuth } from "../context/AuthContext";
 import { useSession } from "../context/SessionContext";
 import type { ProfileStatus } from "../api/profileApi";
 import type { JobSearchResponse } from "../api/types";
-import TagInput from "../components/TagInput";
 import ProfileCheckCard from "../components/ProfileCheckCard";
+import SearchChat from "../components/SearchChat";
 import "./DashboardPage.css";
 
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -59,41 +58,8 @@ export default function DashboardPage() {
     if (file) uploadMutation.mutate(file);
   };
 
-  // ── Search state ──
-  const [role, setRole] = useState("");
-  const [locations, setLocations] = useState<string[]>([]);
-  const [salaryMin, setSalaryMin] = useState("");
-  const [remoteOk, setRemoteOk] = useState(false);
-  const [isSearching, setIsSearching] = useState(false);
-  const [progressMessage, setProgressMessage] = useState("");
-  const [searchError, setSearchError] = useState<string | null>(null);
-
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (locations.length === 0) return;
-
-    setIsSearching(true);
-    setSearchError(null);
-    setProgressMessage("Starting search...");
-
-    try {
-      const sessionId = await startJobSearch({
-        role,
-        locations,
-        salary_min: salaryMin ? Number(salaryMin) : null,
-        remote_ok: remoteOk,
-      });
-      setSessionId(sessionId);
-
-      const result: JobSearchResponse = await followJobSearch(
-        sessionId,
-        (progress) => setProgressMessage(progress.message)
-      );
-      navigate("/review", { state: { result } });
-    } catch (error) {
-      setSearchError(searchErrorMessage(error, "Search failed. Try again in a moment."));
-      setIsSearching(false);
-    }
+  const handleSearchComplete = (result: JobSearchResponse) => {
+    navigate("/review", { state: { result } });
   };
 
   const handleLogout = () => {
@@ -194,70 +160,11 @@ export default function DashboardPage() {
 
             <div className="section-divider">job search</div>
 
-            {/* Search form */}
-            <form className="search-section" onSubmit={handleSearch}>
-              <p className="eyebrow mono">FIND ROLES</p>
-              <h2>What are you looking for?</h2>
-              <p className="subtitle">
-                We'll search across multiple job sources and rank results against your profile.
-              </p>
-
-              <div className="field-group">
-                <label className="field-label">Role</label>
-                <input
-                  className="text-input"
-                  placeholder="e.g. Backend Engineer"
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                  required
-                  disabled={isSearching}
-                />
-
-                <label className="field-label">Locations</label>
-                <TagInput
-                  tags={locations}
-                  onChange={setLocations}
-                  placeholder="e.g. Bangalore, Remote"
-                />
-              </div>
-
-              <div className="field-group field-group--optional">
-                <p className="field-group-heading">Preferences</p>
-
-                <label className="field-label">Minimum salary</label>
-                <input
-                  className="text-input"
-                  type="number"
-                  placeholder="e.g. 600000"
-                  value={salaryMin}
-                  onChange={(e) => setSalaryMin(e.target.value)}
-                  disabled={isSearching}
-                />
-
-                <label className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={remoteOk}
-                    onChange={(e) => setRemoteOk(e.target.checked)}
-                    disabled={isSearching}
-                  />
-                  Open to remote roles
-                </label>
-              </div>
-
-              {searchError && <div className="error-banner">{searchError}</div>}
-
-              {isSearching && (
-                <div className="progress-indicator">
-                  <span className="progress-pulse" />
-                  <span className="mono">{progressMessage}</span>
-                </div>
-              )}
-
-              <button className="submit-btn" type="submit" disabled={isSearching}>
-                {isSearching ? "Searching…" : "Find matching jobs"}
-              </button>
-            </form>
+            <SearchChat
+              skills={profile.skills ?? []}
+              onSessionStarted={setSessionId}
+              onComplete={handleSearchComplete}
+            />
           </>
         )}
       </div>

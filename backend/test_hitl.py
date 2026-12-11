@@ -44,7 +44,7 @@ async def main():
         )
         print("Preferences now:", r2.get("preferences"), "| iteration:", r2.get("iteration"))
 
-        print("\n=== Run 3: refine location (should trigger supervisor -> job_search again) ===")
+        print("\n=== Run 3: refine location (should trigger planner -> job_search again) ===")
         r3 = await graph.ainvoke(
             Command(resume={"approved": False, "updated_preferences": {"location": "Bangalore"}}),
             config=config,

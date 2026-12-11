@@ -1,18 +1,28 @@
 import asyncio
+import logging
+
 from app.agents.state import GraphState
 from app.core.job_analyzer import analyze_job_batch
 from app.core.job_cache import get_cached_analyses, save_to_cache
 
 MAX_LISTINGS_TO_ANALYZE = 25
+# A broadened round adds this many more, so a search analyzes at most 25 + 2 * 15
+MAX_NEW_LISTINGS_PER_BROADEN = 15
 BATCH_SIZE = 5
 MAX_CONCURRENT_BATCHES = 5
 
+logger = logging.getLogger(__name__)
+
 
 async def jd_analysis_node(state: GraphState) -> GraphState:
-    raw_listings = state.get("raw_listings", [])[:MAX_LISTINGS_TO_ANALYZE]
+    search_round = state.get("search_round", 0)
+    limit = MAX_LISTINGS_TO_ANALYZE if search_round == 0 else MAX_NEW_LISTINGS_PER_BROADEN
+    raw_listings = state.get("raw_listings", [])[:limit]
+    # A broadened round's listings are all new (job_search drops ones seen
+    # before), so they're added to the jobs already analyzed.
+    previous = state.get("analyzed_jobs", []) if search_round > 0 else []
 
     cache_map = await get_cached_analyses(raw_listings)
-    print(f"[JDAnalysis-DEBUG] cache_map returned {len(cache_map)} entries, keys: {list(cache_map.keys())}")
 
     cached_results = []
     needs_analysis = []
@@ -23,7 +33,7 @@ async def jd_analysis_node(state: GraphState) -> GraphState:
         else:
             needs_analysis.append(job)
 
-    print(f"[JDAnalysis] {len(cached_results)} from cache, analyzing {len(needs_analysis)} fresh (batches of {BATCH_SIZE})...")
+    logger.info("%d from cache, analyzing %d fresh (batches of %d)", len(cached_results), len(needs_analysis), BATCH_SIZE)
 
     analyzed = list(cached_results)
 
@@ -44,12 +54,12 @@ async def jd_analysis_node(state: GraphState) -> GraphState:
         for batch, result in zip(batches, batch_results):
             if isinstance(result, Exception):
                 titles = [j.get("title") for j in batch]
-                print(f"[JDAnalysis] batch failed for {titles}: {result}")
+                logger.warning("Batch failed for %s: %r", titles, result)
                 continue
             fresh_analyzed.extend([r.model_dump() for r in result])
 
         await save_to_cache(fresh_analyzed)
         analyzed.extend(fresh_analyzed)
 
-    state["analyzed_jobs"] = analyzed
+    state["analyzed_jobs"] = previous + analyzed
     return state

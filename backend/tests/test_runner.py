@@ -23,7 +23,7 @@ def _paused_snapshot():
 class FakeGraph:
     """Stands in for the compiled LangGraph: streams node updates, then pauses."""
 
-    def __init__(self, nodes=("supervisor", "job_search"), gate=None, fail=False, snapshot=None):
+    def __init__(self, nodes=("planner", "job_search"), gate=None, fail=False, snapshot=None):
         self.nodes = nodes
         self.gate = gate
         self.fail = fail
@@ -38,7 +38,7 @@ class FakeGraph:
             for node in self.nodes:
                 if self.gate:
                     await self.gate.wait()
-                yield {node: {}}
+                yield {node: {}} if isinstance(node, str) else node
             if self.fail:
                 raise RuntimeError("LLM exploded")
             yield {"__interrupt__": ()}
@@ -61,15 +61,44 @@ async def test_late_subscriber_receives_full_history_and_result():
     events = await _collect(runner, "u1:a")
 
     assert [e["message"] for e in events[:-1]] == [
-        "Expanding search terms based on your profile...",  # before the first node runs
-        "Searching job boards...",                          # supervisor finished
-        "Analyzing job requirements...",                    # job_search finished
+        "Planning the search from your request and resume...",  # before the first node runs
+        "Searching job boards...",                              # planner finished (no log: generic label)
+        "Analyzing job requirements...",                        # job_search finished
         "Ready for your review.",
     ]
     result = events[-1]["result"]
     assert result["status"] == "awaiting_review"
     assert result["ranked_jobs"] == [{"id": "1"}]
     assert result["preferences"] == {"role": "AI Engineer"}  # internals stripped
+    assert result["search_log"] == []
+
+
+async def test_progress_messages_describe_what_each_step_did():
+    plan = {"step": "plan", "round": 0, "terms": ["Backend Engineer", "Backend Developer"],
+            "locations": ["Pune", "Remote"], "probes": [{}, {}]}
+    search = {"step": "search", "new": 14, "off_target": 3, "excluded": 2}
+    reflect = {"step": "reflect", "strong_matches": 2, "decision": "broaden"}
+    broaden = {**plan, "round": 1, "probes": [], "terms": ["Backend Engineer", "Node.js Developer"]}
+    done = {"step": "reflect", "strong_matches": 6, "decision": "enough"}
+    nodes = [
+        {"planner": {"search_log": [plan]}},
+        {"job_search": {"search_log": [plan, search]}},
+        {"reflect": {"search_log": [plan, search, reflect]}},
+        {"broaden": {"search_log": [plan, search, reflect, broaden]}},
+        {"reflect": {"search_log": [done]}},
+    ]
+    runner = SearchRunner(FakeGraph(nodes=nodes))
+    run = runner.start("u1:a", {})
+    await run.task
+
+    messages = [e["message"] for e in run.events if e["type"] == "progress"]
+    assert messages[1:6] == [
+        "Planned the search after testing 2 searches: Backend Engineer and Backend Developer in Pune and Remote. Searching job boards...",
+        "Found 14 new listings, skipped 5 off-target. Analyzing job requirements...",
+        "Only 2 strong matches so far. Broadening the search...",
+        "Broadened the search: Backend Engineer and Node.js Developer in Pune and Remote. Searching job boards...",
+        "6 strong matches. Writing explanations for the top ones...",
+    ]
 
 
 async def test_live_subscriber_gets_heartbeats_while_waiting():

@@ -4,10 +4,12 @@ import { useMutation } from "@tanstack/react-query";
 import { followJobSearch, resumeJobSearch, searchErrorMessage } from "../api/jobsApi";
 import { useSession } from "../context/SessionContext";
 import JobCard from "../components/JobCard";
+import SearchTrace from "../components/SearchTrace";
 import type { JobResumeRequest, JobSearchResponse } from "../api/types";
-import TagInput from "../components/TagInput";
 import { LAST_RESULT_KEY as RESULT_STORAGE_KEY } from "../sessionStorageKeys";
 import "./ReviewPage.css";
+
+const REFINE_SUGGESTIONS = ["Only remote roles", "Add Hyderabad", "At least 15 LPA", "Skip senior roles"];
 
 export default function ReviewPage() {
   const location = useLocation();
@@ -28,23 +30,27 @@ export default function ReviewPage() {
   };
 
   const [refineOpen, setRefineOpen] = useState(false);
-  const [refineRole, setRefineRole] = useState("");
-  const [refineLocations, setRefineLocations] = useState<string[]>([]);
-  const [refineSalaryMin, setRefineSalaryMin] = useState("");
+  const [refineText, setRefineText] = useState("");
+  const [assistantReply, setAssistantReply] = useState<string | null>(null);
 
   const [progressMessage, setProgressMessage] = useState("");
 
   // Approving or refining resumes the paused search on the server; a
-  // refinement can re-run the whole search, so follow its progress.
+  // refinement can re-run the whole search, so follow its progress. A
+  // refinement the server couldn't apply comes back as a question instead.
   const mutation = useMutation({
-    mutationFn: async (request: JobResumeRequest) => {
-      setProgressMessage(request.approved ? "Saving your decision..." : "Updating your search...");
-      const id = await resumeJobSearch(request);
-      return followJobSearch(id, (progress) => setProgressMessage(progress.message));
+    mutationFn: async (request: JobResumeRequest): Promise<JobSearchResponse | null> => {
+      setProgressMessage(request.approved ? "Saving your decision..." : "Reading your change...");
+      const started = await resumeJobSearch(request);
+      setAssistantReply(started.reply ?? null);
+      if (!started.session_id) return null;
+      return followJobSearch(started.session_id, (progress) => setProgressMessage(progress.message));
     },
-    onSuccess: (data: JobSearchResponse) => {
+    onSuccess: (data) => {
+      if (!data) return; // a question back; keep the panel open
       setResult(data);
       setRefineOpen(false);
+      setRefineText("");
     },
   });
 
@@ -57,9 +63,6 @@ export default function ReviewPage() {
   }
 
   const isPaused = result.status === "awaiting_review";
-  const salaryCurrency = typeof result.preferences.salary_currency === "string"
-    ? result.preferences.salary_currency
-    : null;
   const errorMessage = mutation.isError
     ? searchErrorMessage(mutation.error, "Couldn't update your search. Try again.")
     : null;
@@ -73,21 +76,16 @@ export default function ReviewPage() {
     mutation.mutate({ session_id: sessionId, approved: true });
   };
 
-  const handleRefine = () => {
+  const handleRefine = (text: string) => {
     if (!sessionId) {
       alert("Your session expired or wasn't found. Please start a new search.");
       navigate("/");
       return;
     }
-
-    const updated_preferences: NonNullable<JobResumeRequest["updated_preferences"]> = {};
-    if (refineRole) updated_preferences.role = refineRole;
-    if (refineLocations.length > 0) {updated_preferences.locations = refineLocations;}
-    if (refineSalaryMin) updated_preferences.salary_min = Number(refineSalaryMin);
-
-    if (Object.keys(updated_preferences).length === 0) return;
-
-    mutation.mutate({ session_id: sessionId, approved: false, updated_preferences });
+    const message = text.trim();
+    if (!message) return;
+    setAssistantReply(null);
+    mutation.mutate({ session_id: sessionId, approved: false, message });
   };
 
   return (
@@ -112,37 +110,43 @@ export default function ReviewPage() {
       </div>
 
       {isPaused && refineOpen && (
-        <div className="refine-panel">
-          <div className="refine-fields">
-            <input
-              className="text-input"
-              placeholder="New role (optional)"
-              value={refineRole}
-              onChange={(e) => setRefineRole(e.target.value)}
-            />
-            <TagInput
-              tags={refineLocations}
-              onChange={setRefineLocations}
-              placeholder="New locations (optional)"
-            />
-            <input
-              className="text-input"
-              type="number"
-              placeholder={`Min salary${salaryCurrency ? ` in ${salaryCurrency}` : ""} (optional)`}
-              value={refineSalaryMin}
-              onChange={(e) => setRefineSalaryMin(e.target.value)}
-            />
+        <form
+          className="refine-panel"
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleRefine(refineText);
+          }}
+        >
+          <label className="refine-label" htmlFor="refine-text">Tell me what to change</label>
+          <div className="refine-suggestions">
+            {REFINE_SUGGESTIONS.map((s) => (
+              <button
+                key={s}
+                type="button"
+                className="refine-suggestion"
+                onClick={() => handleRefine(s)}
+                disabled={mutation.isPending}
+              >
+                {s}
+              </button>
+            ))}
           </div>
-
-          <button
-            className="submit-btn"
-            onClick={handleRefine}
+          <input
+            id="refine-text"
+            className="text-input"
+            maxLength={600}
+            placeholder='e.g. "add Hyderabad and remote", "at least 15 LPA", "no support roles"'
+            value={refineText}
+            onChange={(e) => setRefineText(e.target.value)}
             disabled={mutation.isPending}
-          >
-            {mutation.isPending ? "Refining…" : "Search again with these changes"}
+          />
+          <button className="submit-btn" type="submit" disabled={mutation.isPending || !refineText.trim()}>
+            {mutation.isPending ? "Updating…" : "Update my search"}
           </button>
-        </div>
+        </form>
       )}
+
+      {assistantReply && <div className="assistant-reply">{assistantReply}</div>}
 
       {errorMessage && <div className="error-banner">{errorMessage}</div>}
 
@@ -152,6 +156,8 @@ export default function ReviewPage() {
           <span className="mono">{progressMessage}</span>
         </div>
       )}
+
+      <SearchTrace log={result.search_log ?? []} />
 
       <div className="job-list">
         {result.ranked_jobs.map((job) => (

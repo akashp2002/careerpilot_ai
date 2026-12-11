@@ -1,6 +1,12 @@
 import axios from "axios";
 import { apiClient, apiBaseUrl } from "./client";
-import type { JobSearchRequest, JobSearchResponse, JobResumeRequest } from "./types";
+import type {
+  ChatSearchResponse,
+  ChatTurn,
+  JobResumeRequest,
+  JobSearchRequest,
+  JobSearchResponse,
+} from "./types";
 import { AUTH_EXPIRED_EVENT } from "../sessionStorageKeys";
 
 // Searches run in the background on the server. Starting or refining one
@@ -16,9 +22,21 @@ export async function startJobSearch(request: JobSearchRequest): Promise<string>
   return response.data.session_id;
 }
 
-export async function resumeJobSearch(request: JobResumeRequest): Promise<string> {
-  const response = await apiClient.post<SearchStarted>("/api/jobs/resume", request);
-  return response.data.session_id;
+/** Starts a search from a request in the user's own words, or gets a question back. */
+export async function chatJobSearch(message: string, history: ChatTurn[]): Promise<ChatSearchResponse> {
+  const response = await apiClient.post<ChatSearchResponse>("/api/jobs/chat", { message, history });
+  return response.data;
+}
+
+export interface ResumeStarted {
+  /** Missing when a refinement message couldn't be applied; `reply` then asks a question. */
+  session_id?: string | null;
+  reply?: string | null;
+}
+
+export async function resumeJobSearch(request: JobResumeRequest): Promise<ResumeStarted> {
+  const response = await apiClient.post<ResumeStarted>("/api/jobs/resume", request);
+  return response.data;
 }
 
 export interface StreamProgressEvent {
