@@ -1,81 +1,69 @@
+/* The agent's notebook: how it searched, as margin notes */
 .search-trace {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  overflow: hidden;
+  padding-top: 0;
 }
 
 .trace-toggle {
   width: 100%;
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 0 0 10px;
   text-align: left;
-}
-
-.trace-toggle:hover {
-  background: var(--surface-sunken);
+  border-bottom: 2px solid var(--ink);
 }
 
 .trace-toggle .eyebrow {
   margin: 0;
-  color: var(--text);
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: 14px;
+  color: var(--ink);
 }
 
 .trace-summary {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 14px;
   color: var(--text-muted);
-  font-size: 13px;
   white-space: nowrap;
+}
+
+.trace-toggle:hover .trace-summary {
+  color: var(--accent);
 }
 
 .trace-list {
   list-style: none;
-  padding: 4px 16px 16px;
-  border-top: 1px solid var(--border);
+  counter-reset: trace;
 }
 
 .trace-item {
   position: relative;
-  padding: 10px 0 10px 20px;
+  padding: 12px 0 12px 26px;
+  border-bottom: 1px solid var(--border);
   font-size: 13px;
   color: var(--text-secondary);
+  counter-increment: trace;
 }
 
 .trace-item::before {
-  content: "";
+  content: counter(trace);
   position: absolute;
-  left: 3px;
-  top: 16px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--border-strong);
+  left: 0;
+  top: 11px;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text-subtle);
 }
 
-.trace-item:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  left: 6.5px;
-  top: 28px;
-  bottom: -6px;
-  width: 1px;
-  background: var(--border);
+.trace-item--plan::before,
+.trace-item--feedback::before {
+  color: var(--accent);
 }
-
-.trace-item--plan::before { background: var(--accent); }
-.trace-item--search::before { background: #0ea5e9; }
-.trace-item--reflect::before { background: var(--success); }
-.trace-item--feedback::before { background: var(--warning); }
 
 .trace-title {
   font-weight: 500;
-  color: var(--text);
+  color: var(--ink);
   line-height: 1.5;
 }
 
@@ -83,13 +71,19 @@
 .trace-facts,
 .trace-samples,
 .trace-probes {
-  margin-top: 3px;
+  margin-top: 4px;
   color: var(--text-muted);
-  line-height: 1.5;
+  line-height: 1.55;
+}
+
+.trace-facts,
+.trace-probes {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
 }
 
 .trace-probes {
-  padding-left: 16px;
+  padding-left: 14px;
 }
 
 .trace-mode {

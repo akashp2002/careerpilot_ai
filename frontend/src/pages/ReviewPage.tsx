@@ -239,10 +239,11 @@ export default function ReviewPage() {
           )}
 
           <div className="job-list">
-            {result.ranked_jobs.map((job) => (
+            {result.ranked_jobs.map((job, i) => (
               <JobCard
                 key={job.id}
                 job={job}
+                rank={i + 1}
                 sessionId={sessionId}
                 change={jobChanges.get(job.id)}
                 onVote={isPaused ? handleVote : undefined}

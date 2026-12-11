@@ -9,69 +9,60 @@
   top: 0;
   z-index: 20;
   height: var(--nav-height);
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: saturate(180%) blur(10px);
-  border-bottom: 1px solid var(--border);
+  background: var(--paper);
+  border-bottom: 1px solid var(--ink);
+  box-shadow: 0 3px 0 -2px var(--paper), 0 3px 0 -1px var(--ink);
 }
 
 .app-nav-inner {
   height: 100%;
   max-width: var(--content-width);
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0 32px;
   display: flex;
   align-items: center;
-  gap: 28px;
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--text);
-  font-weight: 700;
-  font-size: 16px;
-  letter-spacing: -0.02em;
-}
-
-.brand:hover {
-  color: var(--text);
+  gap: 32px;
 }
 
 .app-nav-links {
   display: flex;
-  gap: 4px;
+  align-items: stretch;
+  gap: 24px;
+  height: 100%;
 }
 
 .app-nav-link {
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
   color: var(--text-muted);
   font-size: 14px;
   font-weight: 500;
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
 }
 
 .app-nav-link:hover {
-  color: var(--text);
-  background: var(--surface-hover);
+  color: var(--ink);
 }
 
 .app-nav-link.active {
-  color: var(--text);
-  background: var(--surface-hover);
+  color: var(--ink);
+  border-bottom-color: var(--accent);
 }
 
 .app-nav-right {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .nav-email {
+  font-family: var(--font-mono);
+  font-size: 12px;
   color: var(--text-muted);
-  font-size: 13px;
-  max-width: 220px;
+  max-width: 240px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -80,35 +71,37 @@
 .demo-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--warning-soft);
-  border: 1px solid var(--warning-border);
-  color: var(--warning);
-  font-size: 12px;
-  font-weight: 600;
+  gap: 7px;
+  padding: 3px 8px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
 .demo-badge-dot {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
-  background: currentColor;
+  background: var(--accent);
+  animation: pulse 2s ease-in-out infinite;
 }
 
+/* A slip of newsprint under the masthead, saying what the demo is */
 .demo-bar {
-  background: var(--accent-soft);
-  border-bottom: 1px solid var(--accent-border);
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border-strong);
+  font-size: 14px;
   color: var(--text-secondary);
-  font-size: 13px;
 }
 
 .demo-bar-inner {
   max-width: var(--content-width);
   margin: 0 auto;
-  padding: 9px 24px;
+  padding: 10px 32px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -116,13 +109,18 @@
 }
 
 .demo-bar strong {
-  color: var(--text);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  color: var(--ink);
 }
 
 .demo-bar-link {
+  flex-shrink: 0;
   color: var(--accent);
-  font-weight: 600;
-  white-space: nowrap;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .demo-bar-link:hover {
@@ -134,39 +132,39 @@
   width: 100%;
   max-width: var(--content-width);
   margin: 0 auto;
-  padding: 32px 24px 64px;
+  padding: 40px 32px 72px;
 }
 
 @media (max-width: 720px) {
   .app-nav-inner {
     padding: 0 16px;
-    gap: 12px;
+    gap: 16px;
   }
 
   .brand-name,
-  .nav-email,
-  .nav-cta {
+  .nav-email {
     display: none;
   }
 
   .demo-bar-inner {
-    padding: 8px 16px;
     flex-direction: column;
     align-items: flex-start;
-    gap: 4px;
+    gap: 6px;
+    padding: 10px 16px;
   }
 
   .app-main {
-    padding: 20px 16px 48px;
+    padding: 24px 16px 48px;
   }
 }
 
 @media (max-width: 480px) {
-  .demo-badge {
-    display: none; /* the demo bar below says it */
+  .demo-badge,
+  .nav-cta {
+    display: none; /* the demo bar below says both */
   }
 
-  .app-nav-link {
-    padding: 6px 8px;
+  .app-nav-links {
+    gap: 14px;
   }
 }

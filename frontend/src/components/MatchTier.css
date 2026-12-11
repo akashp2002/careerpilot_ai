@@ -1,50 +1,41 @@
+/* The fit, set as a small mono label like a classified heading */
 .match-tier {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 12px 4px 10px;
-  border-radius: 999px;
-  border: 1px solid;
-  font-size: 13px;
-  font-weight: 600;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--ink);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   white-space: nowrap;
-  cursor: default;
-}
-
-.match-tier::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
+  color: var(--ink);
 }
 
 .match-tier-sub {
-  font-weight: 500;
-  opacity: 0.8;
+  font-weight: 400;
+  opacity: 0.75;
 }
 
 .match-tier--strong {
-  color: var(--success);
-  background: var(--success-soft);
-  border-color: var(--success-border);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .match-tier--good {
-  color: var(--accent-dim);
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
+  border-color: var(--ink);
 }
 
 .match-tier--stretch {
+  border-color: var(--warning);
   color: var(--warning);
-  background: var(--warning-soft);
-  border-color: var(--warning-border);
 }
 
 .match-tier--weak {
+  border-style: dashed;
+  border-color: var(--border-strong);
   color: var(--text-muted);
-  background: var(--surface-hover);
-  border-color: var(--border);
 }

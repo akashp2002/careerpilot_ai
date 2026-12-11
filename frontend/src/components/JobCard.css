@@ -1,23 +1,40 @@
+/* One ranked listing: the rank in the margin, then the posting */
 .job-card {
-  position: relative;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  padding: 20px 22px 16px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  padding: 26px 0;
+  border-bottom: 1px solid var(--border-strong);
+  animation: rise 0.3s ease both;
 }
 
-.job-card:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow);
+.job-card:not(:has(.job-rank)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.job-rank {
+  font-family: var(--font-serif);
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+  color: var(--text-subtle);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.job-card--strong .job-rank,
+.job-card--good .job-rank {
+  color: var(--accent);
+}
+
+.job-body {
+  min-width: 0;
 }
 
 .job-card-header {
   display: flex;
-  justify-content: space-between;
   align-items: flex-start;
-  gap: 16px;
+  justify-content: space-between;
+  gap: 20px;
 }
 
 .job-card-heading {
@@ -25,136 +42,136 @@
 }
 
 .job-card h3 {
-  font-size: 17px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
+  font-size: 24px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variation-settings: "opsz" 48;
 }
 
 .job-meta {
-  margin-top: 3px;
-  color: var(--text-muted);
+  margin-top: 6px;
   font-size: 14px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 6px;
+  color: var(--text-secondary);
 }
 
 .job-company {
-  color: var(--text-secondary);
   font-weight: 500;
+  color: var(--ink);
 }
 
 .job-dot {
+  margin: 0 6px;
   color: var(--text-subtle);
 }
 
 .job-requirements {
-  font-size: 13px;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 .job-source {
-  padding: 1px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 500;
+  margin-left: 10px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--text-muted);
-  white-space: nowrap;
 }
 
 .job-change {
   display: inline-block;
-  margin-left: 8px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  vertical-align: 2px;
-  white-space: nowrap;
+  margin-left: 10px;
+  padding: 1px 6px;
+  vertical-align: 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid var(--border-strong);
   color: var(--text-muted);
-  background: var(--surface-hover);
 }
 
 .job-change--new,
 .job-change--up {
-  color: var(--accent-dim);
-  background: var(--accent-soft);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
 }
 
 .job-flags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 6px 18px;
   margin-top: 12px;
 }
 
 .job-flag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 10px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 500;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 14px;
   color: var(--warning);
-  background: var(--warning-soft);
 }
 
 .job-flag--muted {
   color: var(--text-muted);
-  background: var(--surface-hover);
 }
 
 .job-flag--feedback {
-  color: var(--accent-dim);
-  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .skills-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px 16px;
   margin-top: 14px;
+  font-size: 13px;
 }
 
 .skill-tag {
-  padding: 3px 9px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 500;
+  white-space: nowrap;
 }
 
 .skill-tag--matched {
-  background: var(--success-soft);
   color: var(--success);
+  font-weight: 500;
 }
 
 .skill-tag--missing {
-  background: var(--surface-hover);
   color: var(--text-muted);
+  text-decoration: underline dotted var(--text-subtle);
+  text-underline-offset: 4px;
+}
+
+.skill-tag--missing::before {
+  content: "○ ";
+  color: var(--text-subtle);
 }
 
 .job-card-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
+  gap: 16px;
+  margin-top: 18px;
 }
 
 .salary {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--ink);
+  font-variant-numeric: lining-nums;
 }
 
 .salary--none {
+  font-style: italic;
   font-weight: 400;
-  color: var(--text-subtle);
-  font-size: 13px;
+  font-size: 15px;
+  color: var(--text-muted);
 }
 
 .job-card-actions {
@@ -170,56 +187,64 @@
 }
 
 .feedback-btn {
-  width: 32px;
+  width: 34px;
   height: 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  color: var(--text-subtle);
-  border: 1px solid transparent;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
 .feedback-btn:hover {
-  color: var(--text-secondary);
-  background: var(--surface-hover);
+  color: var(--ink);
+  border-color: var(--ink);
 }
 
 .feedback-btn--up {
-  color: var(--success);
-  background: var(--success-soft);
-  border-color: var(--success-border);
+  background: var(--success);
+  border-color: var(--success);
+  color: #fff;
 }
 
 .feedback-btn--down {
-  color: var(--danger);
-  background: var(--danger-soft);
-  border-color: var(--danger-border);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.feedback-btn--up:hover,
+.feedback-btn--down:hover {
+  color: #fff;
 }
 
 .feedback-error {
-  color: var(--danger);
+  margin-right: 6px;
   font-size: 12px;
-  margin-right: 4px;
+  color: var(--danger);
 }
 
 @media (max-width: 640px) {
   .job-card {
-    padding: 16px;
+    grid-template-columns: 44px minmax(0, 1fr);
+    padding: 20px 0;
+  }
+
+  .job-rank {
+    font-size: 26px;
+  }
+
+  .job-card h3 {
+    font-size: 20px;
   }
 
   .job-card-header {
     flex-direction: column-reverse;
-    gap: 10px;
+    gap: 8px;
   }
 
   .job-card-footer {
     flex-direction: column;
-    align-items: stretch;
-  }
-
-  .job-card-actions {
-    justify-content: space-between;
+    align-items: flex-start;
   }
 }

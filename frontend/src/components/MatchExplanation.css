@@ -5,88 +5,83 @@
 .explanation-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding: 0;
   color: var(--accent);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .explanation-toggle::after {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(45deg) translateY(-2px);
-  transition: transform 0.15s ease;
+  content: "+";
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-decoration: none;
 }
 
 .explanation-toggle[aria-expanded="true"]::after {
-  transform: rotate(-135deg) translateY(-1px);
+  content: "−";
 }
 
 .explanation-toggle:hover {
   color: var(--accent-dim);
 }
 
+/* Set off like a sidebar story: indented, with a rule down its side */
 .explanation-body {
-  margin-top: 12px;
-  padding: 16px 18px;
-  background: var(--surface-sunken);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  margin-top: 14px;
+  padding: 4px 0 4px 20px;
+  border-left: 2px solid var(--ink);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
+  animation: rise 0.25s ease both;
 }
 
 .explanation-verdict {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text);
-  line-height: 1.6;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--ink);
 }
 
 .explanation-status {
   display: flex;
   align-items: center;
   gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
   color: var(--text-muted);
-  font-size: 13px;
 }
 
 .explanation-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+  width: 7px;
+  height: 7px;
   background: var(--accent);
   animation: pulse 1.2s ease-in-out infinite;
 }
 
 .explanation-body h4 {
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .explanation-list {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
 }
 
 .explanation-item {
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .explanation-requirement {
   display: block;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--success);
 }
 
@@ -95,26 +90,28 @@
 }
 
 .explanation-quote {
-  margin-top: 4px;
-  padding: 6px 0 6px 12px;
-  border-left: 2px solid var(--accent-border);
-  color: var(--text-secondary);
+  margin-top: 6px;
+  font-family: var(--font-serif);
   font-style: italic;
-  line-height: 1.55;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text-secondary);
 }
 
 .explanation-quote cite {
   display: block;
-  margin-top: 2px;
+  margin-top: 4px;
+  font-family: var(--font-mono);
   font-style: normal;
-  font-size: 12px;
-  color: var(--text-subtle);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
 }
 
 .explanation-advice {
-  margin-top: 2px;
+  margin-top: 4px;
   color: var(--text-secondary);
-  line-height: 1.55;
+  line-height: 1.6;
 }
 
 .explanation-error {
@@ -124,12 +121,15 @@
 
 .explanation-retry {
   color: var(--accent);
-  font-weight: 600;
+  font-weight: 500;
+  text-decoration: underline;
 }
 
 .explanation-footnote {
   padding-top: 10px;
-  border-top: 1px dashed var(--border);
+  border-top: 1px dotted var(--border-strong);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 13px;
   color: var(--text-muted);
-  font-size: 12px;
 }

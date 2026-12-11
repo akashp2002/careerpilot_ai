@@ -34,6 +34,8 @@ interface JobCardProps {
   sessionId?: string | null;
   /** Since the last review round: "new", or how many places it moved (+ up) */
   change?: "new" | number;
+  /** Its place in the ranking, from 1 */
+  rank?: number;
   /** Told the vote that was saved (and the one it replaced) */
   onVote?: (jobId: string, verdict: MatchVerdict, previous: MatchVerdict) => void;
 }
@@ -88,7 +90,7 @@ const SOURCE_LABELS: Record<string, string> = {
   remoteok: "RemoteOK",
 };
 
-export default function JobCard({ job, sessionId, change, onVote }: JobCardProps) {
+export default function JobCard({ job, sessionId, change, rank, onVote }: JobCardProps) {
   const { score_breakdown } = job;
   const [verdict, setVerdict] = useState<MatchVerdict>(() => savedVerdict(job));
   const [feedbackError, setFeedbackError] = useState(false);
@@ -112,6 +114,12 @@ export default function JobCard({ job, sessionId, change, onVote }: JobCardProps
 
   return (
     <article className={`job-card job-card--${tierOf(job)}`}>
+      {rank != null && (
+        <span className="job-rank" aria-label={`Rank ${rank}`}>
+          {String(rank).padStart(2, "0")}
+        </span>
+      )}
+      <div className="job-body">
       <div className="job-card-header">
         <div className="job-card-heading">
           <h3>
@@ -203,6 +211,7 @@ export default function JobCard({ job, sessionId, change, onVote }: JobCardProps
             View posting ↗
           </a>
         </div>
+      </div>
       </div>
     </article>
   );
