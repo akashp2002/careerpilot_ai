@@ -36,6 +36,7 @@ from app.agents.runner import RunInProgressError, SearchRunner, graph_config
 from app.agents.state import GraphState
 from app.api.auth import router as auth_router
 from app.core.currency import preference_currency
+from app.core.logging_config import configure_logging
 from app.core.database import get_db
 from app.core.guardrails import (
     validate_pdf_pages,
@@ -55,12 +56,7 @@ from app.models.resume import JobSearchRequest, VerifiedResume
 
 load_dotenv()
 
-logging.basicConfig(
-    level=os.getenv("LOG_LEVEL", "INFO"),
-    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-)
-# The in-process MCP server logs every tool call at INFO; keep it quiet.
-logging.getLogger("mcp.server.lowlevel.server").setLevel(logging.WARNING)
+configure_logging()
 logger = logging.getLogger("careerpilot")
 
 LANGGRAPH_DB_URL = os.getenv("DATABASE_URL", "").replace("+asyncpg", "")

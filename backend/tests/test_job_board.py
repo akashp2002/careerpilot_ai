@@ -4,8 +4,10 @@ from app.mcp_servers import job_board_client, job_board_server
 
 
 class FakeResponse:
-    def __init__(self, payload):
+    def __init__(self, payload, status_code=200):
         self._payload = payload
+        self.status_code = status_code
+        self.is_error = status_code >= 400
 
     def raise_for_status(self):
         pass
@@ -110,3 +112,55 @@ import pytest  # noqa: E402
 ])
 def test_role_matches_title(role, title, tags, expected):
     assert job_board_server.role_matches_title(role, title, tags) is expected
+
+
+SECRET_KEY = "adzuna-secret-1234567890"
+
+
+async def test_adzuna_errors_never_include_the_key(monkeypatch):
+    import httpx
+
+    monkeypatch.setattr(job_board_server, "APP_KEY", SECRET_KEY)
+
+    class FailingHttp:
+        def __init__(self, outcome):
+            self.outcome = outcome
+
+        async def get(self, url, params=None):
+            full_url = str(httpx.URL(url, params=params))
+            assert SECRET_KEY in full_url  # the key really is in the URL
+            if self.outcome == "timeout":
+                raise httpx.ConnectTimeout(f"timed out connecting to {full_url}")
+            return FakeResponse({}, status_code=self.outcome)
+
+    for outcome in ("timeout", 401, 500):
+        monkeypatch.setattr(job_board_server, "_http", lambda o=outcome: FailingHttp(o))
+        with pytest.raises(RuntimeError) as excinfo:
+            await job_board_client.search_adzuna_via_mcp("Python Developer", "Bangalore")
+        assert SECRET_KEY not in str(excinfo.value)
+        assert "app_key" not in str(excinfo.value)
+
+
+def test_log_output_masks_credentials(monkeypatch):
+    import logging
+
+    from app.core.logging_config import REDACTED, RedactingFormatter, configure_logging
+
+    monkeypatch.setenv("ADZUNA_APP_KEY", SECRET_KEY)
+    formatter = RedactingFormatter("%(message)s")
+    url = f"https://api.adzuna.com/v1/api/jobs/in/search/1?app_id=abc&app_key={SECRET_KEY}&where=Pune"
+
+    record = logging.LogRecord("x", logging.WARNING, __file__, 1, "GET %s failed", (url,), None)
+    line = formatter.format(record)
+    assert SECRET_KEY not in line
+    assert f"app_key={REDACTED}&where=Pune" in line
+
+    try:
+        raise ValueError(f"boom {SECRET_KEY}")
+    except ValueError:
+        import sys
+        record = logging.LogRecord("x", logging.ERROR, __file__, 1, "failed", None, sys.exc_info())
+    assert SECRET_KEY not in formatter.format(record)  # tracebacks too
+
+    configure_logging()
+    assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING

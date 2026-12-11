@@ -123,6 +123,10 @@ async def close_http_client() -> None:
         _http_client = None
 
 
+class AdzunaError(RuntimeError):
+    """An Adzuna failure whose message never includes the request URL."""
+
+
 @mcp.tool()
 async def search_jobs(role: str, location: str, results_limit: int = 10) -> list[dict]:
     """
@@ -143,8 +147,14 @@ async def search_jobs(role: str, location: str, results_limit: int = 10) -> list
         "content-type": "application/json",
     }
 
-    response = await _http().get(url, params=params)
-    response.raise_for_status()
+    # Errors are re-raised without the request URL: it carries app_key, and
+    # httpx puts the URL in its exception messages, which end up in logs.
+    try:
+        response = await _http().get(url, params=params)
+    except httpx.HTTPError as e:
+        raise AdzunaError(f"Adzuna request failed ({type(e).__name__})") from None
+    if response.is_error:
+        raise AdzunaError(f"Adzuna returned HTTP {response.status_code}")
     data = response.json()
 
     currency = currency_for_adzuna_country(COUNTRY)
