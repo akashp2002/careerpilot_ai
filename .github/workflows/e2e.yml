@@ -5,11 +5,15 @@ on:
     branches: [main]
     paths-ignore:
       - 'README.md'
+      - '**/__pycache__/**'
+      - '**/*.pyc'
 
   pull_request:
     branches: [main]
     paths-ignore:
       - 'README.md'
+      - '**/__pycache__/**'
+      - '**/*.pyc'
     
 jobs:
   test:
@@ -49,8 +53,12 @@ jobs:
       run: |
         cd backend
         python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        pip install pytest httpx
+        pip install -r requirements-dev.txt
+
+    - name: Run backend unit tests
+      run: |
+        cd backend
+        pytest -q
 
     - name: Set up Node.js
       uses: actions/setup-node@v4

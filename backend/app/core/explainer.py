@@ -1,12 +1,5 @@
-import os
-from groq import Groq
-from dotenv import load_dotenv
 from app.core.llm_client import get_structured_completion
 from langsmith import traceable
-
-
-load_dotenv()
-client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
 SYSTEM_PROMPT = """You are a career advisor explaining job match results to a candidate.
 You will be given the candidate's key background and a job's score breakdown (real
@@ -23,7 +16,7 @@ RULES:
 """
 
 @traceable(name="explanation_llm_call")
-def generate_explanation(candidate_summary: str, job: dict) -> str:
+async def generate_explanation(candidate_summary: str, job: dict) -> str:
     breakdown = job.get("score_breakdown", {})
 
     context = f"""
@@ -43,7 +36,7 @@ Score breakdown:
 - Seniority mismatch flagged: {breakdown.get('seniority_penalty_applied')}
 """
 
-    return get_structured_completion(
+    return await get_structured_completion(
         system_prompt=SYSTEM_PROMPT,
         user_content=context,
         groq_model="openai/gpt-oss-20b",

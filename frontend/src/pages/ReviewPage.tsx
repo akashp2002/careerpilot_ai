@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useMutation } from "@tanstack/react-query";
-import { resumeJobSearch } from "../api/jobsApi";
+import { followJobSearch, resumeJobSearch, searchErrorMessage } from "../api/jobsApi";
 import { useSession } from "../context/SessionContext";
 import JobCard from "../components/JobCard";
-import type { JobSearchResponse } from "../api/types";
+import type { JobResumeRequest, JobSearchResponse } from "../api/types";
 import TagInput from "../components/TagInput";
 import "./ReviewPage.css";
 
@@ -33,8 +33,16 @@ export default function ReviewPage() {
   const [refineLocations, setRefineLocations] = useState<string[]>([]);
   const [refineSalaryMin, setRefineSalaryMin] = useState("");
 
+  const [progressMessage, setProgressMessage] = useState("");
+
+  // Approving or refining resumes the paused search on the server; a
+  // refinement can re-run the whole search, so follow its progress.
   const mutation = useMutation({
-    mutationFn: resumeJobSearch,
+    mutationFn: async (request: JobResumeRequest) => {
+      setProgressMessage(request.approved ? "Saving your decision..." : "Updating your search...");
+      const id = await resumeJobSearch(request);
+      return followJobSearch(id, (progress) => setProgressMessage(progress.message));
+    },
     onSuccess: (data: JobSearchResponse) => {
       setResult(data);
       setRefineOpen(false);
@@ -49,7 +57,10 @@ export default function ReviewPage() {
     );
   }
 
-  const isPaused = !!result.__interrupt__;
+  const isPaused = result.status === "awaiting_review";
+  const errorMessage = mutation.isError
+    ? searchErrorMessage(mutation.error, "Couldn't update your search. Try again.")
+    : null;
 
   const handleApprove = () => {
     if (!sessionId) {
@@ -67,7 +78,7 @@ export default function ReviewPage() {
       return;
     }
 
-    const updated_preferences: Record<string, unknown> = {};
+    const updated_preferences: NonNullable<JobResumeRequest["updated_preferences"]> = {};
     if (refineRole) updated_preferences.role = refineRole;
     if (refineLocations.length > 0) {updated_preferences.locations = refineLocations;}
     if (refineSalaryMin) updated_preferences.salary_min = Number(refineSalaryMin);
@@ -121,12 +132,6 @@ export default function ReviewPage() {
             />
           </div>
 
-          {mutation.isError && (
-            <div className="error-banner">
-              {(mutation.error as any)?.response?.data?.detail ?? "Couldn't refine search. Try again."}
-            </div>
-          )}
-
           <button
             className="submit-btn"
             onClick={handleRefine}
@@ -134,6 +139,15 @@ export default function ReviewPage() {
           >
             {mutation.isPending ? "Refining…" : "Search again with these changes"}
           </button>
+        </div>
+      )}
+
+      {errorMessage && <div className="error-banner">{errorMessage}</div>}
+
+      {mutation.isPending && (
+        <div className="progress-indicator">
+          <span className="progress-pulse" />
+          <span className="mono">{progressMessage}</span>
         </div>
       )}
 

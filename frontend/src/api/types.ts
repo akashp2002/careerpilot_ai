@@ -72,7 +72,6 @@ export interface RankedJob {
 }
 
 export interface JobSearchRequest {
-  user_id: string;
   role: string;
   locations: string[];
   salary_min?: number | null;
@@ -80,17 +79,25 @@ export interface JobSearchRequest {
   remote_ok?: boolean | null;
 }
 
+export type SearchStatus = "awaiting_review" | "completed";
+
 export interface JobSearchResponse {
+  session_id: string;
+  status: SearchStatus;
   ranked_jobs: RankedJob[];
   explanations: Record<string, string>;
   preferences: Record<string, unknown>;
   iteration: number;
-  _session_id: string;
-  __interrupt__?: unknown[];
 }
 
 export interface JobResumeRequest {
   session_id: string;
   approved: boolean;
-  updated_preferences?: Record<string, unknown>;
+  updated_preferences?: {
+    role?: string;
+    locations?: string[];
+    salary_min?: number;
+    salary_max?: number;
+    remote_ok?: boolean;
+  };
 }

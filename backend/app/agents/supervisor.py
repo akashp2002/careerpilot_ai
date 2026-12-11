@@ -48,12 +48,12 @@ async def _save_terms_to_cache(role: str, terms: list[str]) -> None:
         await session.commit()
 
 
-def expand_search_terms(role: str, candidate_skills: list[str]) -> list[str]:
+async def expand_search_terms(role: str, candidate_skills: list[str]) -> list[str]:
     """Uses LLM reasoning to suggest alternate job title phrasings for broader search coverage."""
     context = f"Requested role: {role}\nCandidate skills: {', '.join(candidate_skills[:15])}"
 
     try:
-        content = get_structured_completion(
+        content = await get_structured_completion(
             system_prompt=SYSTEM_PROMPT,
             user_content=context,
             groq_model="openai/gpt-oss-20b",
@@ -76,7 +76,7 @@ async def supervisor_node(state: GraphState) -> GraphState:
         print(f"[Supervisor] using cached search terms for role='{role}'")
         search_terms = cached_terms
     else:
-        search_terms = expand_search_terms(role, candidate_profile.get("skills", []))
+        search_terms = await expand_search_terms(role, candidate_profile.get("skills", []))
         await _save_terms_to_cache(role, search_terms)
 
     print(f"[Supervisor] iteration={state.get('iteration', 0)} | role='{role}' -> search_terms={search_terms}")

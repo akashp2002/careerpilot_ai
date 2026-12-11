@@ -88,7 +88,7 @@ flowchart LR
 - Supervisor node expands search terms from the candidate profile
 - Concurrent searches across Adzuna and RemoteOK through an MCP server
 - Cross-source deduplication using normalized title and company keys
-- Streaming progress updates for long-running searches
+- Searches run in the background with live progress over server-sent events; closing the tab doesn't stop them, and reconnecting replays the result
 
 ### Explainable review
 
@@ -166,6 +166,9 @@ ADZUNA_APP_KEY=your-adzuna-app-key
 ADZUNA_COUNTRY=in
 CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 
+# Optional: searches allowed to run at once (others wait in line); default 2
+MAX_CONCURRENT_SEARCH_RUNS=2
+
 # Optional Redis cache
 UPSTASH_REDIS_REST_URL=
 UPSTASH_REDIS_REST_TOKEN=
@@ -186,6 +189,8 @@ alembic upgrade head
 python -m uvicorn app.main:app --reload --port 8000
 ```
 
+On Windows, keep `--reload`: without it Uvicorn uses an event loop that psycopg's async mode can't run on.
+
 The API health endpoint is available at `http://localhost:8000/health`.
 
 ### 3. Start the frontend
@@ -202,10 +207,11 @@ Open `http://localhost:5173`.
 
 ## Testing and quality checks
 
-Backend tests:
+Backend tests (all external calls are mocked, so no API keys or database are needed):
 
 ```powershell
 cd backend
+pip install -r requirements-dev.txt
 pytest
 ```
 
@@ -259,14 +265,17 @@ Required GitHub repository secrets for deployment:
 | `POST` | `/api/auth/login` | Authenticate with OAuth2 form credentials |
 | `GET` | `/api/profile/status` | Read the current candidate profile summary |
 | `POST` | `/api/resume/upload` | Parse and verify a PDF resume |
-| `POST` | `/api/jobs/search` | Run a complete job search |
-| `POST` | `/api/jobs/search/stream` | Run a search with progress events |
-| `POST` | `/api/jobs/resume` | Approve or refine a paused search |
+| `POST` | `/api/jobs/search` | Start a background job search; returns a `session_id` |
+| `POST` | `/api/jobs/resume` | Approve or refine a search paused for review; returns the `session_id` |
+| `GET` | `/api/jobs/sessions/{session_id}/events` | Server-sent events: progress, then the result (safe to reconnect) |
 | `GET` | `/health` | Service health check |
 
 ## Engineering highlights
 
-- Async FastAPI endpoints and async SQLAlchemy sessions
+- Non-blocking I/O end to end: async Groq/Gemini, Upstash and HTTP clients; PDF parsing and embeddings run in worker threads
+- Background search runner with a concurrency cap, SSE keep-alives and graceful shutdown
+- MCP job-board server called in-process (no subprocess per call); RemoteOK's feed is downloaded once and shared across search terms
+- Pooled PostgreSQL connections for LangGraph checkpoints
 - Typed React API clients and query-based server state
 - LangGraph checkpointing for resumable search sessions
 - MCP tool boundary for external job-board integrations

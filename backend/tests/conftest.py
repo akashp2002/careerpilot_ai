@@ -1,0 +1,7 @@
+import os
+
+# Modules create their clients at import time; give them harmless values so
+# the suite runs without a .env file. Tests replace every network call.
+os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://test:test@localhost:5432/test")
+os.environ.setdefault("GROQ_API_KEY", "test-key")
+os.environ.setdefault("GEMINI_API_KEY", "test-key")

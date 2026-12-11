@@ -1,14 +1,16 @@
+import asyncio
+import logging
 import os
-import json
-import re
-import time
-from groq import Groq, RateLimitError
-from google import genai
+
 from dotenv import load_dotenv
+from google import genai
+from groq import AsyncGroq, RateLimitError
 
 load_dotenv()
 
-groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+logger = logging.getLogger(__name__)
+
+groq_client = AsyncGroq(api_key=os.getenv("GROQ_API_KEY"))
 gemini_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 GEMINI_FALLBACK_MODEL = "gemini-flash-latest"
@@ -19,7 +21,7 @@ def _is_daily_quota_error(error: Exception) -> bool:
     return "tokens per day" in msg or "TPD" in msg
 
 
-def get_structured_completion(
+async def get_structured_completion(
     system_prompt: str,
     user_content: str,
     groq_model: str,
@@ -33,12 +35,13 @@ def get_structured_completion(
     Falls back to Gemini if: the daily quota is exhausted (no point
     retrying), OR Groq retries are exhausted without success (sustained
     limiting Groq itself couldn't recover from in time).
-    """
-    last_error = None
 
+    Fully async: waiting on the network or on a retry backoff never
+    blocks the event loop, so other users' requests keep being served.
+    """
     for attempt in range(max_groq_retries + 1):
         try:
-            response = groq_client.chat.completions.create(
+            response = await groq_client.chat.completions.create(
                 model=groq_model,
                 messages=[
                     {"role": "system", "content": system_prompt},
@@ -52,22 +55,24 @@ def get_structured_completion(
             return response.choices[0].message.content.strip()
 
         except RateLimitError as e:
-            last_error = e
             if _is_daily_quota_error(e):
-                print(f"[LLMClient] Groq daily quota exhausted - skipping retries, falling back to Gemini")
+                logger.warning("Groq daily quota exhausted - falling back to Gemini")
                 break  # no point retrying a daily cap - go straight to fallback
 
             if attempt == max_groq_retries:
-                print(f"[LLMClient] Groq retries exhausted - falling back to Gemini")
+                logger.warning("Groq retries exhausted - falling back to Gemini")
                 break
 
             delay = base_delay * (2 ** attempt)
-            print(f"[LLMClient] Groq rate limited, retrying in {delay:.1f}s (attempt {attempt + 1}/{max_groq_retries})")
-            time.sleep(delay)
+            logger.info(
+                "Groq rate limited, retrying in %.1fs (attempt %d/%d)",
+                delay, attempt + 1, max_groq_retries,
+            )
+            await asyncio.sleep(delay)
 
     # Fallback path - either daily quota hit, or all Groq retries exhausted
-    print(f"[LLMClient] Using Gemini fallback ({GEMINI_FALLBACK_MODEL})")
-    gemini_response = gemini_client.models.generate_content(
+    logger.info("Using Gemini fallback (%s)", GEMINI_FALLBACK_MODEL)
+    gemini_response = await gemini_client.aio.models.generate_content(
         model=GEMINI_FALLBACK_MODEL,
         contents=f"{system_prompt}\n\n{user_content}",
         config={"temperature": temperature},

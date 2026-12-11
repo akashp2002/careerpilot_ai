@@ -37,7 +37,7 @@ async def explanation_node(state: GraphState) -> GraphState:
 
     async def explain_with_limit(job: dict):
         async with semaphore:
-            return await asyncio.to_thread(generate_explanation, candidate_summary, job)
+            return await generate_explanation(candidate_summary, job)
 
     results = await asyncio.gather(
         *(explain_with_limit(job) for job in top_jobs),

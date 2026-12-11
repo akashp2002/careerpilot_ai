@@ -1,4 +1,5 @@
 import os
+import threading
 from sentence_transformers import SentenceTransformer
 from sentence_transformers.util import cos_sim
 from rapidfuzz import fuzz
@@ -6,6 +7,7 @@ import torch
 
 
 _model = None
+_model_lock = threading.Lock()
 
 DEBUG_SKILL_MATCHING = os.getenv("DEBUG_SKILL_MATCHING", "false").lower() == "true"
 
@@ -16,10 +18,16 @@ SKILL_MATCH_THRESHOLD = 0.55  # cosine similarity threshold for semantic skill m
 
 
 def get_model():
-    """Lazy-load the model once, reused across calls."""
+    """Load the model once, reused across calls.
+
+    Called from worker threads (startup warm-up and the matching node), so
+    the lock makes sure only one of them loads it.
+    """
     global _model
     if _model is None:
-        _model = SentenceTransformer("all-MiniLM-L6-v2", device="cpu")
+        with _model_lock:
+            if _model is None:
+                _model = SentenceTransformer("all-MiniLM-L6-v2", device="cpu")
     return _model
 
 

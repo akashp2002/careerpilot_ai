@@ -1,14 +1,8 @@
-import os
 import json
 import re
-from groq import Groq
-from dotenv import load_dotenv
 from app.models.resume import ParsedResume
 from langsmith import traceable
-from app.core.groq_utils import call_with_retry
-
-load_dotenv()
-client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+from app.core.llm_client import get_structured_completion
 
 SYSTEM_PROMPT = """You are a resume parsing engine. Extract information from the
 provided resume text into strict JSON matching this schema:
@@ -38,24 +32,19 @@ def clean_text(raw_text: str) -> str:
 
 
 @traceable(name="resume_parse_llm_call")
-def parse_resume_text(raw_text: str, max_retries: int = 2) -> ParsedResume:
+async def parse_resume_text(raw_text: str, max_retries: int = 2) -> ParsedResume:
     cleaned = clean_text(raw_text)
 
     last_error = None
     for attempt in range(max_retries + 1):
         try:
-            response = call_with_retry(lambda: client.chat.completions.create(
-                model="openai/gpt-oss-120b",
-                messages=[
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": cleaned},
-                ],
+            content = await get_structured_completion(
+                system_prompt=SYSTEM_PROMPT,
+                user_content=cleaned,
+                groq_model="openai/gpt-oss-120b",
                 temperature=0,
-                reasoning_effort="low",
-                include_reasoning=False,
                 max_completion_tokens=4096,
-            ))
-            content = response.choices[0].message.content.strip()
+            )
             content = re.sub(r'^```json|```$', '', content, flags=re.MULTILINE).strip()
 
             parsed_json = json.loads(content)

@@ -52,7 +52,6 @@ class VerifiedResume(BaseModel):
     flagged_count: int = 0
 
 class JobSearchRequest(BaseModel):
-    user_id: str = "demo_user"
     role: str
     locations: list[str]
     salary_min: Optional[int] = None

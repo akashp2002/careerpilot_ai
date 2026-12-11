@@ -1,5 +1,8 @@
+import logging
 from langgraph.types import interrupt
 from app.agents.state import GraphState
+
+logger = logging.getLogger(__name__)
 
 
 def hitl_node(state: GraphState) -> GraphState:
@@ -9,13 +12,12 @@ def hitl_node(state: GraphState) -> GraphState:
       OR
       {"approved": False, "updated_preferences": {...}}
     """
+    # The ranked jobs are already in the graph state; keep the interrupt
+    # payload small so they aren't stored a second time in the checkpoint.
     feedback = interrupt({
         "message": "Review results",
-        "ranked_jobs": state.get("ranked_jobs", []),
+        "job_count": len(state.get("ranked_jobs", [])),
     })
-
-    print(f"[HITL-DEBUG] feedback={feedback}")
-    print(f"[HITL-DEBUG] preferences before merge={state.get('preferences')}")
 
     state["user_feedback"] = feedback
 
@@ -23,6 +25,6 @@ def hitl_node(state: GraphState) -> GraphState:
         state["preferences"] = {**state["preferences"], **feedback["updated_preferences"]}
         state["iteration"] = state.get("iteration", 0) + 1
 
-    print(f"[HITL-DEBUG] preferences after merge={state.get('preferences')}")
+    logger.debug("HITL feedback applied: approved=%s iteration=%s", feedback.get("approved"), state.get("iteration"))
 
     return state

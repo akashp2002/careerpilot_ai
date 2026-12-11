@@ -1,24 +1,29 @@
+import asyncio
 import json
+import logging
 import os
-from typing import Dict, Tuple, List
-from upstash_redis import Redis
-
-CACHE_TTL_HOURS = 24  # job postings/requirements can change; don't cache indefinitely
 
 from dotenv import load_dotenv, find_dotenv
+from upstash_redis.asyncio import Redis
 
 load_dotenv(find_dotenv())
 
-# Initialize Upstash Redis client
-try:
-    url = os.getenv("UPSTASH_REDIS_REST_URL")
-    token = os.getenv("UPSTASH_REDIS_REST_TOKEN")
-    if url and token:
-        redis_client = Redis(url=url, token=token)
-    else:
-        redis_client = None
-except Exception as e:
-    redis_client = None
+logger = logging.getLogger(__name__)
+
+CACHE_TTL_HOURS = 24  # job postings/requirements can change; don't cache indefinitely
+# The Upstash client has no request timeout of its own; a slow cache must
+# never hold up a search, so give up and treat it as a miss.
+CACHE_TIMEOUT_SECONDS = 5
+
+# Fields that come from the listing itself, not from the LLM analysis -
+# these are always taken fresh from the job board, never from the cache.
+_LISTING_FIELDS = ("id", "source", "title", "company", "location", "redirect_url", "salary_min", "salary_max")
+
+# Async Upstash client: cache lookups are network calls (REST), so a sync
+# client would block the event loop for every other request in flight.
+_url = os.getenv("UPSTASH_REDIS_REST_URL")
+_token = os.getenv("UPSTASH_REDIS_REST_TOKEN")
+redis_client: Redis | None = Redis(url=_url, token=_token) if _url and _token else None
 
 
 def _get_cache_key(job_id: str, source: str) -> str:
@@ -34,10 +39,8 @@ async def get_cached_analyses(listings: list[dict]) -> dict[tuple[str, str], dic
     if not listings or not redis_client:
         return {}
 
-    # Extract keys we want to fetch
     cache_keys = []
     mapping = {}
-    
     for job in listings:
         job_id = str(job.get("id", ""))
         source = str(job.get("source", ""))
@@ -45,57 +48,57 @@ async def get_cached_analyses(listings: list[dict]) -> dict[tuple[str, str], dic
             key = _get_cache_key(job_id, source)
             cache_keys.append(key)
             mapping[key] = (job_id, source)
-            
+
     if not cache_keys:
         return {}
 
     try:
-        # MGET retrieves multiple keys at once
-        results = redis_client.mget(*cache_keys)
+        results = await asyncio.wait_for(redis_client.mget(*cache_keys), CACHE_TIMEOUT_SECONDS)
     except Exception as e:
-        print(f"Redis mget error: {e}")
+        logger.warning("Redis mget failed, continuing without cache: %s", e)
         return {}
 
     cache_map = {}
     for key, result_str in zip(cache_keys, results):
-        if result_str:
-            try:
-                # Upstash Python client handles JSON parsing if it was saved as JSON string
-                analysis_data = json.loads(result_str) if isinstance(result_str, str) else result_str
-                
-                # Recover the original tuple key
-                tuple_key = mapping[key]
-                cache_map[tuple_key] = analysis_data
-            except Exception as e:
-                print(f"Error parsing redis cache item for {key}: {e}")
+        if not result_str:
+            continue
+        try:
+            analysis_data = json.loads(result_str) if isinstance(result_str, str) else result_str
+            cache_map[mapping[key]] = analysis_data
+        except Exception as e:
+            logger.warning("Could not parse cached analysis for %s: %s", key, e)
 
     return cache_map
 
 
 async def save_to_cache(analyzed_jobs: list[dict]) -> None:
-    """Upserts freshly analyzed jobs into the cache."""
+    """Upserts freshly analyzed jobs into the cache in one round trip."""
     if not analyzed_jobs or not redis_client:
         return
 
-    # Calculate TTL in seconds
     ttl_seconds = CACHE_TTL_HOURS * 3600
-    
-    # We could use pipeline for batch insertion, but standard client loop is fine for now
+    pipeline = redis_client.pipeline()
+    queued = 0
+
     for job in analyzed_jobs:
         job_id = str(job.get("id", ""))
         source = str(job.get("source", ""))
         if not job_id or not source:
             continue
 
-        key = _get_cache_key(job_id, source)
-        
-        analysis_fields = {
-            k: v for k, v in job.items()
-            if k not in ("id", "source", "title", "company", "location", "redirect_url", "salary_min", "salary_max")
-        }
+        analysis_fields = {k: v for k, v in job.items() if k not in _LISTING_FIELDS}
+        pipeline.set(_get_cache_key(job_id, source), json.dumps(analysis_fields), ex=ttl_seconds)
+        queued += 1
 
-        try:
-            # Set the value with an expiration (ex=seconds)
-            redis_client.set(key, json.dumps(analysis_fields), ex=ttl_seconds)
-        except Exception as e:
-            print(f"Redis set error for {key}: {e}")
+    if not queued:
+        return
+
+    try:
+        await asyncio.wait_for(pipeline.exec(), CACHE_TIMEOUT_SECONDS)
+    except Exception as e:
+        logger.warning("Redis pipeline write failed for %d jobs: %s", queued, e)
+
+
+async def close_cache() -> None:
+    if redis_client:
+        await redis_client.close()

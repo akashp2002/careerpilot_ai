@@ -1,16 +1,23 @@
-import { apiClient } from "./client";
+import axios from "axios";
+import { apiClient, apiBaseUrl } from "./client";
 import type { JobSearchRequest, JobSearchResponse, JobResumeRequest } from "./types";
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.PROD ? "" : "http://127.0.0.1:8000");
+// Searches run in the background on the server. Starting or refining one
+// returns a session id right away; progress and the final result arrive
+// over a server-sent event stream for that session.
 
-export async function searchJobs(request: JobSearchRequest): Promise<JobSearchResponse> {
-  const response = await apiClient.post<JobSearchResponse>("/api/jobs/search", request);
-  return response.data;
+interface SearchStarted {
+  session_id: string;
 }
 
-export async function resumeJobSearch(request: JobResumeRequest): Promise<JobSearchResponse> {
-  const response = await apiClient.post<JobSearchResponse>("/api/jobs/resume", request);
-  return response.data;
+export async function startJobSearch(request: JobSearchRequest): Promise<string> {
+  const response = await apiClient.post<SearchStarted>("/api/jobs/search", request);
+  return response.data.session_id;
+}
+
+export async function resumeJobSearch(request: JobResumeRequest): Promise<string> {
+  const response = await apiClient.post<SearchStarted>("/api/jobs/resume", request);
+  return response.data.session_id;
 }
 
 export interface StreamProgressEvent {
@@ -19,56 +26,70 @@ export interface StreamProgressEvent {
   message: string;
 }
 
-export interface StreamCompleteEvent {
+interface StreamCompleteEvent {
   type: "complete";
   result: JobSearchResponse;
 }
 
-type StreamEvent = StreamProgressEvent | StreamCompleteEvent;
+interface StreamErrorEvent {
+  type: "error";
+  message: string;
+}
 
-export async function searchJobsStream(
-  request: JobSearchRequest,
+type StreamEvent = StreamProgressEvent | StreamCompleteEvent | StreamErrorEvent;
+
+/** Follows a search session until it finishes and returns its result. */
+export async function followJobSearch(
+  sessionId: string,
   onProgress: (event: StreamProgressEvent) => void
 ): Promise<JobSearchResponse> {
   const token = localStorage.getItem("token");
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
+  const response = await fetch(
+    `${apiBaseUrl}/api/jobs/sessions/${encodeURIComponent(sessionId)}/events`,
+    { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+  );
+
+  if (!response.ok) {
+    if (response.status === 401) throw new Error("Your login expired. Please sign in again.");
+    if (response.status === 429) throw new Error("Too many requests. Wait a minute and try again.");
+    throw new Error("Couldn't follow the search. Please try again.");
   }
-
-  const response = await fetch(`${apiBaseUrl}/api/jobs/search/stream`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(request),
-  });
-
   if (!response.body) throw new Error("No response stream available");
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
-  let finalResult: JobSearchResponse | null = null;
 
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
 
     buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n\n");
-    buffer = lines.pop() || "";
+    const messages = buffer.split("\n\n");
+    buffer = messages.pop() || "";
 
-    for (const line of lines) {
-      if (!line.startsWith("data: ")) continue;
-      const event: StreamEvent = JSON.parse(line.slice(6));
+    for (const message of messages) {
+      // Lines starting with ":" are keep-alive comments
+      if (!message.startsWith("data: ")) continue;
+      const event: StreamEvent = JSON.parse(message.slice(6));
 
-      if (event.type === "progress") {
-        onProgress(event);
-      } else if (event.type === "complete") {
-        finalResult = event.result;
-      }
+      if (event.type === "progress") onProgress(event);
+      else if (event.type === "complete") return event.result;
+      else if (event.type === "error") throw new Error(event.message);
     }
   }
 
-  if (!finalResult) throw new Error("Stream ended without a result");
-  return finalResult;
+  throw new Error("The connection closed before the search finished. Please try again.");
+}
+
+/** Turns any error from the calls above into a message for the user. */
+export function searchErrorMessage(error: unknown, fallback: string): string {
+  if (axios.isAxiosError(error)) {
+    const detail = error.response?.data?.detail;
+    if (typeof detail === "string") return detail;
+    if (error.response?.status === 429) return "Too many searches. Wait a minute and try again.";
+    return fallback;
+  }
+  if (error instanceof Error && error.message) return error.message;
+  return fallback;
 }

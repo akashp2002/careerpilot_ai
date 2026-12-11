@@ -33,7 +33,7 @@ async def jd_analysis_node(state: GraphState) -> GraphState:
 
         async def analyze_batch_with_limit(batch: list[dict]):
             async with semaphore:
-                return await asyncio.to_thread(analyze_job_batch, batch)
+                return await analyze_job_batch(batch)
 
         batch_results = await asyncio.gather(
             *(analyze_batch_with_limit(batch) for batch in batches),

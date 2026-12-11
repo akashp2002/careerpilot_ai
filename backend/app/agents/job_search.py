@@ -1,8 +1,13 @@
 import asyncio
+import logging
 from app.agents.state import GraphState
 from app.mcp_servers.job_board_client import search_adzuna_via_mcp, search_remoteok_via_mcp, _dedupe_listings
 
-MAX_CONCURRENT_SEARCHES = 3
+# Calls are now in-process HTTP requests rather than subprocesses, so a
+# few more can safely run at once.
+MAX_CONCURRENT_SEARCHES = 5
+
+logger = logging.getLogger(__name__)
 
 
 async def job_search_node(state: GraphState) -> GraphState:
@@ -10,7 +15,7 @@ async def job_search_node(state: GraphState) -> GraphState:
     search_terms = preferences.get("_expanded_roles") or [preferences.get("role", "")]
     locations = preferences.get("locations", []) or [""]
 
-    print(f"[JobSearch] querying via MCP: terms={search_terms}, locations={locations}")
+    logger.info("Querying job boards via MCP: terms=%s, locations=%s", search_terms, locations)
 
     semaphore = asyncio.Semaphore(MAX_CONCURRENT_SEARCHES)
 
@@ -33,13 +38,10 @@ async def job_search_node(state: GraphState) -> GraphState:
         asyncio.gather(*remoteok_tasks, return_exceptions=True),
     )
 
-    import traceback
-
     all_listings = []
     for result in [*adzuna_results, *remoteok_results]:
         if isinstance(result, Exception):
-            print(f"[JobSearch] a search call failed:")
-            traceback.print_exception(type(result), result, result.__traceback__)
+            logger.warning("A job board search failed: %r", result, exc_info=result)
             continue
         all_listings.extend(result)
 

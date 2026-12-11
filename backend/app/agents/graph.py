@@ -1,8 +1,4 @@
-import os
-from dotenv import load_dotenv
-load_dotenv()
 from langgraph.graph import StateGraph, END
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from app.agents.state import GraphState
 from app.agents.supervisor import supervisor_node
 from app.agents.job_search import job_search_node
@@ -12,9 +8,6 @@ from app.agents.matching import matching_ranking_node
 from app.agents.jd_analysis import jd_analysis_node
 from app.agents.explanation import explanation_node
 
-
-
-DATABASE_URL = os.getenv("DATABASE_URL").replace("+asyncpg", "")  # psycopg format for checkpointer
 
 builder = StateGraph(GraphState)
 

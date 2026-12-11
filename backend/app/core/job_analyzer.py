@@ -1,15 +1,8 @@
-import os
 import json
 import re
-from groq import Groq
-from dotenv import load_dotenv
 from app.models.job import AnalyzedJob
-from app.core.groq_utils import call_with_retry
 from app.core.llm_client import get_structured_completion
 from langsmith import traceable
-
-load_dotenv()
-client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
 BATCH_SYSTEM_PROMPT = """You are a job description analysis engine. You will receive
 a JSON array of job listings, each with an "index" and "description". For EACH
@@ -48,7 +41,7 @@ def extract_json_array(content: str):
 
 
 @traceable(name="jd_analysis_llm_call")
-def analyze_job_batch(raw_jobs: list[dict], max_retries: int = 2) -> list[AnalyzedJob]:
+async def analyze_job_batch(raw_jobs: list[dict], max_retries: int = 2) -> list[AnalyzedJob]:
     batch_input = [
         {"index": i, "description": job.get("description", "")}
         for i, job in enumerate(raw_jobs)
@@ -57,7 +50,7 @@ def analyze_job_batch(raw_jobs: list[dict], max_retries: int = 2) -> list[Analyz
     last_error = None
     for attempt in range(max_retries + 1):
         try:
-            content = get_structured_completion(
+            content = await get_structured_completion(
                 system_prompt=BATCH_SYSTEM_PROMPT,
                 user_content=json.dumps(batch_input),
                 groq_model="openai/gpt-oss-20b",

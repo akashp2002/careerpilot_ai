@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { uploadResume } from "../api/resumeApi";
 import { getProfileStatus } from "../api/profileApi";
-import { searchJobsStream } from "../api/jobsApi";
+import { followJobSearch, searchErrorMessage, startJobSearch } from "../api/jobsApi";
 import { useAuth } from "../context/AuthContext";
 import { useSession } from "../context/SessionContext";
 import type { ProfileStatus } from "../api/profileApi";
@@ -68,21 +68,21 @@ export default function DashboardPage() {
     setProgressMessage("Starting search...");
 
     try {
-      const result: JobSearchResponse = await searchJobsStream(
-        {
-          user_id: "unused",
-          role,
-          locations,
-          salary_min: salaryMin ? Number(salaryMin) : null,
-          remote_ok: remoteOk,
-        },
+      const sessionId = await startJobSearch({
+        role,
+        locations,
+        salary_min: salaryMin ? Number(salaryMin) : null,
+        remote_ok: remoteOk,
+      });
+      setSessionId(sessionId);
+
+      const result: JobSearchResponse = await followJobSearch(
+        sessionId,
         (progress) => setProgressMessage(progress.message)
       );
-
-      setSessionId(result._session_id);
       navigate("/review", { state: { result } });
-    } catch {
-      setSearchError("Search failed. Try again in a moment.");
+    } catch (error) {
+      setSearchError(searchErrorMessage(error, "Search failed. Try again in a moment."));
       setIsSearching(false);
     }
   };

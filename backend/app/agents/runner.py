@@ -1,0 +1,202 @@
+"""
+Background runner for LangGraph search sessions.
+
+A search (or a refinement after human review) runs as an asyncio task that
+is independent of any HTTP request. Clients subscribe to its progress over
+SSE and can disconnect and re-attach without stopping the run. A semaphore
+caps how many graphs run at once, so a small instance is never asked to
+analyze and embed jobs for many searches simultaneously.
+
+Runs are kept in memory, so this assumes a single API process (one Uvicorn
+worker). The durable state lives in the LangGraph Postgres checkpointer:
+after a run finishes, or after a restart, the session result is read
+back from there.
+"""
+
+import asyncio
+import logging
+import time
+from dataclasses import dataclass, field
+from typing import Any, AsyncIterator
+
+from langgraph.types import Command
+
+logger = logging.getLogger(__name__)
+
+FINISHED_RUN_TTL_SECONDS = 15 * 60
+
+# Graph updates arrive when a node FINISHES, so each message describes the
+# step that starts next - what the user is actually waiting on.
+NEXT_STEP_LABELS = {
+    "supervisor": "Searching job boards...",
+    "job_search": "Analyzing job requirements...",
+    "jd_analysis": "Ranking matches against your profile...",
+    "matching_ranking": "Writing explanations for top matches...",
+    "explanation": "Preparing your results...",
+    "hitl": "Updating your results...",
+    "__interrupt__": "Ready for your review.",
+}
+FIRST_STEP_LABEL = "Expanding search terms based on your profile..."
+RESUME_STEP_LABEL = "Applying your feedback..."
+
+
+class RunInProgressError(Exception):
+    """Raised when a session already has a run that hasn't finished."""
+
+
+def graph_config(session_id: str) -> dict:
+    return {"configurable": {"thread_id": session_id}}
+
+
+async def build_session_result(graph, session_id: str) -> dict | None:
+    """Reads a session's latest checkpoint and shapes it for the client.
+
+    Returns None if the session has no checkpoint at all.
+    """
+    snapshot = await graph.aget_state(graph_config(session_id))
+    if not snapshot or not snapshot.values:
+        return None
+
+    awaiting_review = any(task.interrupts for task in snapshot.tasks)
+    if awaiting_review:
+        status = "awaiting_review"
+    elif snapshot.next:
+        # Checkpoint stopped mid-graph without an interrupt: the process
+        # running it died (e.g. a deploy restarted the API).
+        status = "interrupted"
+    else:
+        status = "completed"
+
+    values = snapshot.values
+    preferences = values.get("preferences") or {}
+    return {
+        "session_id": session_id,
+        "status": status,
+        "ranked_jobs": values.get("ranked_jobs", []),
+        "explanations": values.get("explanations", {}),
+        # keys starting with "_" are graph internals (e.g. _expanded_roles)
+        "preferences": {k: v for k, v in preferences.items() if not k.startswith("_")},
+        "iteration": values.get("iteration", 0),
+    }
+
+
+@dataclass
+class SearchRun:
+    session_id: str
+    events: list[dict] = field(default_factory=list)
+    done: bool = False
+    finished_at: float | None = None
+    task: asyncio.Task | None = None
+    _signal: asyncio.Event = field(default_factory=asyncio.Event)
+
+    def publish(self, event: dict) -> None:
+        self.events.append(event)
+        # Wake every subscriber, then arm a fresh event for the next publish.
+        self._signal.set()
+        self._signal = asyncio.Event()
+
+    def finish(self) -> None:
+        self.done = True
+        self.finished_at = time.monotonic()
+        self._signal.set()
+
+
+class SearchRunner:
+    def __init__(self, graph, max_concurrent_runs: int = 2):
+        self._graph = graph
+        self._runs: dict[str, SearchRun] = {}
+        self._slots = asyncio.Semaphore(max_concurrent_runs)
+
+    def is_running(self, session_id: str) -> bool:
+        run = self._runs.get(session_id)
+        return run is not None and not run.done
+
+    def start(self, session_id: str, graph_input: Any) -> SearchRun:
+        """Starts the graph for a session in the background.
+
+        `graph_input` is the initial state for a new search, or a
+        `Command(resume=...)` to continue a session paused for review.
+        """
+        if self.is_running(session_id):
+            raise RunInProgressError(session_id)
+
+        self._prune_finished()
+        run = SearchRun(session_id=session_id)
+        self._runs[session_id] = run
+        run.task = asyncio.create_task(self._execute(run, graph_input), name=f"search:{session_id}")
+        return run
+
+    async def _execute(self, run: SearchRun, graph_input: Any) -> None:
+        config = graph_config(run.session_id)
+        try:
+            if self._slots.locked():
+                run.publish({"type": "progress", "node": "queued", "message": "Waiting for a free search slot..."})
+
+            async with self._slots:
+                first_label = RESUME_STEP_LABEL if isinstance(graph_input, Command) else FIRST_STEP_LABEL
+                run.publish({"type": "progress", "node": "start", "message": first_label})
+                async for chunk in self._graph.astream(graph_input, config=config, stream_mode="updates"):
+                    for node_name in chunk:
+                        message = NEXT_STEP_LABELS.get(node_name, "Working...")
+                        run.publish({"type": "progress", "node": node_name, "message": message})
+
+                result = await build_session_result(self._graph, run.session_id)
+            run.publish({"type": "complete", "result": result})
+
+        except asyncio.CancelledError:
+            run.publish({"type": "error", "message": "The search was stopped because the server is restarting."})
+            raise
+        except Exception:
+            logger.exception("Search run %s failed", run.session_id)
+            run.publish({"type": "error", "message": "The search failed. Please try again in a moment."})
+        finally:
+            run.finish()
+
+    async def subscribe(self, session_id: str, heartbeat_seconds: float = 15) -> AsyncIterator[dict | None]:
+        """Yields a run's events from the beginning, then live ones.
+
+        Yields None when nothing happened for `heartbeat_seconds`, so the
+        caller can send a keep-alive and proxies don't time out the stream.
+        If there is no in-memory run (it finished long ago, or the server
+        restarted), yields the result stored in the checkpoint instead.
+        """
+        run = self._runs.get(session_id)
+        if run is None:
+            result = await build_session_result(self._graph, session_id)
+            if result is None:
+                yield {"type": "error", "message": "Search session not found."}
+            elif result["status"] == "interrupted":
+                yield {"type": "error", "message": "This search was interrupted. Please start a new search."}
+            else:
+                yield {"type": "complete", "result": result}
+            return
+
+        index = 0
+        while True:
+            while index < len(run.events):
+                yield run.events[index]
+                index += 1
+            if run.done:
+                return
+            # No await between the checks above and taking the signal, so
+            # an event can't be published in between and missed.
+            signal = run._signal
+            try:
+                await asyncio.wait_for(signal.wait(), timeout=heartbeat_seconds)
+            except asyncio.TimeoutError:
+                yield None
+
+    def _prune_finished(self) -> None:
+        now = time.monotonic()
+        expired = [
+            sid for sid, run in self._runs.items()
+            if run.done and run.finished_at is not None and now - run.finished_at > FINISHED_RUN_TTL_SECONDS
+        ]
+        for sid in expired:
+            del self._runs[sid]
+
+    async def shutdown(self) -> None:
+        tasks = [run.task for run in self._runs.values() if run.task and not run.done]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
