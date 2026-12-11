@@ -1,6 +1,7 @@
 """The ranker's signals, scoring and tiers, with a small fake embedding model:
 texts sharing words point the same way, so tests don't load a real model."""
 
+import zlib
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -10,15 +11,20 @@ from app.core import matcher
 from app.ranking import fit_weights
 
 
+DIMENSIONS = 4096
+
+
 class _WordModel:
-    """Bag of words hashed into 256 dimensions."""
+    """Bag of words hashed into 4096 dimensions, so unrelated words rarely
+    share one. A fixed hash, not hash(): that is salted per process, so two
+    words would collide in some runs only."""
 
     def encode(self, texts, convert_to_tensor=True, normalize_embeddings=True, **_):
         vectors = []
         for text in texts:
-            vector = torch.zeros(256)
+            vector = torch.zeros(DIMENSIONS)
             for word in text.lower().replace(",", " ").replace(":", " ").split():
-                vector[hash(word) % 256] += 1.0
+                vector[zlib.crc32(word.encode()) % DIMENSIONS] += 1.0
             vectors.append(vector / (vector.norm() or 1.0))
         return torch.stack(vectors)
 
