@@ -35,6 +35,7 @@ from app.agents.graph import build_graph
 from app.agents.runner import RunInProgressError, SearchRunner, graph_config
 from app.agents.state import GraphState
 from app.api.auth import router as auth_router
+from app.core.currency import preference_currency
 from app.core.database import get_db
 from app.core.guardrails import (
     validate_pdf_pages,
@@ -285,6 +286,9 @@ async def start_job_search(
             "salary_min": payload.salary_min,
             "salary_max": payload.salary_max,
             "remote_ok": payload.remote_ok,
+            # what the salary numbers above are in; job cards show each
+            # job's own currency, and the filter only compares like with like
+            "salary_currency": preference_currency(),
         },
         "raw_listings": [],
         "analyzed_jobs": [],

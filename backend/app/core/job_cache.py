@@ -17,7 +17,10 @@ CACHE_TIMEOUT_SECONDS = 5
 
 # Fields that come from the listing itself, not from the LLM analysis -
 # these are always taken fresh from the job board, never from the cache.
-_LISTING_FIELDS = ("id", "source", "title", "company", "location", "redirect_url", "salary_min", "salary_max")
+_LISTING_FIELDS = (
+    "id", "source", "title", "company", "location", "redirect_url",
+    "salary_min", "salary_max", "salary_currency",
+)
 
 # Async Upstash client: cache lookups are network calls (REST), so a sync
 # client would block the event loop for every other request in flight.

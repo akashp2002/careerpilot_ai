@@ -1,6 +1,7 @@
 import axios from "axios";
 import { apiClient, apiBaseUrl } from "./client";
 import type { JobSearchRequest, JobSearchResponse, JobResumeRequest } from "./types";
+import { AUTH_EXPIRED_EVENT } from "../sessionStorageKeys";
 
 // Searches run in the background on the server. Starting or refining one
 // returns a session id right away; progress and the final result arrive
@@ -50,7 +51,10 @@ export async function followJobSearch(
   );
 
   if (!response.ok) {
-    if (response.status === 401) throw new Error("Your login expired. Please sign in again.");
+    if (response.status === 401) {
+      window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+      throw new Error("Your login expired. Please sign in again.");
+    }
     if (response.status === 429) throw new Error("Too many requests. Wait a minute and try again.");
     throw new Error("Couldn't follow the search. Please try again.");
   }

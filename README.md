@@ -79,7 +79,8 @@ flowchart LR
 
 - Email/password registration and JWT-based login
 - PDF resume upload with file-size, page-count, text-quality, and prompt-injection guardrails
-- Structured extraction of basics, skills, experience, education, and projects
+- Structured extraction of basics, skills, experience, education, and projects (JSON-schema constrained LLM output)
+- Years of experience computed from the dated roles on the resume, with overlapping roles counted once
 - Resume verification flags surfaced by the backend
 
 ### Personalized job discovery
@@ -87,7 +88,8 @@ flowchart LR
 - Role and location search with salary and remote-work preferences
 - Supervisor node expands search terms from the candidate profile
 - Concurrent searches across Adzuna and RemoteOK through an MCP server
-- Cross-source deduplication using normalized title and company keys
+- Cross-source deduplication using normalized title and company keys; sources are interleaved so remote listings aren't crowded out
+- Salaries carry their currency (INR/GBP/USD/... per source); the salary filter only compares like with like
 - Searches run in the background with live progress over server-sent events; closing the tab doesn't stop them, and reconnecting replays the result
 
 ### Explainable review
@@ -276,6 +278,9 @@ Required GitHub repository secrets for deployment:
 - Background search runner with a concurrency cap, SSE keep-alives and graceful shutdown
 - MCP job-board server called in-process (no subprocess per call); RemoteOK's feed is downloaded once and shared across search terms
 - Pooled PostgreSQL connections for LangGraph checkpoints
+- Structured outputs on Groq with schema validation; a schema mismatch or exhausted rate limit falls back to Gemini with the same schema
+- Search-term expansion cached per role and skill set, so different candidates never share each other's terms
+- Logging out (or an expired login) clears cached API data and the tab's search results
 - Typed React API clients and query-based server state
 - LangGraph checkpointing for resumable search sessions
 - MCP tool boundary for external job-board integrations

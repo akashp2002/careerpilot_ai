@@ -2,14 +2,21 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from groq import RateLimitError
+from groq import BadRequestError, RateLimitError
 
 from app.core import llm_client
 
 
-def _rate_limit_error(message: str) -> RateLimitError:
-    response = httpx.Response(429, request=httpx.Request("POST", "https://api.groq.com"))
+def _rate_limit_error(message: str, retry_after: str | None = None) -> RateLimitError:
+    headers = {"retry-after": retry_after} if retry_after else {}
+    response = httpx.Response(429, headers=headers, request=httpx.Request("POST", "https://api.groq.com"))
     return RateLimitError(message, response=response, body=None)
+
+
+def _bad_request(code: str) -> BadRequestError:
+    response = httpx.Response(400, request=httpx.Request("POST", "https://api.groq.com"))
+    body = {"error": {"message": "Generated JSON does not match the expected schema.", "code": code}}
+    return BadRequestError("Error code: 400", response=response, body=body)
 
 
 def _completion(text: str):
@@ -72,3 +79,28 @@ async def test_other_errors_are_not_swallowed(monkeypatch):
     _install_fakes(monkeypatch, [ValueError("bad request")])
     with pytest.raises(ValueError):
         await _complete()
+
+
+async def test_waits_as_long_as_groq_asks_but_capped(monkeypatch):
+    calls = _install_fakes(monkeypatch, [
+        _rate_limit_error("slow down", retry_after="3.5"),
+        _rate_limit_error("slow down", retry_after="25"),
+        " ok ",
+    ])
+    assert await _complete() == "ok"
+    assert calls["sleeps"] == [3.5, llm_client.MAX_RETRY_DELAY_SECONDS]
+
+
+async def test_schema_mismatch_falls_back_to_gemini(monkeypatch):
+    calls = _install_fakes(monkeypatch, [_bad_request("json_validate_failed")])
+    result = await llm_client.get_structured_completion(
+        "system", "user", groq_model="m", json_schema={"type": "object"})
+    assert result == "from gemini"
+    assert calls["groq"] == 1
+
+
+async def test_other_bad_requests_are_raised(monkeypatch):
+    _install_fakes(monkeypatch, [_bad_request("context_length_exceeded")])
+    with pytest.raises(BadRequestError):
+        await llm_client.get_structured_completion(
+            "system", "user", groq_model="m", json_schema={"type": "object"})

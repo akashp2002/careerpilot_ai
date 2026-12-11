@@ -18,5 +18,8 @@ class AnalyzedJob(BaseModel):
     key_responsibilities: list[str] = Field(default_factory=list)
     description_length: int = 0
 
-    salary_min: Optional[int] = None
-    salary_max: Optional[int] = None
+    # Floats: Adzuna's predicted salaries have decimals (e.g. 512345.67),
+    # and an int field made the whole analysis batch fail validation.
+    salary_min: Optional[float] = None
+    salary_max: Optional[float] = None
+    salary_currency: Optional[str] = None

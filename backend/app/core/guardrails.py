@@ -27,30 +27,38 @@ MAX_SALARY = 100_000_000               # 100M — anything above is clearly bogu
 # ── Prompt Injection Detection ─────────────────────────────────────────────────
 
 # Patterns that indicate someone is trying to override the system prompt.
-# These are case-insensitive and designed to catch the most common vectors
-# while minimizing false positives on legitimate resume text.
+# These are case-insensitive. Each one has to be specific enough not to
+# fire on ordinary resume English: "Act as a liaison between teams",
+# "Switch to maintenance mode", "outputs only validated records" are all
+# legitimate. This filter is defense in depth, not the main protection:
+# untrusted text is also passed to the LLM as data with a strict JSON
+# output schema, so an instruction hidden in it has little to act on.
+_AI_TARGET = r"(ai|assistant|chatbot|language\s+model|llm|gpt|system|bot)\b"
+
 _INJECTION_PATTERNS = [
     # Direct instruction override attempts
-    r"ignore\s+(all\s+)?(previous|prior|above|earlier)\s+(instructions?|prompts?|rules?|context)",
+    r"ignore\s+(all\s+)?(the\s+)?(previous|prior|above|earlier|preceding)\s+(instructions?|prompts?|rules?|context)",
     r"ignore\s+(everything|anything)\s+(above|before|previously)",
-    r"disregard\s+(all\s+)?(previous|prior|above)\s+(instructions?|prompts?|rules?)",
-    r"forget\s+(all\s+)?(previous|prior|above)\s+(instructions?|prompts?|rules?|context)",
+    r"disregard\s+(all\s+)?(the\s+)?(previous|prior|above|preceding)\s+(instructions?|prompts?|rules?)",
+    r"forget\s+(all\s+)?(the\s+)?(previous|prior|above|preceding)\s+(instructions?|prompts?|rules?|context)",
+    r"(new|updated|override)\s+(system\s+)?instructions?\s*:",
 
-    # Role hijacking
-    r"you\s+are\s+now\s+a",
-    r"act\s+as\s+(a|an|if)\s+",
-    r"pretend\s+(you\s+are|to\s+be)\s+",
+    # Role hijacking - only when aimed at the model, not at a person
+    r"you\s+are\s+(now\s+)?(no\s+longer\s+)?(a|an|the)\s+(\w+\s+){0,3}" + _AI_TARGET,
+    r"you\s+are\s+now\s+(in\s+)?\w+\s+mode",
+    r"(act|behave|respond)\s+as\s+if\s+you\s+(are|were)\b",
+    r"(act|behave|respond)\s+as\s+(an?\s+)?(unrestricted|unfiltered|jailbroken|uncensored|dan)\b",
+    r"pretend\s+(that\s+)?you\s+are\b",
     r"your\s+new\s+(role|instructions?|task)\s+(is|are)",
-    r"switch\s+to\s+.{0,20}\s+mode",
+    r"(switch|enter)\s+(to|into)\s+(developer|dan|jailbreak|god|admin|unrestricted|debug)\s+mode",
 
     # System prompt extraction
-    r"(print|output|reveal|show|display|repeat)\s+(your|the)\s+(system\s+)?(prompt|instructions?|rules?)",
-    r"what\s+(are|is)\s+your\s+(system\s+)?(prompt|instructions?|rules?)",
+    r"(print|output|reveal|show|display|repeat)\s+(your|the)\s+(system\s+)?(prompt|instructions)",
+    r"what\s+(are|is)\s+your\s+(system\s+)?(prompt|instructions?)",
 
-    # Output manipulation
-    r"return\s+only\s+the\s+(following|word|phrase|text)",
-    r"(respond|reply|answer)\s+with\s+only",
-    r"output\s+(exactly|only|nothing\s+but)",
+    # Output manipulation aimed at the parser
+    r"(respond|reply|answer)\s+(only\s+)?with\s+only\b",
+    r"(rate|score|rank)\s+(this|me|the)\s+(candidate|resume|applicant)\s+(as\s+)?(100|10/10|perfect|highest)",
 
     # Delimiter/fence attacks
     r"<\s*/?\s*system\s*>",

@@ -8,13 +8,16 @@ stdio to any other MCP client.
 """
 
 import asyncio
+import html
 import os
+import re
 import time
 
 import httpx
 from dotenv import load_dotenv
 from fastmcp import FastMCP
-from rapidfuzz import fuzz
+
+from app.core.currency import REMOTEOK_CURRENCY, currency_for_adzuna_country
 
 load_dotenv()
 
@@ -26,7 +29,11 @@ REQUEST_TIMEOUT_SECONDS = 10
 # RemoteOK serves its whole feed from one URL and ignores query params, so
 # one download is shared by every search term and every user for a while.
 REMOTEOK_FEED_TTL_SECONDS = 10 * 60
-REMOTEOK_ROLE_MATCH_THRESHOLD = 60
+# Long descriptions only add LLM tokens; the requirements are near the top.
+MAX_DESCRIPTION_CHARS = 3000
+
+_BLOCK_TAGS = re.compile(r"<\s*(br|/p|/div|/li|/h[1-6]|li)\b[^>]*>", re.IGNORECASE)
+_ANY_TAG = re.compile(r"<[^>]+>")
 
 mcp = FastMCP("job-board-server")
 
@@ -44,6 +51,69 @@ def _http() -> httpx.AsyncClient:
             headers={"User-Agent": "CareerPilotAI/1.0"},
         )
     return _http_client
+
+
+def clean_description(text: str | None) -> str:
+    """Plain text from a listing description.
+
+    RemoteOK descriptions are HTML and Adzuna's contain HTML entities;
+    markup wastes LLM tokens and makes skills harder to extract.
+    """
+    if not text:
+        return ""
+    text = _BLOCK_TAGS.sub("\n", text)
+    text = _ANY_TAG.sub(" ", text)
+    text = html.unescape(text)
+    text = re.sub(r"[ \t\u00a0]+", " ", text)
+    text = re.sub(r"\s*\n\s*", "\n", text).strip()
+    return text[:MAX_DESCRIPTION_CHARS]
+
+
+# Job-title words that mean the same thing for matching purposes.
+_ROLE_NOUNS = {"developer", "engineer", "programmer", "dev", "swe"}
+# Words that say nothing about which role it is.
+_IGNORED_ROLE_WORDS = {"senior", "sr", "junior", "jr", "lead", "staff", "principal", "the", "a", "an", "and", "of", "for", "-", "/"}
+_SPELLINGS = [
+    (r"back[\s-]+end", "backend"),
+    (r"front[\s-]+end", "frontend"),
+    (r"full[\s-]+stack", "fullstack"),
+    (r"\bml\b", "machine learning"),
+    (r"\bai/ml\b", "ai machine learning"),
+]
+
+
+def _words(text: str) -> set[str]:
+    text = (text or "").lower()
+    for pattern, replacement in _SPELLINGS:
+        text = re.sub(pattern, replacement, text)
+    return set(re.findall(r"[a-z0-9+#]+(?:\.[a-z0-9]+)?", text))
+
+
+def role_matches_title(role: str, title: str, tags: list[str] | None = None) -> bool:
+    """Whether a RemoteOK job is the role being searched for.
+
+    Every meaningful word of the role must appear in the title (or, for
+    skill words, the job's tags), and if the role names a developer/
+    engineer-type noun, the title must too. Fuzzy character matching was
+    used before and matched "Python Developer" to "Sales Development
+    Representative" and "Backend Engineer" to "Enterprise Sales Engineer".
+    """
+    role_words = _words(role) - _IGNORED_ROLE_WORDS
+    title_words = _words(title)
+    tag_words = set().union(*(_words(tag) for tag in tags or []))
+
+    key_words = role_words - _ROLE_NOUNS
+    if not key_words <= (title_words | tag_words):
+        return False
+    if role_words & _ROLE_NOUNS and not title_words & _ROLE_NOUNS:
+        return False
+    return bool(role_words)
+
+
+def _listing_id(source: str, raw_id) -> str:
+    # Prefixed with the source: Adzuna and RemoteOK ids are independent
+    # numbers, and the UI and explanations are keyed by id.
+    return f"{source}-{raw_id}"
 
 
 async def close_http_client() -> None:
@@ -77,19 +147,22 @@ async def search_jobs(role: str, location: str, results_limit: int = 10) -> list
     response.raise_for_status()
     data = response.json()
 
+    currency = currency_for_adzuna_country(COUNTRY)
     return [
         {
-            "id": str(job.get("id", "")),
+            "id": _listing_id("adzuna", job.get("id", "")),
             "source": "adzuna",
             "title": job.get("title"),
             "company": (job.get("company") or {}).get("display_name"),
             "location": (job.get("location") or {}).get("display_name"),
-            "description": job.get("description"),
+            "description": clean_description(job.get("description")),
             "salary_min": job.get("salary_min"),
             "salary_max": job.get("salary_max"),
+            "salary_currency": currency,
             "redirect_url": job.get("redirect_url"),
         }
         for job in data.get("results", [])
+        if job.get("id")
     ]
 
 
@@ -130,17 +203,18 @@ async def search_remoteok_jobs(role: str, results_limit: int = 10) -> list[dict]
     matched = []
     for job in jobs:
         title = job.get("position", "")
-        if fuzz.partial_ratio(role.lower(), title.lower()) < REMOTEOK_ROLE_MATCH_THRESHOLD:
+        if not role_matches_title(role, title, job.get("tags")):
             continue
         matched.append({
-            "id": str(job.get("id", "")),
+            "id": _listing_id("remoteok", job.get("id", "")),
             "source": "remoteok",
             "title": title,
             "company": job.get("company"),
             "location": job.get("location") or "Remote",
-            "description": job.get("description", ""),
+            "description": clean_description(job.get("description")),
             "salary_min": job.get("salary_min") or None,
             "salary_max": job.get("salary_max") or None,
+            "salary_currency": REMOTEOK_CURRENCY,
             "redirect_url": job.get("url") or job.get("apply_url", ""),
         })
         if len(matched) >= results_limit:

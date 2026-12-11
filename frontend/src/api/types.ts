@@ -67,6 +67,7 @@ export interface RankedJob {
   key_responsibilities: string[];
   salary_min: number | null;
   salary_max: number | null;
+  salary_currency: string | null;
   match_score: number;
   score_breakdown: ScoreBreakdown;
 }

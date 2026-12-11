@@ -3,6 +3,29 @@ import type { RankedJob } from "../api/types";
 import MatchScoreRing from "./MatchScoreRing";
 import "./JobCard.css";
 
+function formatAmount(amount: number, currency: string | null): string {
+  if (!currency) return Math.round(amount).toLocaleString();
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 0,
+    }).format(amount);
+  } catch {
+    return `${currency} ${Math.round(amount).toLocaleString()}`;
+  }
+}
+
+/** "₹8,00,000 – ₹10,00,000", "Up to $90,000", "From €40,000"; a 0 counts as not given. */
+function formatSalaryRange(min: number | null, max: number | null, currency: string | null): string | null {
+  const low = min || null;
+  const high = max || null;
+  if (low && high) return `${formatAmount(low, currency)} – ${formatAmount(high, currency)}`;
+  if (high) return `Up to ${formatAmount(high, currency)}`;
+  if (low) return `From ${formatAmount(low, currency)}`;
+  return null;
+}
+
 interface JobCardProps {
   job: RankedJob;
   explanation?: string;
@@ -11,6 +34,7 @@ interface JobCardProps {
 export default function JobCard({ job, explanation }: JobCardProps) {
   const { score_breakdown } = job;
   const [expanded, setExpanded] = useState(false);
+  const salary = formatSalaryRange(job.salary_min, job.salary_max, job.salary_currency);
 
   return (
     <div className="job-card">
@@ -54,11 +78,7 @@ export default function JobCard({ job, explanation }: JobCardProps) {
       </div>
 
       <div className="job-card-footer">
-        {(job.salary_min || job.salary_max) && (
-          <span className="salary mono">
-            ₹{job.salary_min?.toLocaleString() ?? "?"} – ₹{job.salary_max?.toLocaleString() ?? "?"}
-          </span>
-        )}
+        {salary && <span className="salary mono">{salary}</span>}
         <a href={job.redirect_url} target="_blank" rel="noopener noreferrer" className="view-link">
           View posting →
         </a>

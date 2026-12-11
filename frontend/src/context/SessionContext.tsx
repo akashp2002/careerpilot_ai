@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
-
-const STORAGE_KEY = "careerpilot_session_id";
+import { useAuth } from "./AuthContext";
+import { SESSION_ID_KEY as STORAGE_KEY } from "../sessionStorageKeys";
 
 interface SessionContextValue {
   sessionId: string | null;
@@ -13,6 +13,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [sessionId, setSessionIdState] = useState<string | null>(() =>
     sessionStorage.getItem(STORAGE_KEY)
   );
+
+  // Forget the previous user's search when they sign out. Adjusting state
+  // during render when an input changes is React's recommended alternative
+  // to resetting it in an effect.
+  const { token } = useAuth();
+  const [prevToken, setPrevToken] = useState(token);
+  if (token !== prevToken) {
+    setPrevToken(token);
+    if (!token) setSessionIdState(null);
+  }
 
   const setSessionId = (id: string | null) => {
     setSessionIdState(id);

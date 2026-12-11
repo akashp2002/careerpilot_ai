@@ -36,17 +36,26 @@ async def search_remoteok_via_mcp(role: str, results_limit: int = 10) -> list[di
 
 def _dedupe_listings(listings: list[dict]) -> list[dict]:
     """Dedupes cross-posted jobs by normalized title+company pair, then
-    sorts by a stable key so repeated searches with the same underlying
-    jobs consistently select the same subset - maximizing JD Analysis
-    cache hit rate across runs, since the external APIs don't guarantee
-    stable ordering between calls."""
+    orders them deterministically so repeated searches with the same
+    underlying jobs consistently select the same subset - maximizing JD
+    Analysis cache hit rate across runs, since the external APIs don't
+    guarantee stable ordering between calls.
+
+    Sources are interleaved (one from each in turn) rather than sorted one
+    after another: only the first listings get analyzed, and sorting by
+    source meant "adzuna" always filled every slot before any "remoteok"
+    job, so remote jobs never appeared once Adzuna had enough results.
+    """
     seen = set()
-    deduped = []
+    by_source: dict[str, list[dict]] = {}
     for job in listings:
         key = ((job.get("title") or "").strip().lower(), (job.get("company") or "").strip().lower())
         if key not in seen:
             seen.add(key)
-            deduped.append(job)
+            by_source.setdefault(job.get("source") or "", []).append(job)
 
-    deduped.sort(key=lambda j: (j.get("source", ""), j.get("id", "")))
-    return deduped
+    queues = [sorted(jobs, key=lambda j: j.get("id") or "") for _, jobs in sorted(by_source.items())]
+    interleaved = []
+    for i in range(max((len(q) for q in queues), default=0)):
+        interleaved.extend(q[i] for q in queues if i < len(q))
+    return interleaved

@@ -6,9 +6,8 @@ import { useSession } from "../context/SessionContext";
 import JobCard from "../components/JobCard";
 import type { JobResumeRequest, JobSearchResponse } from "../api/types";
 import TagInput from "../components/TagInput";
+import { LAST_RESULT_KEY as RESULT_STORAGE_KEY } from "../sessionStorageKeys";
 import "./ReviewPage.css";
-
-const RESULT_STORAGE_KEY = "careerpilot_last_result";
 
 export default function ReviewPage() {
   const location = useLocation();
@@ -58,6 +57,9 @@ export default function ReviewPage() {
   }
 
   const isPaused = result.status === "awaiting_review";
+  const salaryCurrency = typeof result.preferences.salary_currency === "string"
+    ? result.preferences.salary_currency
+    : null;
   const errorMessage = mutation.isError
     ? searchErrorMessage(mutation.error, "Couldn't update your search. Try again.")
     : null;
@@ -126,7 +128,7 @@ export default function ReviewPage() {
             <input
               className="text-input"
               type="number"
-              placeholder="Min salary (optional)"
+              placeholder={`Min salary${salaryCurrency ? ` in ${salaryCurrency}` : ""} (optional)`}
               value={refineSalaryMin}
               onChange={(e) => setRefineSalaryMin(e.target.value)}
             />

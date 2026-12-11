@@ -5,6 +5,9 @@ from sentence_transformers.util import cos_sim
 from rapidfuzz import fuzz
 import torch
 
+from app.core.currency import preference_currency
+from app.core.experience import estimate_experience_years
+
 
 _model = None
 _model_lock = threading.Lock()
@@ -114,16 +117,12 @@ def compute_skill_overlap(
 
 
 def estimate_candidate_experience_years(experience: list[dict], projects: list[dict] = None) -> float:
-    """
-    Rough experience proxy. Real work experience entries count fully.
-    For freshers with no work experience, substantial projects count
-    as partial credit rather than zeroing out entirely.
-    """
-    if experience:
-        return float(len(experience))
+    """Years of work experience from the resume's job dates (see experience.py).
 
-    projects = projects or []
-    return min(len(projects) * 0.5, 2.0)  # capped credit, avoids overstating a fresher as "senior"
+    Previously this was the NUMBER of jobs, so two 3-month internships
+    counted as two years.
+    """
+    return estimate_experience_years(experience, projects)
 
 
 SENIOR_KEYWORDS = ["senior", "sr.", "sr ", "lead", "principal", "staff", "architect"]
@@ -208,11 +207,18 @@ def meets_salary_requirement(job: dict, preferences: dict) -> bool:
     """
     Hard filter: excludes jobs whose salary is clearly below the
     candidate's stated minimum. Jobs with no salary data are kept
-    (undisclosed, not necessarily disqualifying).
+    (undisclosed, not necessarily disqualifying), and so are jobs paid in a
+    different currency: comparing a USD salary with an INR minimum would
+    wrongly exclude almost every remote job.
     """
     pref_min = preferences.get("salary_min")
     if not pref_min:
         return True  # no preference set, nothing to filter on
+
+    pref_currency = preferences.get("salary_currency") or preference_currency()
+    job_currency = job.get("salary_currency")
+    if job_currency and job_currency != pref_currency:
+        return True
 
     job_max = job.get("salary_max")
     job_min = job.get("salary_min")

@@ -64,3 +64,18 @@ async def test_cross_posted_jobs_are_deduplicated(monkeypatch):
     result = await job_search.job_search_node(state)
 
     assert len(result["raw_listings"]) == 1
+
+
+def test_listings_interleave_sources_so_truncation_keeps_both():
+    from app.mcp_servers.job_board_client import _dedupe_listings
+
+    adzuna = [{"id": f"adzuna-{i}", "source": "adzuna", "title": f"A{i}", "company": "x"} for i in range(30)]
+    remoteok = [{"id": f"remoteok-{i}", "source": "remoteok", "title": f"R{i}", "company": "y"} for i in range(3)]
+
+    ordered = _dedupe_listings(adzuna + remoteok)
+    first_25_sources = [job["source"] for job in ordered[:25]]
+
+    assert first_25_sources.count("remoteok") == 3
+    assert len(ordered) == 33
+    # deterministic regardless of the order the APIs returned results in
+    assert _dedupe_listings(list(reversed(adzuna + remoteok))) == ordered

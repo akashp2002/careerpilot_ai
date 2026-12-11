@@ -1,5 +1,7 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { loginUser, registerUser } from "../api/authApi";
+import { AUTH_EXPIRED_EVENT, clearSearchState } from "../sessionStorageKeys";
 
 interface AuthContextType {
   token: string | null;
@@ -13,6 +15,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(localStorage.getItem("token"));
+  const queryClient = useQueryClient();
 
   const isAuthenticated = !!token;
 
@@ -34,9 +37,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken(res.access_token);
   };
 
-  const logout = () => {
+  // Drop everything tied to the signed-in user: cached API data (e.g. the
+  // profile) and this tab's search results.
+  const logout = useCallback(() => {
     setToken(null);
-  };
+    clearSearchState();
+    queryClient.clear();
+  }, [queryClient]);
+
+  useEffect(() => {
+    window.addEventListener(AUTH_EXPIRED_EVENT, logout);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, logout);
+  }, [logout]);
 
   return (
     <AuthContext.Provider value={{ token, isAuthenticated, login, register, logout }}>
