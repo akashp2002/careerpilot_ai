@@ -76,7 +76,8 @@ async def test_late_subscriber_receives_full_history_and_result():
 async def test_progress_messages_describe_what_each_step_did():
     plan = {"step": "plan", "round": 0, "terms": ["Backend Engineer", "Backend Developer"],
             "locations": ["Pune", "Remote"], "probes": [{}, {}]}
-    search = {"step": "search", "new": 14, "off_target": 3, "excluded": 2}
+    search = {"step": "search", "new": 14, "off_target": 3, "excluded": 2,
+              "new_by_source": {"company": 9, "adzuna": 5}}
     reflect = {"step": "reflect", "strong_matches": 2, "decision": "broaden"}
     broaden = {**plan, "round": 1, "probes": [], "terms": ["Backend Engineer", "Node.js Developer"]}
     done = {"step": "reflect", "strong_matches": 6, "decision": "enough"}
@@ -94,7 +95,8 @@ async def test_progress_messages_describe_what_each_step_did():
     messages = [e["message"] for e in run.events if e["type"] == "progress"]
     assert messages[1:6] == [
         "Planned the search after testing 2 searches: Backend Engineer and Backend Developer in Pune and Remote. Searching job boards...",
-        "Found 14 new listings, skipped 5 off-target. Analyzing job requirements...",
+        "Found 14 new listings (9 from company careers pages, 5 from Adzuna), skipped 5 off-target. "
+        "Analyzing job requirements...",
         "Only 2 strong matches so far. Broadening the search...",
         "Broadened the search: Backend Engineer and Node.js Developer in Pune and Remote. Searching job boards...",
         "6 strong matches. Writing explanations for the top ones...",

@@ -31,6 +31,12 @@ interface JobCardProps {
   explanation?: string;
 }
 
+// Where a listing came from, when it's worth saying
+const SOURCE_LABELS: Record<string, string> = {
+  company: "Company careers page",
+  remoteok: "RemoteOK",
+};
+
 export default function JobCard({ job, explanation }: JobCardProps) {
   const { score_breakdown } = job;
   const [expanded, setExpanded] = useState(false);
@@ -41,7 +47,12 @@ export default function JobCard({ job, explanation }: JobCardProps) {
       <div className="job-card-header">
         <div>
           <h3>{job.title}</h3>
-          <p className="job-meta">{job.company} · {job.location}</p>
+          <p className="job-meta">
+            {job.company} · {job.location}
+            {SOURCE_LABELS[job.source ?? ""] && (
+              <span className="job-source">{SOURCE_LABELS[job.source ?? ""]}</span>
+            )}
+          </p>
         </div>
         <MatchScoreRing score={job.match_score} />
       </div>

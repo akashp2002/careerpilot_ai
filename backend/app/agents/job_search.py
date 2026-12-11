@@ -16,16 +16,19 @@ Each round adds a "search" entry to the search log.
 """
 
 import asyncio
+from collections import Counter
 import logging
 import re
 
 from app.agents.state import GraphState
+from app.core.job_locations import remote_open_to_market
 from app.mcp_servers.job_board_client import (
     _dedupe_listings,
     adzuna_arguments,
     is_cached,
     listing_key,
     search_adzuna_via_mcp,
+    search_company_jobs_via_mcp,
     search_remoteok_via_mcp,
 )
 from app.mcp_servers.job_board_server import role_matches_title
@@ -51,7 +54,7 @@ def plan_from_preferences(preferences: dict) -> dict:
     return {
         "terms": preferences.get("_expanded_roles") or [preferences.get("role", "")],
         "locations": preferences.get("locations") or [""],
-        "sources": ["adzuna", "remoteok"],
+        "sources": ["adzuna", "remoteok", "companies"],
         "exclude": preferences.get("exclude") or [],
         "pages": 1,
     }
@@ -65,13 +68,19 @@ def _exclusion_pattern(words: list[str]) -> re.Pattern | None:
 
 
 def filter_listings(listings: list[dict], terms: list[str], exclude: list[str]) -> tuple[list[dict], int, int]:
-    """(kept, excluded_count, off_target_count)."""
+    """(kept, excluded_count, off_target_count).
+
+    Off-target also covers RemoteOK jobs that are remote only within another
+    country ("USA only"): a job seeker in India can't take them.
+    """
     excluded_re = _exclusion_pattern(exclude)
     kept, excluded, off_target = [], 0, 0
     for job in listings:
         title = job.get("title") or ""
         if excluded_re and excluded_re.search(title.lower()):
             excluded += 1
+        elif job.get("source") == "remoteok" and not remote_open_to_market(job.get("location") or ""):
+            off_target += 1
         elif job.get("source") != "remoteok" and not any(role_matches_title(term, title) for term in terms):
             # RemoteOK results are already matched on title and tags server-side
             off_target += 1
@@ -116,12 +125,26 @@ async def job_search_node(state: GraphState) -> GraphState:
 
     # RemoteOK ignores location, so it's one call per term
     remoteok_terms = terms if "remoteok" in sources else []
-    logger.info("Round %s: %d Adzuna calls (%d new), RemoteOK terms=%s",
-                search_round, len(adzuna_calls), fresh_calls, remoteok_terms)
+
+    # The company index is a local table: every term, place and page, no budget
+    company_calls = [
+        (term, location, page)
+        for page in range(1, pages + 1)
+        for term in terms
+        for location in plan.get("locations") or [""]
+    ] if "companies" in sources else []
+
+    async def companies(term: str, location: str, page: int):
+        async with semaphore:
+            return await search_company_jobs_via_mcp(term, location, results_limit=RESULTS_PER_CALL, page=page)
+
+    logger.info("Round %s: %d Adzuna calls (%d new), RemoteOK terms=%s, %d company index queries",
+                search_round, len(adzuna_calls), fresh_calls, remoteok_terms, len(company_calls))
 
     results = await asyncio.gather(
         *(adzuna(*call) for call in adzuna_calls),
         *(remoteok(term) for term in remoteok_terms),
+        *(companies(*call) for call in company_calls),
         return_exceptions=True,
     )
 
@@ -144,11 +167,12 @@ async def job_search_node(state: GraphState) -> GraphState:
     state["search_log"] = [*(state.get("search_log") or []), {
         "step": "search",
         "round": search_round,
-        "calls": len(adzuna_calls) + len(remoteok_terms),
+        "calls": len(adzuna_calls) + len(remoteok_terms) + len(company_calls),
         "failed_calls": failed,
         "fetched": len(unique),
         "excluded": excluded,
         "off_target": off_target,
         "new": len(new),
+        "new_by_source": dict(Counter(job.get("source") or "other" for job in new).most_common()),
     }]
     return state

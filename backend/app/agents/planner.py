@@ -44,7 +44,11 @@ from groq import BadRequestError
 
 from app.core.llm_client import get_structured_completion, groq_tool_turn
 from app.core.search_intent import candidate_background
-from app.mcp_servers.job_board_client import search_adzuna_via_mcp, search_remoteok_via_mcp
+from app.mcp_servers.job_board_client import (
+    search_adzuna_via_mcp,
+    search_company_jobs_via_mcp,
+    search_remoteok_via_mcp,
+)
 from app.mcp_servers.job_board_server import role_matches_title
 from app.models.db_models import SearchTermCache
 
@@ -60,7 +64,7 @@ MAX_CITIES = 5
 MAX_PAGES = 3
 MAX_EXCLUDES = 10
 PLAN_CACHE_TTL_HOURS = 6
-PLAN_CACHE_VERSION = "plan1"
+PLAN_CACHE_VERSION = "plan2"  # bumped when plans gained the company index
 # Freshers don't need senior roles taking up the analysis slots, and
 # experienced people don't need internships
 _SENIOR_TITLE_WORDS = ["senior", "sr", "lead", "principal", "staff", "manager", "head", "director"]
@@ -69,7 +73,8 @@ _TRAINEE_TITLE_WORDS = ["intern", "internship", "trainee", "apprentice"]
 SYSTEM_PROMPT = """You plan job searches for a career assistant. You have two tools:
 - probe_search(title, location): fetches the first page of live listings for one job
   title in one location (use "Remote" for remote jobs) and shows how many came back,
-  how many have the right title, and the titles themselves.
+  how many have the right title, and the titles themselves. It also shows how many
+  jobs from companies' own careers pages match (company_jobs).
 - submit_plan(...): your final plan.
 
 How to plan:
@@ -246,7 +251,8 @@ def finalize_plan(
     return {
         "terms": terms,
         "locations": cities + (["Remote"] if include_remote else []),
-        "sources": (["adzuna"] if cities else []) + (["remoteok"] if include_remote else []),
+        # The company index is local and free, so it's always searched
+        "sources": (["adzuna"] if cities else []) + (["remoteok"] if include_remote else []) + ["companies"],
         "exclude": exclude,
         "pages": pages,
         "rationale": rationale,
@@ -285,12 +291,18 @@ async def run_probe(title: str, location: str) -> dict:
     except Exception as e:
         logger.warning("Planner probe failed: %r", e)
         return {"title": title, "location": location, "error": "The job board didn't answer."}
+    try:
+        company_jobs = len(await search_company_jobs_via_mcp(title, location, results_limit=10))
+    except Exception as e:
+        logger.warning("Company index probe failed: %r", e)
+        company_jobs = 0
     titles = [job.get("title") or "" for job in listings]
     return {
         "title": title,
         "location": location,
         "found": len(titles),
         "right_title": sum(role_matches_title(title, t) for t in titles),
+        "company_jobs": company_jobs,
         "sample_titles": titles,
     }
 
@@ -382,8 +394,9 @@ def build_context(preferences: dict, profile: dict, previous: dict | None = None
     parts = [
         f"Candidate background:\n{candidate_background(profile)}",
         f"Search request:\n{json.dumps(request)}",
-        "Sources: Adzuna (jobs in India, searched by city; it can't search 'Remote') and "
-        "RemoteOK (remote-only jobs worldwide).",
+        "Sources: Adzuna (jobs in India, searched by city; it can't search 'Remote'), "
+        "RemoteOK (remote-only jobs worldwide) and an index of jobs from companies' own careers "
+        "pages (always searched; it uses the same titles and locations).",
     ]
     if previous:
         public = {k: previous.get(k) for k in ("terms", "locations", "exclude", "pages")}
@@ -469,7 +482,8 @@ def _log_entry(search_round: int, mode: str, plan: dict, probes: list[dict]) -> 
         "pages": plan["pages"],
         "rationale": plan["rationale"],
         "probes": [
-            {k: p.get(k) for k in ("title", "location", "found", "right_title")} | {"sample_titles": p.get("sample_titles", [])[:4]}
+            {k: p.get(k) for k in ("title", "location", "found", "right_title", "company_jobs")}
+            | {"sample_titles": p.get("sample_titles", [])[:4]}
             for p in probes
         ],
     }

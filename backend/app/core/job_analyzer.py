@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 
 from langsmith import traceable
 from pydantic import ValidationError
@@ -102,10 +103,36 @@ def _build_job(raw_job: dict, analysis: dict) -> AnalyzedJob:
     )
 
 
+# Characters of each description sent for analysis. Long postings (company
+# careers pages, RemoteOK) open with company background; the excerpt starts
+# at the role's details instead, and the cap keeps a batch within Groq's
+# per-minute token limit.
+ANALYSIS_DESCRIPTION_CHARS = 2000
+_DETAIL_HEADINGS = re.compile(
+    r"^[^\n]{0,40}(?:responsibilit|requirement|qualification|what you(?:'|’)?ll (?:do|need|bring)|"
+    r"what we(?:'|’)?re looking for|what you bring|you (?:have|will|bring)|who you are|about the (?:role|job)|"
+    r"the role|your role|skills|experience|must have|what you(?:'|’)?ll be doing)",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def analysis_excerpt(description: str, max_chars: int = ANALYSIS_DESCRIPTION_CHARS) -> str:
+    """The part of a description worth analyzing: from the first heading
+    about the role (responsibilities, requirements...) when the full text
+    doesn't fit."""
+    description = description or ""
+    if len(description) <= max_chars:
+        return description
+    match = _DETAIL_HEADINGS.search(description)
+    # From the heading, but never so late that the excerpt comes out short
+    start = min(match.start(), len(description) - max_chars) if match else 0
+    return description[start:start + max_chars]
+
+
 @traceable(name="jd_analysis_llm_call")
 async def analyze_job_batch(raw_jobs: list[dict], max_retries: int = 2) -> list[AnalyzedJob]:
     batch_input = [
-        {"index": i, "description": job.get("description") or ""}
+        {"index": i, "description": analysis_excerpt(job.get("description") or "")}
         for i, job in enumerate(raw_jobs)
     ]
 

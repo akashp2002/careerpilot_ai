@@ -38,6 +38,7 @@ function PlanStep({ entry }: { entry: Extract<SearchLogEntry, { step: "plan" }> 
             <li key={i}>
               Tested “{p.title}” in {p.location}: {p.found} listing{p.found === 1 ? "" : "s"}, {p.right_title} with
               the right title
+              {p.company_jobs ? `, plus ${p.company_jobs} on company careers pages` : ""}
               {p.sample_titles.length > 0 && (
                 <span className="trace-samples"> (e.g. {p.sample_titles.slice(0, 3).join("; ")})</span>
               )}
@@ -67,6 +68,12 @@ function PlanStep({ entry }: { entry: Extract<SearchLogEntry, { step: "plan" }> 
   );
 }
 
+const SOURCE_NAMES: Record<string, string> = {
+  adzuna: "Adzuna",
+  remoteok: "RemoteOK",
+  company: "company careers pages",
+};
+
 function describe(entry: SearchLogEntry) {
   switch (entry.step) {
     case "plan":
@@ -78,6 +85,13 @@ function describe(entry: SearchLogEntry) {
           Ran {entry.calls} search{entry.calls === 1 ? "" : "es"}: {entry.fetched} listings
           {skipped > 0 && `, skipped ${skipped} that weren't the role`}
           {entry.round > 0 ? `, ${entry.new} new` : ""}
+          {entry.new_by_source && Object.keys(entry.new_by_source).length > 0 && (
+            <span className="trace-samples">
+              {" "}({Object.entries(entry.new_by_source)
+                .map(([source, count]) => `${count} from ${SOURCE_NAMES[source] ?? source}`)
+                .join(", ")})
+            </span>
+          )}
           {entry.failed_calls > 0 && (
             <span className="trace-warn"> · {entry.failed_calls} source request{entry.failed_calls === 1 ? "" : "s"} failed</span>
           )}

@@ -41,13 +41,13 @@ def test_role_and_user_locations_always_stay_in_the_plan():
 
 def test_remote_follows_the_users_choice():
     no = finalize_plan({"include_remote": True}, PREFS | {"remote_ok": False})
-    assert "Remote" not in no["locations"] and no["sources"] == ["adzuna"]
+    assert "Remote" not in no["locations"] and no["sources"] == ["adzuna", "companies"]
 
     yes = finalize_plan({"include_remote": False}, PREFS | {"remote_ok": True})
-    assert yes["locations"] == ["Pune", "Remote"] and yes["sources"] == ["adzuna", "remoteok"]
+    assert yes["locations"] == ["Pune", "Remote"] and yes["sources"] == ["adzuna", "remoteok", "companies"]
 
     only = finalize_plan({}, PREFS | {"locations": ["Remote"], "remote_ok": True})
-    assert only["locations"] == ["Remote"] and only["sources"] == ["remoteok"]
+    assert only["locations"] == ["Remote"] and only["sources"] == ["remoteok", "companies"]
 
     model_decides = finalize_plan({"include_remote": True}, PREFS)
     assert "Remote" in model_decides["locations"]

@@ -48,8 +48,12 @@ def world(monkeypatch):
     async def no_plan_cache(*args):
         return None
 
+    async def no_company_jobs(*args, **kwargs):
+        return []
+
     monkeypatch.setattr(job_search, "search_adzuna_via_mcp", adzuna)
     monkeypatch.setattr(job_search, "search_remoteok_via_mcp", remoteok)
+    monkeypatch.setattr(job_search, "search_company_jobs_via_mcp", no_company_jobs)
     monkeypatch.setattr(jd_analysis, "get_cached_analyses", no_cache)
     monkeypatch.setattr(jd_analysis, "analyze_job_batch", analyze)
     monkeypatch.setattr(jd_analysis, "save_to_cache", save)

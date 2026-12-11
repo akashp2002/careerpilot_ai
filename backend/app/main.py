@@ -42,6 +42,7 @@ from app.core.parser import PARSER_VERSION
 from app.core.rate_limit import limiter
 from app.core.security import get_current_user
 from app.core.resume_intake import analyze_resume, read_resume_file
+from app.ingestion.company_boards import sync_loop as company_board_sync_loop
 from app.core.search_intent import (
     MAX_MESSAGE_CHARS,
     IntentError,
@@ -87,9 +88,17 @@ async def lifespan(app: FastAPI):
         await checkpointer.setup()
         app.state.graph = build_graph(checkpointer)
         app.state.runner = SearchRunner(app.state.graph, MAX_CONCURRENT_SEARCH_RUNS)
+        # Refreshes the company job-board index daily (off for tests and CI)
+        board_sync = (
+            asyncio.create_task(company_board_sync_loop())
+            if os.getenv("COMPANY_BOARD_SYNC", "on").lower() not in ("off", "0", "false")
+            else None
+        )
         try:
             yield
         finally:
+            if board_sync:
+                board_sync.cancel()
             await app.state.runner.shutdown()
             model_warmup.cancel()
             await close_http_client()

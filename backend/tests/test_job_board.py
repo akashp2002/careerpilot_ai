@@ -164,3 +164,16 @@ def test_log_output_masks_credentials(monkeypatch):
 
     configure_logging()
     assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
+
+
+@pytest.mark.parametrize("role, title, expected", [
+    ("Backend Engineer", "Backend Support Engineer", False),
+    ("Software Engineer", "Technical Support Engineer", False),
+    ("Data Engineer", "Pre-Sales Data Engineer", False),
+    ("Software Engineer", "Customer Success Engineer", False),
+    ("Software Engineer", "Software Engineer, Customer Data", True),
+    ("Solutions Engineer", "Senior Solutions Engineer", True),
+    ("Support Engineer", "Technical Support Engineer", True),
+])
+def test_titles_for_a_different_job_function_do_not_match(role, title, expected):
+    assert job_board_server.role_matches_title(role, title) is expected

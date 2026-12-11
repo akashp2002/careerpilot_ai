@@ -16,8 +16,13 @@ import time
 import httpx
 from dotenv import load_dotenv
 from fastmcp import FastMCP
+from sqlalchemy import or_, select
 
 from app.core.currency import REMOTEOK_CURRENCY, currency_for_adzuna_country
+from app.core.database import AsyncSessionLocal
+from app.core.job_analyzer import analysis_excerpt
+from app.core.job_locations import location_matches
+from app.models.db_models import CompanyJob
 
 load_dotenv()
 
@@ -54,7 +59,7 @@ def _http() -> httpx.AsyncClient:
     return _http_client
 
 
-def clean_description(text: str | None) -> str:
+def clean_description(text: str | None, max_chars: int = MAX_DESCRIPTION_CHARS) -> str:
     """Plain text from a listing description.
 
     RemoteOK descriptions are HTML and Adzuna's contain HTML entities;
@@ -67,19 +72,24 @@ def clean_description(text: str | None) -> str:
     text = html.unescape(text)
     text = re.sub(r"[ \t\u00a0]+", " ", text)
     text = re.sub(r"\s*\n\s*", "\n", text).strip()
-    return text[:MAX_DESCRIPTION_CHARS]
+    return text[:max_chars]
 
 
 # Job-title words that mean the same thing for matching purposes.
 _ROLE_NOUNS = {"developer", "engineer", "programmer", "dev", "swe"}
 # Words that say nothing about which role it is.
 _IGNORED_ROLE_WORDS = {"senior", "sr", "junior", "jr", "lead", "staff", "principal", "the", "a", "an", "and", "of", "for", "-", "/"}
+# Title words that make it a different job ("Backend Support Engineer" isn't
+# a "Backend Engineer"); a title with one only matches a role that has it.
+_FUNCTION_WORDS = {"support", "sales", "presales", "solutions", "success", "recruiter",
+                   "recruiting", "marketing", "helpdesk"}
 _SPELLINGS = [
     (r"back[\s-]+end", "backend"),
     (r"front[\s-]+end", "frontend"),
     (r"full[\s-]+stack", "fullstack"),
     (r"\bml\b", "machine learning"),
     (r"\bai/ml\b", "ai machine learning"),
+    (r"pre[\s-]+sales", "presales"),
 ]
 
 
@@ -88,6 +98,16 @@ def _words(text: str) -> set[str]:
     for pattern, replacement in _SPELLINGS:
         text = re.sub(pattern, replacement, text)
     return set(re.findall(r"[a-z0-9+#]+(?:\.[a-z0-9]+)?", text))
+
+
+def normalized_title(title: str) -> str:
+    """Title words, spelled one way, padded so " word " matches whole words."""
+    return " " + " ".join(sorted(_words(title))) + " "
+
+
+def role_key_words(role: str) -> set[str]:
+    """The words of a role that a matching title must contain."""
+    return _words(role) - _IGNORED_ROLE_WORDS - _ROLE_NOUNS
 
 
 def role_matches_title(role: str, title: str, tags: list[str] | None = None) -> bool:
@@ -107,6 +127,8 @@ def role_matches_title(role: str, title: str, tags: list[str] | None = None) -> 
     if not key_words <= (title_words | tag_words):
         return False
     if role_words & _ROLE_NOUNS and not title_words & _ROLE_NOUNS:
+        return False
+    if (title_words & _FUNCTION_WORDS) - role_words:
         return False
     return bool(role_words)
 
@@ -234,6 +256,60 @@ async def search_remoteok_jobs(role: str, results_limit: int = 10) -> list[dict]
             break
 
     return matched
+
+
+# Rows read per query before title and location checks in Python; the
+# index holds a few thousand jobs, so this is generous.
+MAX_COMPANY_CANDIDATES = 500
+
+
+@mcp.tool()
+async def search_company_jobs(role: str, location: str, results_limit: int = 10, page: int = 1) -> list[dict]:
+    """
+    Search jobs from companies' own careers boards (Greenhouse, Lever, Ashby),
+    indexed daily. Full descriptions and direct apply links.
+
+    Args:
+        role: Job title to search for (e.g. "Backend Engineer")
+        location: A city, "India", or "Remote" (remote jobs open to India)
+        results_limit: Max number of listings to return (default 10)
+        page: Results page, from 1 (default 1)
+    """
+    key_words = sorted(role_key_words(role))
+    query = select(CompanyJob)
+    if key_words:
+        for word in key_words:
+            query = query.where(CompanyJob.title_norm.contains(f" {word} "))
+    else:  # a bare "Engineer" or "Developer"
+        nouns = _words(role) & _ROLE_NOUNS or _ROLE_NOUNS
+        query = query.where(or_(*(CompanyJob.title_norm.contains(f" {noun} ") for noun in nouns)))
+    query = query.order_by(CompanyJob.posted_at.desc().nulls_last(), CompanyJob.id).limit(MAX_COMPANY_CANDIDATES)
+
+    async with AsyncSessionLocal() as session:
+        rows = (await session.scalars(query)).all()
+
+    matched = [
+        row for row in rows
+        if role_matches_title(role, row.title) and location_matches(row.location, row.is_remote, location)
+    ]
+    page = max(int(page), 1)
+    start = (page - 1) * results_limit
+    return [
+        {
+            "id": row.id,
+            "source": "company",
+            "title": row.title,
+            "company": row.company,
+            "location": row.location or ("Remote" if row.is_remote else ""),
+            # Same cap as the other sources, starting at the role's details
+            "description": analysis_excerpt(row.description, MAX_DESCRIPTION_CHARS),
+            "salary_min": row.salary_min,
+            "salary_max": row.salary_max,
+            "salary_currency": row.salary_currency,
+            "redirect_url": row.url,
+        }
+        for row in matched[start:start + results_limit]
+    ]
 
 
 if __name__ == "__main__":

@@ -65,6 +65,7 @@ export interface ScoreBreakdown {
 
 export interface RankedJob {
   id: string;
+  source?: string;
   title: string;
   company: string;
   location: string;
@@ -97,6 +98,7 @@ export interface PlanProbe {
   location: string;
   found: number;
   right_title: number;
+  company_jobs?: number;
   sample_titles: string[];
 }
 
@@ -122,6 +124,7 @@ export type SearchLogEntry =
       excluded: number;
       off_target: number;
       new: number;
+      new_by_source?: Record<string, number>;
     }
   | {
       step: "reflect";

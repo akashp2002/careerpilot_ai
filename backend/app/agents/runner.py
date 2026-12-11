@@ -46,6 +46,9 @@ def _join(items: list[str]) -> str:
     return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
 
 
+SOURCE_NAMES = {"adzuna": "Adzuna", "remoteok": "RemoteOK", "company": "company careers pages"}
+
+
 def describe_step(node: str, update: dict | None) -> str:
     """Progress message for a finished node, using what it logged."""
     log = (update or {}).get("search_log") or []
@@ -59,7 +62,10 @@ def describe_step(node: str, update: dict | None) -> str:
     if node == "job_search" and last.get("step") == "search":
         dropped = last.get("off_target", 0) + last.get("excluded", 0)
         note = f", skipped {dropped} off-target" if dropped else ""
-        return f"Found {last.get('new', 0)} new listings{note}. Analyzing job requirements..."
+        sources = ", ".join(f"{count} from {SOURCE_NAMES.get(source, source)}"
+                            for source, count in (last.get("new_by_source") or {}).items())
+        sources = f" ({sources})" if sources else ""
+        return f"Found {last.get('new', 0)} new listings{sources}{note}. Analyzing job requirements..."
     if node == "reflect" and last.get("step") == "reflect":
         strong = last.get("strong_matches", 0)
         if last.get("decision") == "broaden":

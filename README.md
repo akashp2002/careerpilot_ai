@@ -16,7 +16,7 @@ CareerPilot AI is a full-stack application for personalized job discovery. It pa
 - **Conversational:** Users describe what they want in their own words ("backend roles in Bangalore or remote, at least 12 LPA, no sales"); the assistant asks only for what's missing and fills the rest from the resume.
 - **Human-in-the-loop by design:** The workflow pauses before final approval; refinements in plain language ("add Pune", "only remote") either re-plan the search or just re-rank.
 - **Practical AI product engineering:** Resume parsing, structured profile storage, streaming progress updates, caching, guardrails, authentication, and deployment are connected into one usable flow.
-- **Resilient integrations:** Adzuna and RemoteOK searches run concurrently through MCP tools; individual source failures do not discard the rest of the search.
+- **Resilient integrations:** Adzuna, RemoteOK and a daily-refreshed index of company careers boards are searched concurrently through MCP tools; individual source failures do not discard the rest of the search.
 - **Production-minded delivery:** PostgreSQL migrations, Redis-backed caching, rate limiting, Playwright E2E coverage, and CI-gated EC2 deployment are included.
 
 ## Product flow
@@ -55,6 +55,8 @@ flowchart TB
     Search --> MCP[MCP job-board server]
     MCP --> Adzuna[Adzuna]
     MCP --> RemoteOK[RemoteOK]
+    MCP --> Index[(Company job index)]
+    Ingest[Daily ingestion] -->|Greenhouse, Lever, Ashby APIs| Index
     Search --> Analysis[Job description analysis]
     Analysis --> Cache[(Upstash Redis cache)]
     Analysis --> Matching[Profile matching and ranking]
@@ -89,6 +91,8 @@ flowchart LR
 
 **Reflection.** After ranking, if fewer than 4 jobs score 50 or more, the graph loops back: the planner sees the previous plan and what it found (strong matches, off-target titles, top results) and broadens with new titles, deeper pages, places a commute away or remote. Only listings not seen before are analyzed, and after 2 rounds it stops and shows the best available.
 
+**Company job index.** Many companies host their careers page on Greenhouse, Lever or Ashby, each of which has a public API meant for showing those jobs elsewhere. A background job refreshes a verified list of 75 company boards (`app/data/company_boards.json`) once a day into PostgreSQL, keeping only jobs open to someone in India: an Indian city, or remote without being tied to another country ("Remote, Global" yes, "Remote, United Kingdom" no). Searches query the table instead of an API, so they cost nothing, take milliseconds and come with full descriptions and direct apply links; a cross-posted job keeps the company's own posting. A board that fails to fetch keeps its previous jobs, and each board's last sync is recorded. To refresh by hand: `python -m app.ingestion.company_boards`.
+
 **Search log.** Each plan, search and decision is recorded with its numbers, streamed as progress ("Only 2 strong matches so far. Broadening the search...") and shown on the results page as a timeline.
 
 ## Core capabilities
@@ -113,9 +117,11 @@ flowchart LR
 - Conversational search: a request in the user's own words becomes structured settings (role, locations, remote, salary, level, skills to require, roles to avoid); missing information is asked for, and anything taken from the resume is said
 - Salary amounts like "12 LPA", "1.2 crore" or "80k a month" are parsed in code, and the summary shown back is built from the final settings, so it always matches what is searched
 - Planner agent with tool calls and a reflect-and-broaden loop (see the workflow above)
-- Off-target titles are dropped before analysis ("Technical Support Engineer" for "Software Engineer"), and so are titles with excluded words
+- Off-target titles are dropped before analysis ("Technical Support Engineer" for "Software Engineer", "Backend Support Engineer" for "Backend Engineer"), and so are titles with excluded words
 - Adzuna calls per round are budgeted and repeated calls served from a short-lived cache, to stay within the free quota
-- Concurrent searches across Adzuna and RemoteOK through an MCP server
+- Concurrent searches across Adzuna, RemoteOK and the company job index (about 1,500 jobs from 75 companies' own careers boards) through an MCP server
+- City spellings are matched (Bangalore/Bengaluru, Gurgaon/Gurugram), and remote jobs limited to another country are dropped
+- Long postings are analyzed from their requirements, not their "About us", within Groq's per-minute token limit
 - Cross-source deduplication using normalized title and company keys; sources are interleaved so remote listings aren't crowded out
 - Salaries carry their currency (INR/GBP/USD/... per source); the salary filter only compares like with like
 - Searches run in the background with live progress over server-sent events; closing the tab doesn't stop them, and reconnecting replays the result
@@ -136,7 +142,7 @@ flowchart LR
 | Frontend | React 19, TypeScript, Vite, React Router, TanStack Query, Playwright |
 | Backend | Python 3.11, FastAPI, Uvicorn, Pydantic, SQLAlchemy, Alembic |
 | AI orchestration | LangGraph, LangChain, Groq, Google Gemini |
-| Integrations | MCP, Adzuna, RemoteOK |
+| Integrations | MCP, Adzuna, RemoteOK, Greenhouse/Lever/Ashby job-board APIs |
 | Data and performance | PostgreSQL, asyncpg, LangGraph Postgres checkpointer, Upstash Redis |
 | Security and reliability | JWT, Argon2 password hashing, rate limiting, input guardrails |
 | Delivery | GitHub Actions, SSH deployment to AWS EC2, Nginx, systemd |
@@ -150,6 +156,8 @@ careerpilot_ai/
 │   │   ├── agents/          # LangGraph nodes, routing, state, and HITL flow
 │   │   ├── api/             # Authentication routes
 │   │   ├── core/            # Parsing, matching, caching, security, guardrails
+│   │   ├── data/            # Company careers boards to index
+│   │   ├── ingestion/       # Daily company job-board ingestion
 │   │   ├── mcp_servers/     # Job-board MCP server and client
 │   │   └── models/          # SQLAlchemy and Pydantic models
 │   ├── alembic/             # Database migrations
@@ -200,6 +208,10 @@ CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 # Optional: searches allowed to run at once (others wait in line); default 2
 MAX_CONCURRENT_SEARCH_RUNS=2
 
+# Optional: company job index refresh (hours between syncs, default 24; "off" disables it)
+COMPANY_BOARD_SYNC_HOURS=24
+COMPANY_BOARD_SYNC=on
+
 # Optional Redis cache
 UPSTASH_REDIS_REST_URL=
 UPSTASH_REDIS_REST_TOKEN=
@@ -223,6 +235,12 @@ python -m uvicorn app.main:app --reload --port 8000
 On Windows, keep `--reload`: without it Uvicorn uses an event loop that psycopg's async mode can't run on.
 
 The API health endpoint is available at `http://localhost:8000/health`.
+
+The company job index fills itself a minute after startup, then daily. To fill it straight away:
+
+```powershell
+python -m app.ingestion.company_boards
+```
 
 ### 3. Start the frontend
 
@@ -307,6 +325,7 @@ Required GitHub repository secrets for deployment:
 - Non-blocking I/O end to end: async Groq/Gemini, Upstash and HTTP clients; PDF parsing and embeddings run in worker threads
 - Background search runner with a concurrency cap, SSE keep-alives and graceful shutdown
 - MCP job-board server called in-process (no subprocess per call); RemoteOK's feed is downloaded once and shared across search terms
+- Daily ingestion pipeline from three hiring-system APIs into a PostgreSQL index, with whole-word title search, per-board replacement and failure isolation
 - Pooled PostgreSQL connections for LangGraph checkpoints
 - Structured outputs on Groq with schema validation; a schema mismatch or exhausted rate limit falls back to Gemini with the same schema
 - Search plans cached per request and skill set (degraded plans aren't cached), so repeated searches skip the planner and different candidates never share plans

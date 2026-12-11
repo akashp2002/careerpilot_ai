@@ -64,6 +64,14 @@ async def search_adzuna_via_mcp(role: str, location: str, results_limit: int = 1
     return await _call_tool("search_jobs", adzuna_arguments(role, location, results_limit, page))
 
 
+def company_arguments(role: str, location: str, results_limit: int = 10, page: int = 1) -> dict:
+    return {"role": role, "location": location, "results_limit": results_limit, "page": page}
+
+
+async def search_company_jobs_via_mcp(role: str, location: str, results_limit: int = 10, page: int = 1) -> list[dict]:
+    return await _call_tool("search_company_jobs", company_arguments(role, location, results_limit, page))
+
+
 async def search_remoteok_via_mcp(role: str, results_limit: int = 10) -> list[dict]:
     return await _call_tool(
         "search_remoteok_jobs",
@@ -88,13 +96,16 @@ def _dedupe_listings(listings: list[dict]) -> list[dict]:
     source meant "adzuna" always filled every slot before any "remoteok"
     job, so remote jobs never appeared once Adzuna had enough results.
     """
-    seen = set()
-    by_source: dict[str, list[dict]] = {}
+    # When a job is cross-posted, the company's own posting wins: it has the
+    # full description and a direct apply link
+    best: dict[str, dict] = {}
     for job in listings:
         key = listing_key(job)
-        if key not in seen:
-            seen.add(key)
-            by_source.setdefault(job.get("source") or "", []).append(job)
+        if key not in best or (job.get("source") == "company" and best[key].get("source") != "company"):
+            best[key] = job
+    by_source: dict[str, list[dict]] = {}
+    for job in best.values():
+        by_source.setdefault(job.get("source") or "", []).append(job)
 
     queues = [sorted(jobs, key=lambda j: j.get("id") or "") for _, jobs in sorted(by_source.items())]
     interleaved = []

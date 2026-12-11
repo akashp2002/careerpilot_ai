@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import Column, String, Text, Integer, DateTime, JSON
+from sqlalchemy import Boolean, Column, Float, String, Text, Integer, DateTime, JSON
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy import ForeignKey
 
@@ -48,3 +48,42 @@ class SearchTermCache(Base):
     role = Column(String, primary_key=True)
     expanded_terms = Column(JSON, nullable=False)
     cached_at = Column(DateTime, default=datetime.utcnow)
+
+
+class CompanyJob(Base):
+    """A job from a company's own careers board (Greenhouse, Lever, Ashby).
+
+    Refreshed daily by app/ingestion/company_boards.py; only jobs open to the
+    app's market are kept.
+    """
+    __tablename__ = "company_jobs"
+
+    id = Column(String(200), primary_key=True)          # "<ats>-<board>-<job id>"
+    ats = Column(String(20), nullable=False)
+    board = Column(String(100), nullable=False, index=True)
+    company = Column(String(200), nullable=False)
+    title = Column(String(300), nullable=False)
+    title_norm = Column(String(400), nullable=False)    # " word word ... " for whole-word search
+    location = Column(String(500), nullable=False, default="")
+    is_remote = Column(Boolean, nullable=False, default=False)
+    description = Column(Text, nullable=False, default="")
+    url = Column(String(1000), nullable=False)
+    salary_min = Column(Float)
+    salary_max = Column(Float)
+    salary_currency = Column(String(3))
+    posted_at = Column(DateTime)
+    fetched_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class CompanyBoardSync(Base):
+    """When each company board was last refreshed, and how it went."""
+    __tablename__ = "company_board_sync"
+
+    board_key = Column(String(130), primary_key=True)   # "<ats>:<board>"
+    company = Column(String(200), nullable=False)
+    last_attempt_at = Column(DateTime)
+    last_success_at = Column(DateTime)
+    jobs_listed = Column(Integer, nullable=False, default=0)
+    jobs_kept = Column(Integer, nullable=False, default=0)
+    last_error = Column(String(300))
+

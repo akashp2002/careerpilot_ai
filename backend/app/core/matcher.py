@@ -3,6 +3,8 @@ import threading
 from sentence_transformers import SentenceTransformer
 from sentence_transformers.util import cos_sim
 from rapidfuzz import fuzz
+
+from app.core.job_locations import location_matches
 import torch
 
 from app.core.currency import preference_currency
@@ -180,7 +182,8 @@ def check_location_match(candidate_location: str, job_location: str, preferences
     # satisfy ONE of the candidate's preferred locations, not all
     best_score = 0.0
     for pref in pref_locations:
-        if pref in job_loc:
+        # location_matches knows other spellings (Bangalore/Bengaluru)
+        if pref in job_loc or (pref != "remote" and location_matches(job_loc, False, pref)):
             return 1.0
         score = fuzz.partial_ratio(pref, job_loc) / 100
         best_score = max(best_score, score)
