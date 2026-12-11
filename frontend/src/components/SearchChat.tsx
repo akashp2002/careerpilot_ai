@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { chatJobSearch, followJobSearch, searchErrorMessage } from "../api/jobsApi";
+import { chatJobSearch, followJobSearch, isLimitError, searchErrorMessage } from "../api/jobsApi";
+import { useAuth } from "../context/AuthContext";
+import CreateAccountButton from "./CreateAccountButton";
 import type { ChatTurn, JobSearchResponse } from "../api/types";
 import "./SearchChat.css";
 import Logo from "./layout/Logo";
@@ -14,6 +16,16 @@ interface ChatMessage {
   /** Live steps of a running search, shown under the assistant's message */
   steps?: string[];
   running?: boolean;
+  /** When the search itself started, to show how long it has been going */
+  startedAt?: number;
+  /** A demo guest hit the demo's limit: offer an account */
+  offerAccount?: boolean;
+}
+
+/** 75 -> "1:15" */
+function elapsed(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 interface SearchChatProps {
@@ -40,8 +52,17 @@ export default function SearchChat({ skills, onSessionStarted, onComplete }: Sea
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const { user } = useAuth();
   const nextId = useRef(1);
   const listRef = useRef<HTMLDivElement>(null);
+
+  // A clock for the "so far" under a running search
+  useEffect(() => {
+    if (!busy) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [busy]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -81,7 +102,7 @@ export default function SearchChat({ skills, onSessionStarted, onComplete }: Sea
       }
 
       onSessionStarted(answer.session_id);
-      update(thinkingId, (m) => ({ ...m, text: answer.reply, steps: [] }));
+      update(thinkingId, (m) => ({ ...m, text: answer.reply, steps: [], startedAt: Date.now() }));
       const result = await followJobSearch(answer.session_id, (progress) =>
         update(thinkingId, (m) => ({ ...m, steps: [...(m.steps ?? []), progress.message] }))
       );
@@ -93,6 +114,7 @@ export default function SearchChat({ skills, onSessionStarted, onComplete }: Sea
         role: "assistant",
         tone: "error",
         text: searchErrorMessage(error, "Something went wrong with the search. Try again in a moment."),
+        offerAccount: isLimitError(error) && Boolean(user?.guest),
       });
       setBusy(false);
     }
@@ -140,6 +162,17 @@ export default function SearchChat({ skills, onSessionStarted, onComplete }: Sea
                   </li>
                 ))}
               </ol>
+            )}
+            {m.running && m.startedAt && (
+              <p className="chat-eta">
+                Searches usually take under two minutes · {elapsed(now - m.startedAt)} so far
+              </p>
+            )}
+            {m.offerAccount && (
+              <div className="chat-account">
+                <CreateAccountButton />
+                <span>Free, and you can use your own resume.</span>
+              </div>
             )}
             {m.running && (!m.steps || m.steps.length === 0) && <span className="chat-typing" aria-hidden="true" />}
           </div>

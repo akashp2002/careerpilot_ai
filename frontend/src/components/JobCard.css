@@ -14,9 +14,9 @@
 .job-rank {
   font-family: var(--font-serif);
   font-size: 34px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 0.9;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   color: var(--text-subtle);
   font-variant-numeric: lining-nums tabular-nums;
 }
@@ -44,8 +44,7 @@
 .job-card h3 {
   font-size: 24px;
   line-height: 1.15;
-  letter-spacing: -0.02em;
-  font-variation-settings: "opsz" 48;
+  letter-spacing: -0.01em;
 }
 
 .job-meta {
@@ -66,17 +65,15 @@
 
 .job-requirements {
   margin-top: 2px;
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-family: var(--font-sans);
+  font-size: 13px;
   color: var(--text-muted);
 }
 
 .job-source {
   margin-left: 10px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -85,11 +82,9 @@
   margin-left: 10px;
   padding: 1px 6px;
   vertical-align: 4px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-family: var(--font-sans);
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   border: 1px solid var(--border-strong);
   color: var(--text-muted);
 }
@@ -110,7 +105,6 @@
 
 .job-flag {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 14px;
   color: var(--warning);
 }
@@ -162,13 +156,12 @@
 .salary {
   font-family: var(--font-serif);
   font-size: 18px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--ink);
   font-variant-numeric: lining-nums;
 }
 
 .salary--none {
-  font-style: italic;
   font-weight: 400;
   font-size: 15px;
   color: var(--text-muted);
@@ -176,6 +169,7 @@
 
 .job-card-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
@@ -183,14 +177,17 @@
 .match-feedback {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
 .feedback-btn {
-  width: 34px;
-  height: 32px;
-  display: grid;
-  place-items: center;
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  font-size: 14px;
+  font-weight: 500;
   border: 1px solid var(--border-strong);
   color: var(--text-muted);
   transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
@@ -220,7 +217,7 @@
 
 .feedback-error {
   margin-right: 6px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--danger);
 }
 

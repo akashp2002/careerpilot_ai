@@ -15,11 +15,9 @@
 }
 
 .chat-title {
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-family: var(--font-sans);
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--ink);
 }
 
@@ -60,11 +58,9 @@
   grid-column: 1;
   grid-row: 1;
   padding-top: 4px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-family: var(--font-sans);
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--text-muted);
 }
 
@@ -114,8 +110,8 @@
 .chat-step {
   position: relative;
   padding-left: 22px;
-  font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-family: var(--font-sans);
+  font-size: 14px;
   line-height: 1.55;
   color: var(--text-muted);
   animation: rise 0.25s ease both;
@@ -166,10 +162,8 @@
 .chat-suggestions::before {
   content: "Or start from one of these";
   padding: 10px 0 4px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 13px;
   color: var(--text-muted);
   border-top: 1px solid var(--border);
 }
@@ -256,4 +250,21 @@
     flex-direction: column;
     align-items: stretch;
   }
+}
+
+/* How long a search has been going, and what to expect */
+.chat-eta {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.chat-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--text-muted);
 }

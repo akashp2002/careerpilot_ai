@@ -20,10 +20,8 @@
 
 .masthead-slug,
 .masthead-date {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -41,8 +39,7 @@
   font-size: clamp(48px, 9vw, 104px);
   font-weight: 600;
   line-height: 1;
-  letter-spacing: -0.035em;
-  font-variation-settings: "opsz" 144;
+  letter-spacing: -0.015em;
   color: var(--ink);
   text-decoration: none;
 }
@@ -104,9 +101,8 @@
 .hero h1 {
   font-size: clamp(42px, 5.6vw, 72px);
   line-height: 1;
-  letter-spacing: -0.03em;
-  font-variation-settings: "opsz" 144;
-  max-width: 13ch;
+  letter-spacing: -0.015em;
+  max-width: 16ch;
 }
 
 .hero h1 em {
@@ -143,8 +139,8 @@
 
 .hero-note {
   margin-top: 14px;
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-family: var(--font-sans);
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -160,10 +156,8 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -193,7 +187,7 @@
 .listing-rank {
   font-family: var(--font-serif);
   font-size: 26px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1;
   color: var(--accent);
   font-variant-numeric: lining-nums;
@@ -202,7 +196,7 @@
 .listing-title {
   font-family: var(--font-serif);
   font-size: 19px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.25;
 }
 
@@ -226,19 +220,16 @@
 .listing-quote cite {
   display: block;
   margin-top: 4px;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-style: normal;
-  font-size: 11px;
-  letter-spacing: 0.04em;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
 .listing-fit {
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-family: var(--font-sans);
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   padding: 2px 6px;
   border: 1px solid var(--ink);
   color: var(--ink);
@@ -277,14 +268,14 @@
 .section-mark {
   flex-shrink: 0;
   white-space: nowrap;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 13px;
   color: var(--accent);
 }
 
 .section-head h2 {
   font-size: clamp(28px, 3.4vw, 40px);
-  letter-spacing: -0.025em;
+  letter-spacing: -0.015em;
 }
 
 .steps {
@@ -307,7 +298,7 @@
   display: block;
   font-family: var(--font-serif);
   font-size: 44px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1;
   color: var(--accent);
   margin-bottom: 14px;
@@ -343,8 +334,8 @@
 }
 
 .feature-index {
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-family: var(--font-sans);
+  font-size: 13px;
   color: var(--accent);
   padding-top: 5px;
 }
@@ -362,17 +353,14 @@
 
 .stack {
   margin-top: 28px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.04em;
+  font-family: var(--font-sans);
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
 .stack-label {
   margin-right: 10px;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
 }
 
 /* ── Closing call to action, set in reverse ───────────────────────────────── */
@@ -390,7 +378,7 @@
 .landing-cta h2 {
   color: var(--paper);
   font-size: clamp(36px, 5vw, 60px);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
 }
 
 .landing-cta p {
@@ -423,8 +411,8 @@
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-family: var(--font-sans);
+  font-size: 13px;
   color: var(--text-muted);
 }
 

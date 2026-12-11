@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { followJobSearch, getIterationChanges, resumeJobSearch, searchErrorMessage } from "../api/jobsApi";
+import { followJobSearch, getIterationChanges, isLimitError, resumeJobSearch, searchErrorMessage } from "../api/jobsApi";
 import { useSession } from "../context/SessionContext";
+import { useAuth } from "../context/AuthContext";
+import CreateAccountButton from "../components/CreateAccountButton";
 import JobCard from "../components/JobCard";
 import SearchTrace from "../components/SearchTrace";
 import IterationChanges from "../components/IterationChanges";
@@ -17,6 +19,7 @@ export default function ReviewPage() {
   const navigate = useNavigate();
   const { sessionId } = useSession();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
 
   const [result, setResultState] = useState<JobSearchResponse | undefined>(() => {
     const fromRouter = (location.state as { result: JobSearchResponse })?.result;
@@ -140,7 +143,7 @@ export default function ReviewPage() {
       <header className="review-header">
         <div className="review-heading">
           <span className="eyebrow">
-            {isPaused ? "Review results" : "Search complete"} · round {result.iteration + 1}
+            {isPaused ? "Review results" : "Search complete"} · search round {result.iteration + 1}
           </span>
           <h1>{result.ranked_jobs.length} matching roles found</h1>
           {searchedFor && <p className="review-query">{searchedFor}</p>}
@@ -153,9 +156,14 @@ export default function ReviewPage() {
               ) : null,
             )}
           </div>
+          <p className="tier-legend">
+            <strong>Strong</strong> and <strong>good</strong> matches fit your resume well. <strong>Stretch</strong>{" "}
+            roles ask for more than your resume shows, and <strong>weak</strong> ones are a partial fit.
+          </p>
         </div>
 
         {isPaused && (
+          <div className="review-decision">
           <div className="review-actions">
             <button
               type="button"
@@ -168,6 +176,10 @@ export default function ReviewPage() {
             <button type="button" className="btn btn-primary" onClick={handleApprove} disabled={mutation.isPending}>
               Approve results
             </button>
+          </div>
+          <p className="review-actions-hint">
+            Approve when the list looks right. Refine to change what the search looks for.
+          </p>
           </div>
         )}
       </header>
@@ -215,12 +227,22 @@ export default function ReviewPage() {
 
       {assistantReply && <div className="assistant-reply">{assistantReply}</div>}
 
-      {errorMessage && <div className="error-banner">{errorMessage}</div>}
+      {errorMessage && (
+        <div className="error-banner">
+          {errorMessage}
+          {isLimitError(mutation.error) && user?.guest && (
+            <div className="error-banner-action">
+              <CreateAccountButton />
+            </div>
+          )}
+        </div>
+      )}
 
       {mutation.isPending && (
         <div className="progress-indicator" role="status">
           <span className="spinner" />
           <span>{progressMessage}</span>
+          <span className="progress-hint">Usually under two minutes</span>
         </div>
       )}
 
@@ -283,7 +305,7 @@ export default function ReviewPage() {
               <p className="review-tip-title">Tips</p>
               <ul>
                 <li>Open “Why this match?” on any job to see the resume lines behind it.</li>
-                <li>Rate jobs with the thumbs buttons, then re-rank with your ratings.</li>
+                <li>Mark jobs “Good fit” or “Not for me”, then re-rank with your ratings.</li>
                 <li>Refine in plain words, like “more remote roles, no fintech”.</li>
               </ul>
             </div>

@@ -194,6 +194,7 @@ export default function JobCard({ job, sessionId, change, rank, onVote }: JobCar
                 onClick={() => vote(1)}
               >
                 <ThumbIcon />
+                <span className="feedback-label">Good fit</span>
               </button>
               <button
                 type="button"
@@ -204,6 +205,7 @@ export default function JobCard({ job, sessionId, change, rank, onVote }: JobCar
                 onClick={() => vote(-1)}
               >
                 <ThumbIcon down />
+                <span className="feedback-label">Not for me</span>
               </button>
             </span>
           )}

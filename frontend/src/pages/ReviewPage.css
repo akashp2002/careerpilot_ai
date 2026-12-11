@@ -10,14 +10,12 @@
 .review-heading h1 {
   font-size: clamp(36px, 4.4vw, 56px);
   line-height: 1;
-  letter-spacing: -0.03em;
-  font-variation-settings: "opsz" 144;
+  letter-spacing: -0.015em;
 }
 
 .review-query {
   margin-top: 10px;
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 18px;
   color: var(--text-secondary);
 }
@@ -27,17 +25,15 @@
   flex-wrap: wrap;
   gap: 18px;
   margin-top: 14px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 13px;
   color: var(--text-muted);
 }
 
 .tier-count strong {
   font-family: var(--font-serif);
   font-size: 18px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0;
   margin-right: 4px;
   color: var(--ink);
@@ -86,7 +82,6 @@
 .refine-suggestion {
   padding: 2px 0;
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 15px;
   color: var(--text-secondary);
   border-bottom: 1px dotted var(--border-strong);
@@ -114,8 +109,8 @@
   margin-top: 18px;
   padding: 10px 14px;
   border: 1px dashed var(--border-strong);
-  font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-family: var(--font-sans);
+  font-size: 14px;
   color: var(--text-secondary);
 }
 
@@ -181,11 +176,9 @@
 
 .review-tip-title {
   margin-bottom: 8px;
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-family: var(--font-sans);
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--text-muted);
 }
 
@@ -196,7 +189,6 @@
   flex-direction: column;
   gap: 8px;
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 14px;
   line-height: 1.5;
   color: var(--text-secondary);
@@ -254,5 +246,60 @@
   .rerank-bar {
     flex-direction: column;
     align-items: stretch;
+  }
+}
+
+/* ── Plain-language help ──────────────────────────────────────────────────── */
+.tier-legend {
+  margin-top: 10px;
+  max-width: 40rem;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.tier-legend strong {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.review-decision {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.review-actions-hint {
+  max-width: 300px;
+  text-align: right;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.error-banner-action {
+  margin-top: 10px;
+}
+
+.progress-hint {
+  margin-left: auto;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .review-decision {
+    align-items: stretch;
+  }
+
+  .review-actions-hint {
+    max-width: none;
+    text-align: left;
+  }
+
+  .progress-hint {
+    display: none;
   }
 }

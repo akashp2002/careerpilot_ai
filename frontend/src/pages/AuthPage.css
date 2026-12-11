@@ -28,7 +28,7 @@
 
 .auth-title {
   font-size: 30px;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.015em;
   margin-bottom: 6px;
 }
 
@@ -59,11 +59,9 @@
 }
 
 .auth-label {
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-family: var(--font-sans);
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--text-secondary);
 }
 
@@ -83,7 +81,6 @@
   margin: 22px 0;
   color: var(--text-muted);
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 14px;
 }
 
@@ -120,7 +117,6 @@
   max-width: 420px;
   text-align: center;
   font-family: var(--font-serif);
-  font-style: italic;
   color: var(--text-muted);
   font-size: 14px;
 }

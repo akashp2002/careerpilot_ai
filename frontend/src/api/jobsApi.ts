@@ -215,6 +215,11 @@ export async function followJobSearch(
 }
 
 /** Turns any error from the calls above into a message for the user. */
+/** The request was turned away by a limit (for a demo guest: the demo's allowance). */
+export function isLimitError(error: unknown): boolean {
+  return axios.isAxiosError(error) && error.response?.status === 429;
+}
+
 export function searchErrorMessage(error: unknown, fallback: string): string {
   if (axios.isAxiosError(error)) {
     const detail = error.response?.data?.detail;

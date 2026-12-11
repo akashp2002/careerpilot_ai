@@ -56,11 +56,9 @@
 .status-badge {
   flex-shrink: 0;
   padding: 1px 6px;
-  font-family: var(--font-mono);
-  font-size: 10px;
+  font-family: var(--font-sans);
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   border: 1px solid currentColor;
 }
 
@@ -81,7 +79,7 @@
 
 .profile-check-evidence {
   margin-top: 4px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -96,7 +94,7 @@
 
 .profile-check-hint {
   margin-top: 10px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.55;
   color: var(--text-muted);
 }
