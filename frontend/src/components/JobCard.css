@@ -29,6 +29,10 @@
   font-size: 13px;
 }
 
+.job-requirements {
+  margin-top: 2px;
+}
+
 .job-source {
   display: inline-block;
   margin-left: 8px;

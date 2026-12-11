@@ -1,0 +1,271 @@
+[
+ {
+  "id": "eval-1",
+  "title": "Senior Backend Engineer, Payments",
+  "description": "About Northwind\nNorthwind is a fast-growing fintech company on a mission to make payments simple for millions of small businesses across India. Since our founding we have grown into a team of hundreds of people across four offices, backed by leading investors. We care deeply about our customers, move fast, and celebrate learning. Our culture is built on trust, ownership and transparency, and we invest in our people through mentorship, learning budgets and flexible work. About Northwind\nNorthwind is a fast-growing fintech company on a mission to make payments simple for millions of small businesses across India. Since our founding we have grown into a team of hundreds of people across four offices, backed by leading investors. We care deeply about our customers, move fast, and celebrate learning. Our culture is built on trust, ownership and transparency, and we invest in our people through mentorship, learning budgets and flexible work. About Northwind\nNorthwind is a fast-growing fintech company on a mission to make payments simple for millions of small businesses across India. Since our founding we have grown into a team of hundreds of people across four offices, backed by leading investors. We care deeply about our customers, move fast, and celebrate learning. Our culture is built on trust, ownership and transparency, and we invest in our people through mentorship, learning budgets and flexible work. \nWhat you'll do\nDesign and build payment APIs used by millions of merchants.\nOwn services end to end, from design to on-call.\nRequirements\n5+ years of experience building backend systems.\nStrong Java or Kotlin skills.\nSpring Boot and PostgreSQL in production.\nExperience with Kafka.\nNice to have\nKubernetes\nExperience in payments or fintech.\nStrong communication and ownership.\nBenefits\nComprehensive health insurance for you and your family, generous paid leave, a learning budget, flexible hours, team offsites and an annual wellness allowance. \nBenefits\nComprehensive health insurance for you and your family, generous paid leave, a learning budget, flexible hours, team offsites and an annual wellness allowance. \nEqual Opportunity\nWe are an equal opportunity employer and value diversity. We do not discriminate on the basis of race, religion, colour, national origin, gender, sexual orientation, age, marital status or disability. ",
+  "gold": {
+   "required": [
+    [
+     "Java",
+     "Kotlin"
+    ],
+    [
+     "Spring Boot"
+    ],
+    [
+     "PostgreSQL"
+    ],
+    [
+     "Kafka",
+     "Apache Kafka"
+    ]
+   ],
+   "preferred": [
+    [
+     "Kubernetes"
+    ],
+    [
+     "payments",
+     "fintech"
+    ]
+   ],
+   "min_experience_years": 5,
+   "seniority": "senior",
+   "employment_type": null
+  }
+ },
+ {
+  "id": "eval-2",
+  "title": "Data Analyst",
+  "description": "Full-time role in our Pune office.\nYou will build dashboards in Tableau or Power BI and write SQL to answer business questions. Advanced Excel is required. Python is a plus. We are looking for 2-4 years of experience in analytics.",
+  "gold": {
+   "required": [
+    [
+     "Tableau",
+     "Power BI"
+    ],
+    [
+     "SQL"
+    ],
+    [
+     "Excel"
+    ]
+   ],
+   "preferred": [
+    [
+     "Python"
+    ]
+   ],
+   "min_experience_years": 2,
+   "seniority": "mid",
+   "employment_type": "full-time"
+  }
+ },
+ {
+  "id": "eval-3",
+  "title": "Machine Learning Engineering Intern",
+  "description": "Join our ML team for a 6 month internship.\nResponsibilities\nTrain and evaluate models; clean datasets; write experiment reports.\nRequirements\nCurrently pursuing a degree in CS or a related field.\nGood knowledge of Python and PyTorch.\nFamiliarity with scikit-learn and pandas.\nGood to have\nExperience with Hugging Face Transformers.\nTeamwork and a willingness to learn.",
+  "gold": {
+   "required": [
+    [
+     "Python"
+    ],
+    [
+     "PyTorch"
+    ],
+    [
+     "scikit-learn"
+    ],
+    [
+     "pandas"
+    ]
+   ],
+   "preferred": [
+    [
+     "Hugging Face",
+     "Transformers",
+     "Hugging Face Transformers"
+    ]
+   ],
+   "min_experience_years": 0,
+   "seniority": "entry",
+   "employment_type": "internship"
+  }
+ },
+ {
+  "id": "eval-4",
+  "title": "DevOps Engineer (Contract)",
+  "description": "12-month contract role, remote within India.\nThe role\nYou will automate our cloud infrastructure on AWS using Terraform, run Kubernetes clusters, and maintain CI/CD pipelines in GitHub Actions or Jenkins. Monitoring with Prometheus and Grafana.\nAbout you\nAt least 3 years of DevOps experience. Scripting in Bash or Python. AWS certification is a bonus.",
+  "gold": {
+   "required": [
+    [
+     "AWS"
+    ],
+    [
+     "Terraform"
+    ],
+    [
+     "Kubernetes"
+    ],
+    [
+     "CI/CD",
+     "GitHub Actions",
+     "Jenkins"
+    ],
+    [
+     "Prometheus"
+    ],
+    [
+     "Grafana"
+    ],
+    [
+     "Bash",
+     "Python"
+    ]
+   ],
+   "preferred": [
+    [
+     "AWS certification",
+     "AWS"
+    ]
+   ],
+   "min_experience_years": 3,
+   "seniority": "mid",
+   "employment_type": "contract"
+  }
+ },
+ {
+  "id": "eval-5",
+  "title": "Frontend Developer",
+  "description": "We need a frontend developer to build our customer dashboard in React and TypeScript, styled with Tailwind CSS. You will work closely with designers in Figma. Excellent communication, attention to detail and a team player attitude are essential. Experience with Next.js would be nice. Testing with Jest.",
+  "gold": {
+   "required": [
+    [
+     "React"
+    ],
+    [
+     "TypeScript"
+    ],
+    [
+     "Tailwind CSS"
+    ],
+    [
+     "Jest"
+    ]
+   ],
+   "preferred": [
+    [
+     "Next.js"
+    ]
+   ],
+   "extra_ok": [
+    "Figma"
+   ],
+   "min_experience_years": null,
+   "seniority": null,
+   "employment_type": null
+  }
+ },
+ {
+  "id": "eval-6",
+  "title": "Lead Data Engineer",
+  "description": "About Northwind\nNorthwind is a fast-growing fintech company on a mission to make payments simple for millions of small businesses across India. Since our founding we have grown into a team of hundreds of people across four offices, backed by leading investors. We care deeply about our customers, move fast, and celebrate learning. Our culture is built on trust, ownership and transparency, and we invest in our people through mentorship, learning budgets and flexible work. About Northwind\nNorthwind is a fast-growing fintech company on a mission to make payments simple for millions of small businesses across India. Since our founding we have grown into a team of hundreds of people across four offices, backed by leading investors. We care deeply about our customers, move fast, and celebrate learning. Our culture is built on trust, ownership and transparency, and we invest in our people through mentorship, learning budgets and flexible work. About Northwind\nNorthwind is a fast-growing fintech company on a mission to make payments simple for millions of small businesses across India. Since our founding we have grown into a team of hundreds of people across four offices, backed by leading investors. We care deeply about our customers, move fast, and celebrate learning. Our culture is built on trust, ownership and transparency, and we invest in our people through mentorship, learning budgets and flexible work. \nThe role\nLead a team of four data engineers building our lakehouse.\nKey responsibilities\nDesign batch and streaming pipelines; set data modelling standards; mentor engineers.\nWhat we're looking for\nDeep experience with Apache Spark and Airflow.\nStrong SQL and data modelling.\nSnowflake or BigQuery.\nExperience with dbt is preferred.\nBenefits\nComprehensive health insurance for you and your family, generous paid leave, a learning budget, flexible hours, team offsites and an annual wellness allowance. \nBenefits\nComprehensive health insurance for you and your family, generous paid leave, a learning budget, flexible hours, team offsites and an annual wellness allowance. \nExperience\nYou bring 8-12 years of experience in data engineering, including 2 years leading teams.",
+  "gold": {
+   "required": [
+    [
+     "Apache Spark",
+     "Spark"
+    ],
+    [
+     "Airflow"
+    ],
+    [
+     "SQL"
+    ],
+    [
+     "data modelling",
+     "data modeling"
+    ],
+    [
+     "Snowflake",
+     "BigQuery"
+    ]
+   ],
+   "preferred": [
+    [
+     "dbt"
+    ]
+   ],
+   "min_experience_years": 8,
+   "seniority": "lead",
+   "employment_type": null
+  }
+ },
+ {
+  "id": "eval-7",
+  "title": "Python Developer",
+  "description": "Looking for a Python developer with Django experience to build REST APIs. Knowledge of PostgreSQL and Redis. Docker experience preferred. Immediate joiners",
+  "gold": {
+   "required": [
+    [
+     "Python"
+    ],
+    [
+     "Django"
+    ],
+    [
+     "REST APIs",
+     "REST"
+    ],
+    [
+     "PostgreSQL"
+    ],
+    [
+     "Redis"
+    ]
+   ],
+   "preferred": [
+    [
+     "Docker"
+    ]
+   ],
+   "min_experience_years": null,
+   "seniority": null,
+   "employment_type": null
+  }
+ },
+ {
+  "id": "eval-8",
+  "title": "QA Automation Engineer",
+  "description": "Responsibilities\nWrite automated UI and API tests; maintain the regression suite; report defects.\nSkills\nSelenium or Playwright with Java or JavaScript.\nAPI testing with Postman.\nExperience: 1 to 3 years.\nISTQB certification is an advantage.",
+  "gold": {
+   "required": [
+    [
+     "Selenium",
+     "Playwright"
+    ],
+    [
+     "Java",
+     "JavaScript"
+    ],
+    [
+     "Postman",
+     "API testing"
+    ]
+   ],
+   "preferred": [
+    [
+     "ISTQB"
+    ]
+   ],
+   "extra_ok": [
+    "API testing",
+    "test automation",
+    "regression testing"
+   ],
+   "min_experience_years": 1,
+   "seniority": "mid",
+   "employment_type": null
+  }
+ }
+]

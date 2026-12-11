@@ -31,6 +31,18 @@ interface JobCardProps {
   explanation?: string;
 }
 
+/** "3–5 yrs · Full-time": what the posting asks for, when it says. */
+function requirementSummary(job: RankedJob): string {
+  const parts: string[] = [];
+  const min = job.min_experience_years;
+  const max = job.max_experience_years;
+  if (min === 0 && (max == null || max <= 1)) parts.push("Freshers");
+  else if (min != null && max != null && max > min) parts.push(`${min}–${max} yrs`);
+  else if (min != null) parts.push(`${min}+ yrs`);
+  if (job.employment_type) parts.push(job.employment_type.charAt(0).toUpperCase() + job.employment_type.slice(1));
+  return parts.join(" · ");
+}
+
 // Where a listing came from, when it's worth saying
 const SOURCE_LABELS: Record<string, string> = {
   company: "Company careers page",
@@ -53,6 +65,7 @@ export default function JobCard({ job, explanation }: JobCardProps) {
               <span className="job-source">{SOURCE_LABELS[job.source ?? ""]}</span>
             )}
           </p>
+          {requirementSummary(job) && <p className="job-meta job-requirements">{requirementSummary(job)}</p>}
         </div>
         <MatchScoreRing score={job.match_score} />
       </div>

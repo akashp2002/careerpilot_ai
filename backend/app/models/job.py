@@ -14,9 +14,12 @@ class AnalyzedJob(BaseModel):
     preferred_skills: list[str] = Field(default_factory=list)
     seniority_level: Optional[str] = None       # e.g. "entry", "mid", "senior"
     min_experience_years: Optional[int] = None
+    max_experience_years: Optional[int] = None   # from a range like "3-5 years"
     employment_type: Optional[str] = None        # e.g. "full-time", "contract"
     key_responsibilities: list[str] = Field(default_factory=list)
     description_length: int = 0
+    # "llm", or "rules" when the model couldn't analyze it (not cached)
+    analysis_method: str = "llm"
 
     # Floats: Adzuna's predicted salaries have decimals (e.g. 512345.67),
     # and an int field made the whole analysis batch fail validation.

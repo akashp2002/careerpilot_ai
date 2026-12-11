@@ -29,9 +29,14 @@ _token = os.getenv("UPSTASH_REDIS_REST_TOKEN")
 redis_client: Redis | None = Redis(url=_url, token=_token) if _url and _token else None
 
 
+# Bumped whenever analysis changes, so improved analyses aren't masked by
+# cached old ones for a day
+ANALYSIS_VERSION = "v2"
+
+
 def _get_cache_key(job_id: str, source: str) -> str:
     """Generate a consistent cache key for a job listing."""
-    return f"job_analysis:{source}:{job_id}"
+    return f"job_analysis:{ANALYSIS_VERSION}:{source}:{job_id}"
 
 
 async def get_cached_analyses(listings: list[dict]) -> dict[tuple[str, str], dict]:

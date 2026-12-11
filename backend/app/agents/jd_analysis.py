@@ -53,12 +53,17 @@ async def jd_analysis_node(state: GraphState) -> GraphState:
         fresh_analyzed = []
         for batch, result in zip(batches, batch_results):
             if isinstance(result, Exception):
+                # analyze_job_batch falls back to rules itself; this is a bug guard
                 titles = [j.get("title") for j in batch]
                 logger.warning("Batch failed for %s: %r", titles, result)
                 continue
             fresh_analyzed.extend([r.model_dump() for r in result])
 
-        await save_to_cache(fresh_analyzed)
+        by_rules = sum(job.get("analysis_method") == "rules" for job in fresh_analyzed)
+        if by_rules:
+            logger.warning("%d of %d jobs analyzed by rules only", by_rules, len(fresh_analyzed))
+        # Rules-only analyses aren't cached, so the model gets another go next time
+        await save_to_cache([job for job in fresh_analyzed if job.get("analysis_method") != "rules"])
         analyzed.extend(fresh_analyzed)
 
     state["analyzed_jobs"] = previous + analyzed

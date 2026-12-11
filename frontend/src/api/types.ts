@@ -74,6 +74,7 @@ export interface RankedJob {
   preferred_skills: string[];
   seniority_level: string | null;
   min_experience_years: number | null;
+  max_experience_years?: number | null;
   employment_type: string | null;
   key_responsibilities: string[];
   salary_min: number | null;

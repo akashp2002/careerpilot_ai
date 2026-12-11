@@ -1,4 +1,5 @@
 import os
+import re
 import threading
 from sentence_transformers import SentenceTransformer
 from sentence_transformers.util import cos_sim
@@ -15,6 +16,8 @@ _model = None
 _model_lock = threading.Lock()
 
 DEBUG_SKILL_MATCHING = os.getenv("DEBUG_SKILL_MATCHING", "false").lower() == "true"
+
+_ALTERNATIVES = re.compile(r"\s+or\s+", re.IGNORECASE)
 
 SKILL_MATCH_THRESHOLD = 0.55  # cosine similarity threshold for semantic skill matching
 # NOTE: this threshold is a starting guess, not calibrated. Set
@@ -93,8 +96,15 @@ def compute_skill_overlap(
         return 0.0, [], required_skills
 
     model = get_model()
-    required_embeddings = model.encode(required_skills, convert_to_tensor=True)
-    similarity_matrix = cos_sim(required_embeddings, candidate_skill_embeddings)
+    # "Django or Flask": the job takes either, so the best alternative counts
+    alternatives = [[part for part in _ALTERNATIVES.split(skill) if part.strip()] or [skill] for skill in required_skills]
+    flat = [part for parts in alternatives for part in parts]
+    flat_similarity = cos_sim(model.encode(flat, convert_to_tensor=True), candidate_skill_embeddings)
+    rows, start = [], 0
+    for parts in alternatives:
+        rows.append(torch.max(flat_similarity[start:start + len(parts)], dim=0).values)
+        start += len(parts)
+    similarity_matrix = torch.stack(rows)
     matched, missing = [], []
     for i, req_skill in enumerate(required_skills):
         best_score = float(torch.max(similarity_matrix[i]))

@@ -93,6 +93,8 @@ flowchart LR
 
 **Company job index.** Many companies host their careers page on Greenhouse, Lever or Ashby, each of which has a public API meant for showing those jobs elsewhere. A background job refreshes a verified list of 75 company boards (`app/data/company_boards.json`) once a day into PostgreSQL, keeping only jobs open to someone in India: an Indian city, or remote without being tied to another country ("Remote, Global" yes, "Remote, United Kingdom" no). Searches query the table instead of an API, so they cost nothing, take milliseconds and come with full descriptions and direct apply links; a cross-posted job keeps the company's own posting. A board that fails to fetch keeps its previous jobs, and each board's last sync is recorded. To refresh by hand: `python -m app.ingestion.company_boards`.
 
+**Job description analysis.** The model reads an excerpt built from each posting's requirements, nice-to-haves and responsibilities (company background, benefits and legal text are left out), with the job title, and returns required and preferred skills, seniority, experience, employment type and duties. Code then checks the answer against the whole posting: years of experience, seniority from the title and employment type are read by rules and win where the posting states them, so a number the model guessed is dropped; every skill must appear in the posting, names are normalized ("ReactJS" to "React"), soft skills are dropped, and alternatives stay one requirement ("Django or Flask" is matched by either). A job the model skips is asked about again, and one it can't analyze gets a rules-only analysis rather than vanishing from the results.
+
 **Search log.** Each plan, search and decision is recorded with its numbers, streamed as progress ("Only 2 strong matches so far. Broadening the search...") and shown on the results page as a timeline.
 
 ## Core capabilities
@@ -128,7 +130,8 @@ flowchart LR
 
 ### Explainable review
 
-- Job-description analysis and profile-based ranking
+- Job-description analysis checked against the posting, measured on a labelled evaluation set (see Testing)
+- Profile-based ranking
 - Per-job explanations for why a role matches
 - Human-in-the-loop checkpoint before approval
 - Refinement in plain language: changes to what or where to search re-plan, salary-only changes re-rank existing listings
@@ -263,6 +266,23 @@ cd backend
 pip install -r requirements-dev.txt
 pytest
 ```
+
+Job-description analysis evaluation (calls the real model, so it needs the API keys):
+
+```powershell
+cd backend
+python -m evals.run_jd_eval
+```
+
+It scores the analyzer on 8 hand-labelled postings written to cover the hard cases (requirements after a long "About us", experience stated at the end, nice-to-haves, alternatives, soft-skill filler, an internship, a contract, a short snippet). Against the previous analyzer, with the same model:
+
+| Metric | Before | After |
+| --- | --- | --- |
+| Required skills found | 97% | 100% |
+| Skill precision | 85% | 94% |
+| Experience | 88% | 100% |
+| Seniority | 50% | 88% |
+| Employment type | 62% | 100% |
 
 Frontend lint and production build:
 

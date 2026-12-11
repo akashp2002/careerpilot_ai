@@ -147,7 +147,7 @@ def test_analysis_excerpt_skips_the_company_story():
     from app.core.job_analyzer import analysis_excerpt
     text = "About us\n" + "We are a great company. " * 200 + "\nWhat you'll do\nBuild APIs in Go.\nRequirements\n3+ years of Python."
     excerpt = analysis_excerpt(text, 500)
-    assert len(excerpt) == 500 and "What you'll do" in excerpt and excerpt.endswith("3+ years of Python.")
+    assert excerpt == "What you'll do\nBuild APIs in Go.\nRequirements\n3+ years of Python."
     text = "About us\n" + "We are great. " * 100 + "\nResponsibilities\n" + "Build things. " * 100
     assert analysis_excerpt(text, 500).startswith("Responsibilities")
     assert analysis_excerpt("short", 500) == "short"
