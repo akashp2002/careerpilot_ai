@@ -77,6 +77,33 @@ export interface ScoreBreakdown {
 
 export type MatchVerdict = -1 | 0 | 1;
 
+/** A requirement backed by a quote the server found in the resume */
+export interface ExplanationStrength {
+  requirement: string;
+  resume_quote: string;
+  /** Where the quote is: "Backend Engineer at Acme", "Project: Chat app" */
+  source: string;
+}
+
+export interface ExplanationGap {
+  requirement: string;
+  how_to_close: string;
+}
+
+export type ExplanationEvent =
+  | { type: "status"; message: string }
+  | ({ type: "strength" } & ExplanationStrength)
+  | ({ type: "gap" } & ExplanationGap)
+  | { type: "verdict"; text: string }
+  | {
+      type: "complete";
+      explanation: { verdict: string; strengths: ExplanationStrength[]; gaps: ExplanationGap[] };
+      /** Claims left out because the resume or the job didn't back them */
+      dropped: number;
+      cached: boolean;
+    }
+  | { type: "error"; message: string };
+
 export interface RankedJob {
   id: string;
   source?: string;

@@ -43,36 +43,6 @@
   white-space: nowrap;
 }
 
-.job-explanation-wrap {
-  margin-top: 12px;
-}
-
-.job-explanation {
-  font-size: 14px;
-  line-height: 1.65;
-  color: var(--text);
-}
-
-.job-explanation--clamped {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.explanation-toggle {
-  background: none;
-  border: none;
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 500;
-  padding: 6px 0 0;
-}
-
-.explanation-toggle:hover {
-  text-decoration: underline;
-}
-
 .job-flag {
   margin-top: 10px;
   font-size: 12px;

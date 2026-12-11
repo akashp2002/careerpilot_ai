@@ -11,7 +11,7 @@ CareerPilot AI is a full-stack application for personalized job discovery. It pa
 
 ## Why this project stands out
 
-- **Agentic workflow:** LangGraph coordinates role expansion, job search, job-description analysis, matching, explanations, and human review.
+- **Agentic workflow:** LangGraph coordinates role expansion, job search, job-description analysis, matching, and human review; each match is explained on demand with quotes from the resume that the code checks.
 - **A real agent, not a fixed pipeline:** A tool-calling planner probes the job boards before committing to a search plan, and a reflection step loops back to broaden the search when the results are thin. Every decision is shown to the user.
 - **Conversational:** Users describe what they want in their own words ("backend roles in Bangalore or remote, at least 12 LPA, no sales"); the assistant asks only for what's missing and fills the rest from the resume.
 - **Human-in-the-loop by design:** The workflow pauses before final approval; refinements in plain language ("add Pune", "only remote") either re-plan the search or just re-rank.
@@ -62,9 +62,9 @@ flowchart TB
     Analysis --> Matching[Profile matching and ranking]
     Matching --> Reflect{Reflection}
     Reflect -->|Too few strong matches| Planner
-    Reflect --> Explanation[Match explanations]
-    Explanation --> HITL[Human review checkpoint]
+    Reflect --> HITL[Human review checkpoint]
     HITL --> UI
+    UI -->|Card opened| Explain[Grounded explanation, streamed and cached]
 
     API --> DB
     Graph --> Checkpoint[(PostgreSQL LangGraph checkpoints)]
@@ -80,14 +80,15 @@ flowchart LR
     M --> R{Reflect}
     R -->|Fewer than 4 strong matches, at most 2 times| B[Broaden: re-plan with the results]
     B --> J
-    R -->|Enough| X[Explanations]
-    X --> H[Human review interrupt]
+    R -->|Enough| H[Human review interrupt]
     H -->|Approve| End((End))
     H -->|What or where to search changed| P
     H -->|Only the salary changed| M
 ```
 
 **Planner agent.** A Groq tool-calling loop with two tools: `probe_search(title, location)` fetches page 1 of live listings so the agent can see what a title really brings back, and `submit_plan(...)` commits to search terms, extra locations, remote, title words to exclude and result depth. Probes go through the same cached MCP client as the search, so they cost no extra API calls. Code then enforces the rules a plan must follow: the requested role and the user's locations are always searched, remote only when allowed, and an exclusion needs evidence (a word the agent saw in a probed title). If tool calling fails, the plan comes from one structured call (Groq, then Gemini), then from fixed rules; the trace records which.
+
+**Grounded explanations.** Written when a job card is opened, not during the search, so a search makes no explanation calls for jobs nobody reads. The model gets the job's requirements and the resume's own lines and writes `strength {requirement, resume_quote}`, `gap {requirement, how_to_close}` and `verdict` items, one JSON object at a time, so each can be streamed (Groq's strict structured outputs can't be). Every item is checked against the schema and then by code before it's sent: the quote must be in the resume (punctuation and spacing aside, and then the resume's own words are shown), the requirement must be one the job lists, a named skill must appear in the quote that backs it, a gap can't contradict skills the ranker found, and the verdict can't name skills from neither side. Anything that fails is dropped and counted ("2 claims that couldn't be backed up were left out"). Results are cached for a week by job, exact resume version and prompt version; a second viewer joins a run in progress, and a run finishes and is cached even if the card is closed.
 
 **Reflection.** After ranking, if fewer than 4 jobs are a good or strong match, the graph loops back: the planner sees the previous plan and what it found (strong matches, off-target titles, top results) and broadens with new titles, deeper pages, places a commute away or remote. Only listings not seen before are analyzed, and after 2 rounds it stops and shows the best available.
 
@@ -134,7 +135,7 @@ flowchart LR
 - Ranking on detail: each past role and project is embedded on its own, and every requirement is matched to the one that shows it best, alongside skill coverage (by name, alias or mention in the resume), title, experience, seniority, employment type, location and remote preference, and how recent the posting is
 - Weights learned from graded candidate-job pairs and refitted from users' thumbs up/down (see Testing)
 - Matches shown as Strong / Good / Stretch / Weak rather than a percentage the model isn't precise enough to give
-- Per-job explanations for why a role matches
+- Grounded explanations: open a job card and a verdict, the strengths (each with a quote from the resume and where it's from) and the gaps (each with a step to close it) stream in
 - Human-in-the-loop checkpoint before approval
 - Refinement in plain language: changes to what or where to search re-plan, salary-only changes re-rank existing listings
 - "How I searched" timeline: probes, plans, searches and reflection decisions
@@ -366,6 +367,7 @@ Required GitHub repository secrets for deployment:
 | `POST` | `/api/jobs/search` | Start a background job search from structured settings; returns a `session_id` |
 | `POST` | `/api/jobs/resume` | Approve or refine a search paused for review (structured or in plain language) |
 | `GET` | `/api/jobs/sessions/{session_id}/events` | Server-sent events: progress, then the result (safe to reconnect) |
+| `GET` | `/api/jobs/sessions/{session_id}/jobs/{job_id}/explanation` | Server-sent events: one job's verified strengths, gaps and verdict, then the whole explanation (cached) |
 | `POST` | `/api/jobs/feedback` | Thumbs up or down on a ranked job, stored with the signals it was ranked on |
 | `GET` | `/health` | Service health check |
 

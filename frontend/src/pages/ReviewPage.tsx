@@ -161,7 +161,7 @@ export default function ReviewPage() {
 
       <div className="job-list">
         {result.ranked_jobs.map((job) => (
-          <JobCard key={job.id} job={job} explanation={result.explanations[job.id]} sessionId={sessionId} />
+          <JobCard key={job.id} job={job} sessionId={sessionId} />
         ))}
       </div>
 

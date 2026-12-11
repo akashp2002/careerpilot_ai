@@ -37,6 +37,7 @@ from app.core.logging_config import configure_logging
 from app.core.database import get_db
 from app.core.guardrails import validate_pdf_size, validate_search_inputs
 from app.core.job_cache import close_cache
+from app.core.explanation_runs import ExplanationRuns
 from app.core.matcher import warm_up as warm_up_ranking_models
 from app.core.parser import PARSER_VERSION
 from app.core.rate_limit import limiter
@@ -88,6 +89,7 @@ async def lifespan(app: FastAPI):
         await checkpointer.setup()
         app.state.graph = build_graph(checkpointer)
         app.state.runner = SearchRunner(app.state.graph, MAX_CONCURRENT_SEARCH_RUNS)
+        app.state.explanations = ExplanationRuns()
         # Refreshes the company job-board index daily (off for tests and CI)
         board_sync = (
             asyncio.create_task(company_board_sync_loop())
@@ -100,6 +102,7 @@ async def lifespan(app: FastAPI):
             if board_sync:
                 board_sync.cancel()
             await app.state.runner.shutdown()
+            await app.state.explanations.shutdown()
             model_warmup.cancel()
             await close_http_client()
             await close_cache()
@@ -536,6 +539,40 @@ async def rate_match(
     else:
         existing.verdict = payload.verdict
     await db.commit()
+
+
+@app.get("/api/jobs/sessions/{session_id}/jobs/{job_id}/explanation")
+@limiter.limit("30/minute")
+async def stream_job_explanation(
+    request: Request,
+    session_id: str,
+    job_id: str,
+    current_user: User = Depends(get_current_user),
+):
+    """Server-sent events explaining one ranked job, with resume quotes.
+
+    `strength`, `gap` and `verdict` events arrive as each claim is written
+    and verified, then one `complete` event with the whole explanation (or an
+    `error`). Generated when a job card is first opened, then cached by job
+    and resume version, so reopening it is free.
+    """
+    _require_own_session(session_id, current_user)
+    snapshot = await app.state.graph.aget_state(graph_config(session_id))
+    values = snapshot.values if snapshot else {}
+    job = next((j for j in values.get("ranked_jobs") or [] if j.get("id") == job_id), None)
+    if job is None:
+        raise HTTPException(status_code=404, detail="That job isn't in this search's results.")
+    profile = values.get("candidate_profile") or {}
+
+    async def event_stream():
+        async for event in app.state.explanations.stream(job, profile):
+            yield f"data: {json.dumps(event)}\n\n"
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.get("/api/jobs/sessions/{session_id}/events")

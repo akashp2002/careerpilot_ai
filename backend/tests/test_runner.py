@@ -99,7 +99,7 @@ async def test_progress_messages_describe_what_each_step_did():
         "Analyzing job requirements...",
         "Only 2 good matches so far. Broadening the search...",
         "Broadened the search: Backend Engineer and Node.js Developer in Pune and Remote. Searching job boards...",
-        "6 good matches or better. Writing explanations for the top ones...",
+        "6 good matches or better. Preparing your results...",
     ]
 
 

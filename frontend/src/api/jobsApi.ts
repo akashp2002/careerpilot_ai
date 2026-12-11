@@ -5,6 +5,7 @@ import type {
   ChatTurn,
   JobResumeRequest,
   JobSearchRequest,
+  ExplanationEvent,
   JobSearchResponse,
   MatchVerdict,
 } from "./types";
@@ -38,6 +39,50 @@ export interface ResumeStarted {
 export async function resumeJobSearch(request: JobResumeRequest): Promise<ResumeStarted> {
   const response = await apiClient.post<ResumeStarted>("/api/jobs/resume", request);
   return response.data;
+}
+
+/**
+ * Streams the grounded explanation of one ranked job: verified strengths and
+ * gaps arrive as they're written, then a `complete` (or `error`) event.
+ */
+export async function streamJobExplanation(
+  sessionId: string,
+  jobId: string,
+  onEvent: (event: ExplanationEvent) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  const token = localStorage.getItem("token");
+  const response = await fetch(
+    `${apiBaseUrl}/api/jobs/sessions/${encodeURIComponent(sessionId)}/jobs/${encodeURIComponent(jobId)}/explanation`,
+    { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal }
+  );
+  if (!response.ok) {
+    if (response.status === 401) {
+      window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+      throw new Error("Your login expired. Please sign in again.");
+    }
+    if (response.status === 429) throw new Error("Too many requests. Wait a minute and try again.");
+    if (response.status === 404) throw new Error("This search has expired. Run it again to see explanations.");
+    throw new Error("Couldn't load the explanation. Please try again.");
+  }
+  if (!response.body) throw new Error("No response stream available");
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    buffer += decoder.decode(value, { stream: true });
+    const messages = buffer.split("\n\n");
+    buffer = messages.pop() || "";
+    for (const message of messages) {
+      if (!message.startsWith("data: ")) continue;
+      const event: ExplanationEvent = JSON.parse(message.slice(6));
+      onEvent(event);
+      if (event.type === "complete" || event.type === "error") return;
+    }
+  }
 }
 
 /** Thumbs up (1), down (-1) or neither (0) on a ranked job; used to refit the ranking. */

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { rateMatch } from "../api/jobsApi";
 import type { MatchTier as Tier, MatchVerdict, RankedJob } from "../api/types";
+import MatchExplanation from "./MatchExplanation";
 import MatchTier from "./MatchTier";
 import "./JobCard.css";
 
@@ -29,7 +30,6 @@ function formatSalaryRange(min: number | null, max: number | null, currency: str
 
 interface JobCardProps {
   job: RankedJob;
-  explanation?: string;
   /** The search the job came from; thumbs feedback needs it */
   sessionId?: string | null;
 }
@@ -76,9 +76,8 @@ const SOURCE_LABELS: Record<string, string> = {
   remoteok: "RemoteOK",
 };
 
-export default function JobCard({ job, explanation, sessionId }: JobCardProps) {
+export default function JobCard({ job, sessionId }: JobCardProps) {
   const { score_breakdown } = job;
-  const [expanded, setExpanded] = useState(false);
   const [verdict, setVerdict] = useState<MatchVerdict>(0);
   const [feedbackError, setFeedbackError] = useState(false);
   const salary = formatSalaryRange(job.salary_min, job.salary_max, job.salary_currency);
@@ -114,20 +113,6 @@ export default function JobCard({ job, explanation, sessionId }: JobCardProps) {
         <MatchTier tier={tierOf(job)} />
       </div>
 
-      {explanation && (
-        <div className="job-explanation-wrap">
-          <p className={`job-explanation ${expanded ? "" : "job-explanation--clamped"}`}>
-            {explanation}
-          </p>
-          <button
-            type="button"
-            className="explanation-toggle"
-            onClick={() => setExpanded((v) => !v)}
-          >
-            {expanded ? "Show less" : "Show more"}
-          </button>
-        </div>
-      )}
 
       {score_breakdown.seniority_penalty_applied && (
         <div className="job-flag">Seniority level may exceed your current experience</div>
@@ -144,6 +129,8 @@ export default function JobCard({ job, explanation, sessionId }: JobCardProps) {
           <span key={s} className="skill-tag skill-tag--missing mono">{s}</span>
         ))}
       </div>
+
+      {sessionId && <MatchExplanation sessionId={sessionId} jobId={job.id} />}
 
       <div className="job-card-footer">
         {salary && <span className="salary mono">{salary}</span>}

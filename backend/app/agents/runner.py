@@ -34,7 +34,6 @@ NEXT_STEP_LABELS = {
     "job_search": "Analyzing job requirements...",
     "jd_analysis": "Ranking matches against your profile...",
     "matching_ranking": "Checking how strong the matches are...",
-    "explanation": "Preparing your results...",
     "hitl": "Updating your results...",
     "__interrupt__": "Ready for your review.",
 }
@@ -70,7 +69,7 @@ def describe_step(node: str, update: dict | None) -> str:
         strong = last.get("strong_matches", 0)
         if last.get("decision") == "broaden":
             return f"Only {strong} good match{'es' if strong != 1 else ''} so far. Broadening the search..."
-        return f"{strong} good match{'es' if strong != 1 else ''} or better. Writing explanations for the top ones..."
+        return f"{strong} good match{'es' if strong != 1 else ''} or better. Preparing your results..."
     return NEXT_STEP_LABELS.get(node, "Working...")
 
 

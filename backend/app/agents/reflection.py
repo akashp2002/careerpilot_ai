@@ -45,4 +45,4 @@ def reflect_node(state: GraphState) -> GraphState:
 
 
 def route_after_reflect(state: GraphState) -> str:
-    return "broaden" if state.get("next_step") == "broaden" else "explanation"
+    return "broaden" if state.get("next_step") == "broaden" else "hitl"

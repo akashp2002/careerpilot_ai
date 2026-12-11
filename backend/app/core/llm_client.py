@@ -131,6 +131,59 @@ async def get_structured_completion(
     return gemini_response.text.strip()
 
 
+async def stream_completion(
+    system_prompt: str,
+    user_content: str,
+    groq_model: str,
+    temperature: float = 0,
+    max_completion_tokens: int = 1024,
+    max_groq_retries: int = 2,
+):
+    """Yields the reply as it's written: Groq, or Gemini if Groq fails.
+
+    Groq's strict structured outputs can't be streamed, so the caller asks
+    for a line-per-item format and checks each line itself. The switch to
+    Gemini happens only before Groq has produced any text, so the caller
+    never gets two replies spliced together.
+    """
+    for attempt in range(max_groq_retries + 1):
+        try:
+            stream = await groq_client.chat.completions.create(
+                model=groq_model,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_content},
+                ],
+                temperature=temperature,
+                reasoning_effort="low",
+                include_reasoning=False,
+                max_completion_tokens=max_completion_tokens,
+                stream=True,
+            )
+            async for chunk in stream:
+                text = chunk.choices[0].delta.content if chunk.choices else None
+                if text:
+                    yield text
+            return
+        except RateLimitError as e:
+            if _is_daily_quota_error(e) or attempt == max_groq_retries:
+                logger.warning("Groq unavailable for streaming (%s) - falling back to Gemini",
+                               "daily quota" if _is_daily_quota_error(e) else "rate limited")
+                break
+            await asyncio.sleep(min(max(_retry_after_seconds(e) or 0.0, 2.0 * (2 ** attempt)),
+                                    MAX_RETRY_DELAY_SECONDS))
+
+    logger.info("Streaming from Gemini fallback (%s)", GEMINI_FALLBACK_MODEL)
+    stream = await gemini_client.aio.models.generate_content_stream(
+        model=GEMINI_FALLBACK_MODEL,
+        contents=f"{system_prompt}\n\n{user_content}",
+        config={"temperature": temperature},
+    )
+    async for chunk in stream:
+        if chunk.text:
+            yield chunk.text
+
+
 async def groq_tool_turn(
     messages: list[dict],
     tools: list[dict],

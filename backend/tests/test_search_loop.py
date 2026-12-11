@@ -4,7 +4,7 @@ import pytest
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.types import Command
 
-from app.agents import explanation, jd_analysis, job_search, matching, planner, reflection
+from app.agents import jd_analysis, job_search, matching, planner, reflection
 from app.agents.graph import builder
 from app.agents.planner import finalize_plan
 from app.agents.routing import route_after_hitl
@@ -36,9 +36,6 @@ def world(monkeypatch):
     async def save(jobs):
         pass
 
-    async def explain(summary, job):
-        return f"why {job['id']}"
-
     async def make_plan(prefs, profile, previous=None, feedback=None):
         seen["plans"].append(feedback)
         if previous:
@@ -57,7 +54,6 @@ def world(monkeypatch):
     monkeypatch.setattr(jd_analysis, "get_cached_analyses", no_cache)
     monkeypatch.setattr(jd_analysis, "analyze_job_batch", analyze)
     monkeypatch.setattr(jd_analysis, "save_to_cache", save)
-    monkeypatch.setattr(explanation, "generate_explanation", explain)
     monkeypatch.setattr(planner, "make_plan", make_plan)
     monkeypatch.setattr(planner, "_get_cached_plan", no_plan_cache)
     monkeypatch.setattr(planner, "_save_cached_plan", no_plan_cache)
@@ -106,7 +102,7 @@ async def test_too_few_strong_matches_broadens_twice_then_stops(world):
     assert len(seen["analyzed"]) == len(set(seen["analyzed"]))
     assert len(values["ranked_jobs"]) == len(seen["analyzed"]) == (3 + 1) + 3 + 3  # page 1 + RemoteOK, page 2, page 3
     assert values["plan"]["pages"] == 3
-    assert values["explanations"]  # it still finishes with explanations
+    assert values["explanations"] == {}  # written on demand when a card is opened, not here
 
 
 async def test_enough_strong_matches_stops_after_one_round(world):
