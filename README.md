@@ -78,10 +78,17 @@ flowchart LR
 ### Candidate profile
 
 - Email/password registration and JWT-based login
-- PDF resume upload with file-size, page-count, text-quality, and prompt-injection guardrails
+- PDF and Word (.docx) upload, file type checked from the file's bytes; two-column PDF layouts are read column by column
+- Hidden-text defense: white-on-white or microscopic text (a known trick for gaming AI screeners) is left out and reported, and hidden instructions are rejected
+- Scanned, image-only PDFs are read with Gemini's vision model
+- Prompt-injection checks that survive look-alike letters, zero-width characters and spaced-out words
+- Email and phone are masked before resume text is sent to an LLM, then restored from local extraction
 - Structured extraction of basics, skills, experience, education, and projects (JSON-schema constrained LLM output)
+- Skill taxonomy: aliases normalized ("JS" → JavaScript, "Postgres" → PostgreSQL), and skills found in projects and experience bullets added with their source
+- Evidence-backed verification: every extracted value is matched against the resume text and marked verified, partial or not found, with the quote it was found in; skills that can't be found are not used for matching
+- Profile check on the dashboard shows what couldn't be verified
+- Re-uploading the same resume reuses the stored result instead of calling the LLM again
 - Years of experience computed from the dated roles on the resume, with overlapping roles counted once
-- Resume verification flags surfaced by the backend
 
 ### Personalized job discovery
 
@@ -266,7 +273,7 @@ Required GitHub repository secrets for deployment:
 | `POST` | `/api/auth/register` | Create an account and receive a token |
 | `POST` | `/api/auth/login` | Authenticate with OAuth2 form credentials |
 | `GET` | `/api/profile/status` | Read the current candidate profile summary |
-| `POST` | `/api/resume/upload` | Parse and verify a PDF resume |
+| `POST` | `/api/resume/upload` | Parse and verify a PDF or Word resume |
 | `POST` | `/api/jobs/search` | Start a background job search; returns a `session_id` |
 | `POST` | `/api/jobs/resume` | Approve or refine a search paused for review; returns the `session_id` |
 | `GET` | `/api/jobs/sessions/{session_id}/events` | Server-sent events: progress, then the result (safe to reconnect) |

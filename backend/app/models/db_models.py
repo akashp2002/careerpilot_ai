@@ -30,6 +30,13 @@ class CandidateProfile(Base):
 
     verification_flags = Column(JSON, nullable=False, default=list)
     flagged_count = Column(Integer, nullable=False, default=0)
+    partial_count = Column(Integer, nullable=False, default=0, server_default="0")
+    skill_sources = Column(JSON, nullable=True)      # skill -> where in the resume it was found
+    intake_warnings = Column(JSON, nullable=True)
+    source_format = Column(String(10), nullable=True)
+    # A re-upload of the same text with the same parser reuses this profile.
+    text_sha256 = Column(String(64), nullable=True)
+    parser_version = Column(String(16), nullable=True)
 
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

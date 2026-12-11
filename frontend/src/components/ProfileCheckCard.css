@@ -1,0 +1,106 @@
+.profile-check {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--warning);
+  border-radius: 10px;
+  padding: 20px 24px;
+  box-shadow: var(--shadow);
+  margin: -12px 0 28px;
+}
+
+.profile-check--ok {
+  border-left-color: #2f7d4f;
+}
+
+.profile-check-summary {
+  font-size: 14px;
+  color: var(--text);
+  margin: 6px 0 0;
+}
+
+.profile-check-warnings {
+  margin: 12px 0 0;
+  padding: 10px 14px 10px 28px;
+  background: rgba(161, 92, 31, 0.07);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--warning);
+}
+
+.profile-check-warnings li + li {
+  margin-top: 4px;
+}
+
+.profile-check-issues {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.profile-check-issue {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.profile-check-issue-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.profile-check-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.status-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.status-badge--unverified {
+  background: rgba(176, 57, 44, 0.1);
+  color: var(--danger);
+}
+
+.status-badge--partial {
+  background: rgba(161, 92, 31, 0.1);
+  color: var(--warning);
+}
+
+.profile-check-value {
+  font-size: 14px;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-check-evidence {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-check-toggle {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 13px;
+  padding: 0;
+  margin-top: 10px;
+  cursor: pointer;
+}
+
+.profile-check-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 12px 0 0;
+}

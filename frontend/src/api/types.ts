@@ -22,11 +22,16 @@ export interface Project {
   link: string | null;
 }
 
+export type VerificationStatus = "verified" | "partial" | "unverified";
+
 export interface VerificationFlag {
   field_path: string;
+  label: string;
   value: string;
+  status: VerificationStatus;
   match_score: number;
   flagged: boolean;
+  evidence: string | null;
 }
 
 export interface VerifiedResume {
@@ -40,6 +45,11 @@ export interface VerifiedResume {
   };
   flags: VerificationFlag[];
   flagged_count: number;
+  partial_count: number;
+  skill_sources: Record<string, string[]>;
+  warnings: string[];
+  source_format: "pdf" | "docx";
+  reused: boolean;
 }
 
 export interface ScoreBreakdown {

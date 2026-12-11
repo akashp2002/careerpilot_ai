@@ -9,7 +9,16 @@ import { useSession } from "../context/SessionContext";
 import type { ProfileStatus } from "../api/profileApi";
 import type { JobSearchResponse } from "../api/types";
 import TagInput from "../components/TagInput";
+import ProfileCheckCard from "../components/ProfileCheckCard";
 import "./DashboardPage.css";
+
+const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const RESUME_ACCEPT = `.pdf,.docx,application/pdf,${DOCX_MIME}`;
+
+function isResumeFile(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return file.type === "application/pdf" || file.type === DOCX_MIME || name.endsWith(".pdf") || name.endsWith(".docx");
+}
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -41,7 +50,7 @@ export default function DashboardPage() {
     e.preventDefault();
     setIsDragging(false);
     const dropped = e.dataTransfer.files[0];
-    if (dropped && dropped.type === "application/pdf") {
+    if (dropped && isResumeFile(dropped)) {
       setFile(dropped);
     }
   }, []);
@@ -138,12 +147,21 @@ export default function DashboardPage() {
                 <h2>{profile.name || "Your Profile"}</h2>
                 <p className="profile-meta">
                   {profile.experience_count} experience{profile.experience_count !== 1 ? "s" : ""} on file
+                  {profile.skill_count ? ` · ${profile.skill_count} skills` : ""}
+                  {profile.extra_skill_count
+                    ? ` (${profile.extra_skill_count} found in your projects and experience)`
+                    : ""}
                 </p>
                 {profile.skills && profile.skills.length > 0 && (
                   <div className="profile-skills">
                     {profile.skills.map((skill) => (
                       <span key={skill} className="skill-chip">{skill}</span>
                     ))}
+                    {(profile.skill_count ?? 0) > profile.skills.length && (
+                      <span className="skill-chip skill-chip--more">
+                        +{(profile.skill_count ?? 0) - profile.skills.length} more
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
@@ -154,6 +172,10 @@ export default function DashboardPage() {
                 {showUploader ? "Cancel" : "Update resume"}
               </button>
             </div>
+
+            {profile.check && (
+              <ProfileCheckCard check={profile.check} warnings={profile.warnings ?? []} />
+            )}
 
             {/* Inline uploader (toggled) */}
             {showUploader && (
@@ -166,7 +188,7 @@ export default function DashboardPage() {
                 handleUpload={handleUpload}
                 mutation={uploadMutation}
                 title="Update your resume"
-                subtitle="Upload a new PDF to refresh your profile."
+                subtitle="Upload a new PDF or Word file to refresh your profile."
               />
             )}
 
@@ -279,12 +301,12 @@ function UploadSection({
           </>
         ) : (
           <>
-            <p>Drag your PDF here, or</p>
+            <p>Drag your PDF or Word (.docx) file here, or</p>
             <label className="browse-label">
               browse files
               <input
                 type="file"
-                accept="application/pdf"
+                accept={RESUME_ACCEPT}
                 hidden
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               />
@@ -292,6 +314,11 @@ function UploadSection({
           </>
         )}
       </div>
+
+      <p className="privacy-note">
+        Your resume is read by AI services (Groq, Google Gemini). Your email address and phone
+        number are removed before its text is sent. Scanned PDFs are sent as images to be read.
+      </p>
 
       {mutation.isError && (
         <div className="error-banner">

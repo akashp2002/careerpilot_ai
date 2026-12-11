@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import Literal, Optional
 
 
 class Basics(BaseModel):
@@ -40,16 +40,28 @@ class ParsedResume(BaseModel):
     projects: list[Project] = Field(default_factory=list)
     raw_text: str
 
+VerificationStatus = Literal["verified", "partial", "unverified"]
+
+
 class VerificationFlag(BaseModel):
-    field_path: str        # e.g. "experience[0].company"
+    field_path: str         # e.g. "experience[0].company"
+    label: str = ""         # human-readable, e.g. "Experience 1 · company"
     value: str              # the extracted value being checked
-    match_score: float      # 0-100 fuzzy match confidence against raw_text
-    flagged: bool            # True if below confidence threshold
+    status: VerificationStatus = "verified"
+    match_score: float      # 0-100 match confidence against the resume text
+    flagged: bool           # True when the value couldn't be found in the resume
+    evidence: Optional[str] = None  # the resume text the value was found in
+
 
 class VerifiedResume(BaseModel):
     parsed: ParsedResume
     flags: list[VerificationFlag] = Field(default_factory=list)
-    flagged_count: int = 0
+    flagged_count: int = 0          # values not found in the resume text
+    partial_count: int = 0          # values only partly found
+    skill_sources: dict[str, list[str]] = Field(default_factory=dict)
+    warnings: list[str] = Field(default_factory=list)
+    source_format: str = "pdf"
+    reused: bool = False            # same file as last time: nothing re-parsed
 
 class JobSearchRequest(BaseModel):
     role: str

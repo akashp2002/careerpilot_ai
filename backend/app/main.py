@@ -1,5 +1,4 @@
 import asyncio
-import io
 import json
 import logging
 import os
@@ -12,8 +11,6 @@ if sys.platform == "win32":
     # psycopg's async mode needs a selector event loop on Windows
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
-# pyrefly: ignore [missing-import]
-import pdfplumber
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -38,21 +35,16 @@ from app.api.auth import router as auth_router
 from app.core.currency import preference_currency
 from app.core.logging_config import configure_logging
 from app.core.database import get_db
-from app.core.guardrails import (
-    validate_pdf_pages,
-    validate_pdf_size,
-    validate_resume_text,
-    validate_search_inputs,
-)
+from app.core.guardrails import validate_pdf_size, validate_search_inputs
 from app.core.job_cache import close_cache
 from app.core.matcher import get_model
-from app.core.parser import parse_resume_text
+from app.core.parser import PARSER_VERSION
 from app.core.rate_limit import limiter
 from app.core.security import get_current_user
-from app.core.verifier import verify_resume
+from app.core.resume_intake import analyze_resume, read_resume_file
 from app.mcp_servers.job_board_server import close_http_client
 from app.models.db_models import CandidateProfile, User
-from app.models.resume import JobSearchRequest, VerifiedResume
+from app.models.resume import JobSearchRequest, ParsedResume, VerificationFlag, VerifiedResume
 
 load_dotenv()
 
@@ -127,6 +119,18 @@ async def health_check():
 
 # ── Profile & resume ──────────────────────────────────────────────────────────
 
+MAX_PROFILE_ISSUES = 15
+
+
+def _stored_flags(profile: CandidateProfile) -> list[dict]:
+    """Verification flags, including ones saved before statuses existed."""
+    flags = []
+    for flag in profile.verification_flags or []:
+        status = flag.get("status") or ("unverified" if flag.get("flagged") else "verified")
+        flags.append({**flag, "status": status, "label": flag.get("label") or flag.get("field_path", "")})
+    return flags
+
+
 @app.get("/api/profile/status")
 async def get_profile_status(
     db: AsyncSession = Depends(get_db),
@@ -137,28 +141,50 @@ async def get_profile_status(
     )
     if profile is None:
         return {"has_profile": False}
+
+    skills = profile.skills or []
+    sources = profile.skill_sources or {}
+    flags = _stored_flags(profile)
+    issues = sorted(
+        (f for f in flags if f["status"] != "verified"),
+        key=lambda f: 0 if f["status"] == "unverified" else 1,
+    )
     return {
         "has_profile": True,
         "name": profile.basics.get("name") if profile.basics else None,
-        "skills": (profile.skills or [])[:8],
+        "skills": skills[:8],
+        "skill_count": len(skills),
+        # skills found in projects/experience but not in the skills section
+        "extra_skill_count": sum(1 for s in skills if sources.get(s) and "Skills section" not in sources[s]),
         "experience_count": len(profile.experience) if profile.experience else 0,
+        "check": {
+            "checked_count": len(flags),
+            "flagged_count": sum(f["status"] == "unverified" for f in flags),
+            "partial_count": sum(f["status"] == "partial" for f in flags),
+            "issues": [
+                {"label": f["label"], "value": f.get("value", ""), "status": f["status"], "evidence": f.get("evidence")}
+                for f in issues[:MAX_PROFILE_ISSUES]
+            ],
+        },
+        "warnings": profile.intake_warnings or [],
     }
 
 
-def _extract_pdf_text(contents: bytes) -> str:
-    """CPU-bound PDF text extraction; run it in a worker thread.
-
-    Reads from memory: the uploaded file is never written to disk, so
-    resumes aren't left behind on the server.
-    """
-    text_parts = []
-    with pdfplumber.open(io.BytesIO(contents)) as pdf:
-        validate_pdf_pages(len(pdf.pages))
-        for page in pdf.pages:
-            page_text = page.extract_text()
-            if page_text:
-                text_parts.append(page_text)
-    return "\n".join(text_parts)
+def _profile_result(profile: CandidateProfile, warnings: list[str], source_format: str) -> VerifiedResume:
+    flags = [VerificationFlag(**f) for f in profile.verification_flags or []]
+    return VerifiedResume(
+        parsed=ParsedResume(
+            basics=profile.basics, skills=profile.skills, experience=profile.experience,
+            education=profile.education, projects=profile.projects, raw_text=profile.raw_text,
+        ),
+        flags=flags,
+        flagged_count=profile.flagged_count,
+        partial_count=profile.partial_count or 0,
+        skill_sources=profile.skill_sources or {},
+        warnings=warnings,
+        source_format=source_format,
+        reused=True,
+    )
 
 
 @app.post("/api/resume/upload", response_model=VerifiedResume)
@@ -169,17 +195,28 @@ async def upload_resume(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    if file.content_type != "application/pdf":
-        raise HTTPException(status_code=400, detail="Only PDF files are accepted.")
-
+    """PDF or .docx resume -> verified profile (see app/core/resume_intake.py)."""
     contents = await file.read()
     validate_pdf_size(contents)
+    resume = await read_resume_file(contents)
 
-    raw_text = await asyncio.to_thread(_extract_pdf_text, contents)
-    raw_text = validate_resume_text(raw_text)
+    profile = await db.scalar(
+        select(CandidateProfile).where(CandidateProfile.user_id == current_user.id)
+    )
+
+    # The same resume again, read by the same parser: nothing would change,
+    # so skip the LLM call.
+    if (
+        profile is not None
+        and profile.text_sha256 == resume.fingerprint
+        and profile.parser_version == PARSER_VERSION
+    ):
+        profile.intake_warnings = resume.warnings
+        await db.commit()
+        return _profile_result(profile, resume.warnings, resume.source_format)
 
     try:
-        parsed = await parse_resume_text(raw_text)
+        verified = await analyze_resume(resume)
     except ValueError:
         logger.exception("Resume parsing failed for user %s", current_user.id)
         raise HTTPException(
@@ -187,15 +224,11 @@ async def upload_resume(
             detail="We couldn't read that resume right now. Please try again in a moment.",
         )
 
-    verified = verify_resume(parsed)
-
-    profile = await db.scalar(
-        select(CandidateProfile).where(CandidateProfile.user_id == current_user.id)
-    )
     if profile is None:
         profile = CandidateProfile(user_id=current_user.id)
         db.add(profile)
 
+    parsed = verified.parsed
     profile.basics = parsed.basics.model_dump()
     profile.skills = parsed.skills
     profile.experience = [exp.model_dump() for exp in parsed.experience]
@@ -204,6 +237,12 @@ async def upload_resume(
     profile.raw_text = parsed.raw_text
     profile.verification_flags = [flag.model_dump() for flag in verified.flags]
     profile.flagged_count = verified.flagged_count
+    profile.partial_count = verified.partial_count
+    profile.skill_sources = verified.skill_sources
+    profile.intake_warnings = verified.warnings
+    profile.source_format = verified.source_format
+    profile.text_sha256 = resume.fingerprint
+    profile.parser_version = PARSER_VERSION
 
     await db.commit()
     return verified

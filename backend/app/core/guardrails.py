@@ -8,8 +8,13 @@ Three layers of protection before any user-supplied text reaches an LLM:
 3. Search Input Sanitization — length/character limits on search preferences
 """
 
+import logging
 import re
+import unicodedata
+
 from fastapi import HTTPException
+
+logger = logging.getLogger(__name__)
 
 
 # ── Constants ──────────────────────────────────────────────────────────────────
@@ -71,16 +76,50 @@ _INJECTION_PATTERNS = [
 
 _COMPILED_PATTERNS = [re.compile(p, re.IGNORECASE) for p in _INJECTION_PATTERNS]
 
+# Matched against the text with everything but letters removed, which
+# catches "i g n o r e  p r e v i o u s  i n s t r u c t i o n s" and
+# "ignore.previous.instructions".
+_COMPACT_PATTERNS = [
+    re.compile(r"(ignore|disregard|forget)(all)?(the|your)?(previous|prior|above|earlier|preceding)(instructions?|prompts?|rules)"),
+]
+
+# Letters from other scripts that look like Latin ones ("ignоre" with a
+# Cyrillic "о"), mapped back so the patterns above still match.
+_CONFUSABLES = str.maketrans({
+    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "і": "i",
+    "ј": "j", "ѕ": "s", "ԁ": "d", "һ": "h", "ӏ": "l", "ԛ": "q", "ԝ": "w", "ɡ": "g",
+    "ο": "o", "α": "a", "ε": "e", "ι": "i", "κ": "k", "ν": "v", "ρ": "p", "τ": "t",
+    "υ": "u", "χ": "x",
+})
+
+
+def sanitize_text(text: str) -> str:
+    """Normalizes user text before it is checked, stored or sent to an LLM.
+
+    NFKC folds ligatures from PDFs ("ﬁ" -> "fi") and full-width letters;
+    format characters (zero-width spaces, joiners, bidi overrides, soft
+    hyphens) are removed because they are invisible and can split words to
+    slip past the filters below.
+    """
+    text = unicodedata.normalize("NFKC", text)
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _detection_forms(text: str) -> tuple[str, str]:
+    normalized = sanitize_text(text).lower().translate(_CONFUSABLES)
+    compact = re.sub(r"[^a-z]", "", normalized)
+    return normalized, compact
+
 
 def detect_prompt_injection(text: str) -> list[str]:
     """
     Scans text for prompt injection patterns.
     Returns a list of matched pattern descriptions (empty if clean).
     """
-    matches = []
-    for pattern in _COMPILED_PATTERNS:
-        if pattern.search(text):
-            matches.append(pattern.pattern)
+    normalized, compact = _detection_forms(text)
+    matches = [p.pattern for p in _COMPILED_PATTERNS if p.search(normalized)]
+    matches += [p.pattern for p in _COMPACT_PATTERNS if p.search(compact)]
     return matches
 
 
@@ -91,7 +130,7 @@ def check_prompt_injection(text: str, source: str = "input") -> None:
     """
     matches = detect_prompt_injection(text)
     if matches:
-        print(f"[Guardrail] Prompt injection detected in {source}: {len(matches)} pattern(s) matched")
+        logger.warning("Prompt injection detected in %s: %d pattern(s) matched", source, len(matches))
         raise HTTPException(
             status_code=422,
             detail=f"Your {source} contains text patterns that look like prompt injection attempts. "
@@ -129,12 +168,12 @@ def validate_resume_text(raw_text: str) -> str:
     - Runs prompt injection detection
     Returns the (possibly truncated) text.
     """
-    stripped = raw_text.strip()
+    stripped = sanitize_text(raw_text).strip()
 
     if not stripped:
         raise HTTPException(
             status_code=422,
-            detail="Could not extract text from PDF. It may be a scanned image."
+            detail="Could not extract any text from this file."
         )
 
     if len(stripped) < MIN_RESUME_CHARS:
@@ -146,7 +185,7 @@ def validate_resume_text(raw_text: str) -> str:
 
     # Truncate to bound LLM input size
     if len(stripped) > MAX_RESUME_CHARS:
-        print(f"[Guardrail] Resume text truncated from {len(stripped)} to {MAX_RESUME_CHARS} chars")
+        logger.info("Resume text truncated from %d to %d chars", len(stripped), MAX_RESUME_CHARS)
         stripped = stripped[:MAX_RESUME_CHARS]
 
     # Check for prompt injection
