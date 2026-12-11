@@ -132,7 +132,7 @@ export default function SearchTrace({ log }: { log: SearchLogEntry[] }) {
   return (
     <section className="search-trace">
       <button type="button" className="trace-toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        <span className="eyebrow mono">HOW I SEARCHED</span>
+        <span className="eyebrow">How I searched</span>
         <span className="trace-summary">
           {rounds === 1 ? "1 search round" : `${rounds} search rounds`} {open ? "▴" : "▾"}
         </span>

@@ -12,8 +12,10 @@ from app.core.security import (
     verify_password,
     get_password_hash,
     create_access_token,
+    get_current_user,
     ACCESS_TOKEN_EXPIRE_MINUTES
 )
+from app.demo.guests import GUEST_EMAIL_DOMAIN, create_guest, guest_key, guest_status
 from app.core.rate_limit import limiter
 from fastapi import Request
 
@@ -30,8 +32,29 @@ class Token(BaseModel):
     token_type: str
 
 
+@router.post("/guest", response_model=Token)
+@limiter.limit("10/hour", key_func=guest_key)
+async def start_guest(request: Request, db: AsyncSession = Depends(get_db)):
+    """A private demo account with a sample resume, deleted after 24 hours
+    (see app/demo/guests.py)."""
+    _, token = await create_guest(db)
+    return {"access_token": token, "token_type": "bearer"}
+
+
+@router.get("/me")
+async def me(current_user: User = Depends(get_current_user)):
+    """Who is signed in; for a demo guest, what's left of the allowance."""
+    return {
+        "email": None if current_user.is_guest else current_user.email,
+        "is_guest": bool(current_user.is_guest),
+        "guest": guest_status(current_user),
+    }
+
+
 @router.post("/register", response_model=Token)
 async def register(user: UserCreate, db: AsyncSession = Depends(get_db)):
+    if user.email.lower().endswith("@" + GUEST_EMAIL_DOMAIN):
+        raise HTTPException(status_code=400, detail="Use your own email address.")
     # Check if user already exists
     result = await db.execute(select(User).where(User.email == user.email))
     if result.scalar_one_or_none():

@@ -12,7 +12,7 @@ if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile, status
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 # pyrefly: ignore [missing-import]
@@ -34,10 +34,17 @@ from app.agents.state import GraphState
 from app.api.auth import router as auth_router
 from app.core.currency import preference_currency
 from app.core.logging_config import configure_logging
-from app.core.database import get_db
+from app.core.database import AsyncSessionLocal, get_db
 from app.core.guardrails import validate_pdf_size, validate_search_inputs
 from app.core.job_cache import close_cache
 from app.core.explanation_runs import ExplanationRuns
+from app.core.explanation_runs import cache_key as explanation_cache_key
+from app.core.explanation_runs import get_cached as get_cached_explanation
+from app.demo.guests import charge, guest_cleanup_loop
+from app.agents.history import iteration_changes
+from app.agents.run_store import RunStore, resume_interrupted
+from app.core.refine_tool import refine_with_tool
+from app.ranking.votes import job_snapshot
 from app.core.matcher import warm_up as warm_up_ranking_models
 from app.core.parser import PARSER_VERSION
 from app.core.rate_limit import limiter
@@ -88,7 +95,10 @@ async def lifespan(app: FastAPI):
         checkpointer = AsyncPostgresSaver(pool)
         await checkpointer.setup()
         app.state.graph = build_graph(checkpointer)
-        app.state.runner = SearchRunner(app.state.graph, MAX_CONCURRENT_SEARCH_RUNS)
+        run_store = RunStore()
+        app.state.runner = SearchRunner(app.state.graph, MAX_CONCURRENT_SEARCH_RUNS, store=run_store)
+        # Searches a restart (a deploy) cut off continue from their last checkpoint
+        await resume_interrupted(app.state.runner, run_store)
         app.state.explanations = ExplanationRuns()
         # Refreshes the company job-board index daily (off for tests and CI)
         board_sync = (
@@ -96,9 +106,12 @@ async def lifespan(app: FastAPI):
             if os.getenv("COMPANY_BOARD_SYNC", "on").lower() not in ("off", "0", "false")
             else None
         )
+        # Deletes demo guests (and what they made) after 24 hours
+        guest_cleanup = asyncio.create_task(guest_cleanup_loop(AsyncSessionLocal, checkpointer))
         try:
             yield
         finally:
+            guest_cleanup.cancel()
             if board_sync:
                 board_sync.cancel()
             await app.state.runner.shutdown()
@@ -233,6 +246,7 @@ async def upload_resume(
         await db.commit()
         return _profile_result(profile, resume.warnings, resume.source_format)
 
+    await charge(db, current_user, "upload")
     try:
         verified = await analyze_resume(resume)
     except ValueError:
@@ -287,6 +301,8 @@ class PreferenceUpdate(BaseModel):
     seniority: Optional[str] = None
     must_have_skills: Optional[list[str]] = None
     exclude: Optional[list[str]] = None
+    avoid_industries: Optional[list[str]] = Field(default=None, max_length=5)
+    prefer_remote: Optional[bool] = None
 
 
 class JobResumeRequest(BaseModel):
@@ -295,6 +311,8 @@ class JobResumeRequest(BaseModel):
     updated_preferences: Optional[PreferenceUpdate] = None
     # A refinement in the user's own words ("only remote", "add Hyderabad")
     message: Optional[str] = Field(default=None, max_length=MAX_MESSAGE_CHARS)
+    # Re-rank the jobs found with the user's thumbs up/down (no new search)
+    rerank: bool = False
 
 
 class ResumeStarted(BaseModel):
@@ -392,6 +410,7 @@ async def start_job_search(
 ):
     validate_search_inputs(payload.role, payload.locations, payload.salary_min, payload.salary_max)
     profile_row = await _require_profile(db, current_user)
+    await charge(db, current_user, "search")
 
     preferences = {
         "role": payload.role,
@@ -440,6 +459,7 @@ async def job_search_chat(
 
     preferences = intent.preferences
     validate_search_inputs(preferences["role"], preferences["locations"], preferences.get("salary_min"), None)
+    await charge(db, current_user, "search")
     session_id = f"{current_user.id}:{uuid.uuid4()}"
     _start_run(session_id, _initial_state(profile_row, preferences))
     return {
@@ -455,6 +475,7 @@ async def job_search_chat(
 async def resume_job_search(
     request: Request,
     payload: JobResumeRequest,
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     _require_own_session(payload.session_id, current_user)
@@ -473,15 +494,23 @@ async def resume_job_search(
     resume_payload: dict = {"approved": payload.approved}
     reply = None
     updates: dict = {}
+    if not payload.approved and (payload.rerank or payload.message or payload.updated_preferences):
+        await charge(db, current_user, "search")  # refining or re-ranking runs the graph again
+    if not payload.approved and payload.rerank and not payload.message:
+        _start_run(payload.session_id, Command(resume={"approved": False, "rerank": True}))
+        return {"session_id": payload.session_id, "reply": "Re-ranking with your ratings."}
+
     if not payload.approved and payload.message:
         values = snapshot.values
+        current = values.get("preferences") or {}
+        args = (payload.message, current, values.get("candidate_profile") or {},
+                current.get("salary_currency") or preference_currency())
         try:
-            intent, updates = await interpret_refinement(
-                payload.message,
-                values.get("preferences") or {},
-                values.get("candidate_profile") or {},
-                (values.get("preferences") or {}).get("salary_currency") or preference_currency(),
-            )
+            # A typed tool call first; the structured-output refinement if it fails
+            try:
+                intent, updates = await refine_with_tool(*args, values.get("ranked_jobs") or [])
+            except IntentError:
+                intent, updates = await interpret_refinement(*args)
         except IntentError:
             raise HTTPException(status_code=502, detail=INTENT_FAILED)
         if not updates:
@@ -515,9 +544,11 @@ async def rate_match(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Thumbs up or down on a ranked job. Stored with the signals the job was
-    ranked on (taken from the search, not from the client), so the ranking
-    weights can be refitted from real judgements."""
+    """Thumbs up or down on a ranked job. Stored with the signals it was
+    ranked on and what the job was (taken from the search, not from the
+    client): the next ranking moves jobs like it up or down for this user
+    (POST /api/jobs/resume with rerank re-ranks this search right away), and
+    the ranking weights can be refitted from real judgements."""
     _require_own_session(payload.session_id, current_user)
     snapshot = await app.state.graph.aget_state(graph_config(payload.session_id))
     ranked = (snapshot.values.get("ranked_jobs") if snapshot else None) or []
@@ -534,10 +565,11 @@ async def rate_match(
         db.add(MatchFeedback(
             user_id=current_user.id, session_id=payload.session_id, job_id=payload.job_id,
             verdict=payload.verdict, tier=job.get("match_tier"), score=job.get("match_score"),
-            signals=job.get("ranking_signals"),
+            signals=job.get("ranking_signals"), job=job_snapshot(job),
         ))
     else:
         existing.verdict = payload.verdict
+        existing.job = existing.job or job_snapshot(job)
     await db.commit()
 
 
@@ -547,6 +579,7 @@ async def stream_job_explanation(
     request: Request,
     session_id: str,
     job_id: str,
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Server-sent events explaining one ranked job, with resume quotes.
@@ -563,6 +596,8 @@ async def stream_job_explanation(
     if job is None:
         raise HTTPException(status_code=404, detail="That job isn't in this search's results.")
     profile = values.get("candidate_profile") or {}
+    if current_user.is_guest and not await get_cached_explanation(explanation_cache_key(job, profile)):
+        await charge(db, current_user, "explanation")  # reopening a cached one is free
 
     async def event_stream():
         async for event in app.state.explanations.stream(job, profile):
@@ -573,6 +608,24 @@ async def stream_job_explanation(
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@app.get("/api/jobs/sessions/{session_id}/changes")
+@limiter.limit("30/minute")
+async def session_changes(
+    request: Request,
+    session_id: str,
+    from_iteration: Optional[int] = Query(default=None, alias="from", ge=0),
+    to_iteration: Optional[int] = Query(default=None, alias="to", ge=0),
+    current_user: User = Depends(get_current_user),
+):
+    """What changed between two review rounds of a search (by default the
+    last two), read from the graph's checkpoint history: the settings that
+    changed, and the jobs that are new, dropped out, or moved."""
+    _require_own_session(session_id, current_user)
+    if app.state.runner.is_running(session_id):
+        raise HTTPException(status_code=409, detail="The search is still running.")
+    return await iteration_changes(app.state.graph, session_id, from_iteration, to_iteration)
 
 
 @app.get("/api/jobs/sessions/{session_id}/events")

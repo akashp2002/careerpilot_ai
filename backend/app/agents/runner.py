@@ -10,7 +10,9 @@ analyze and embed jobs for many searches simultaneously.
 Runs are kept in memory, so this assumes a single API process (one Uvicorn
 worker). The durable state lives in the LangGraph Postgres checkpointer:
 after a run finishes, or after a restart, the session result is read
-back from there.
+back from there. With a run store, each run's status is recorded too, so
+runs a restart cut off are resumed from their last checkpoint when the
+server comes back (see run_store.py).
 """
 
 import asyncio
@@ -20,6 +22,8 @@ from dataclasses import dataclass, field
 from typing import Any, AsyncIterator
 
 from langgraph.types import Command
+
+from app.agents.state import entries
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +43,8 @@ NEXT_STEP_LABELS = {
 }
 FIRST_STEP_LABEL = "Planning the search from your request and resume..."
 RESUME_STEP_LABEL = "Applying your feedback..."
+CONTINUE_STEP_LABEL = "Continuing your search from where it stopped..."
+RESTART_MESSAGE = "The server is restarting. Your search will continue from where it stopped."
 
 
 def _join(items: list[str]) -> str:
@@ -50,7 +56,7 @@ SOURCE_NAMES = {"adzuna": "Adzuna", "remoteok": "RemoteOK", "company": "company 
 
 def describe_step(node: str, update: dict | None) -> str:
     """Progress message for a finished node, using what it logged."""
-    log = (update or {}).get("search_log") or []
+    log = entries((update or {}).get("search_log"))  # nodes return only their own entries
     last = log[-1] if log else {}
 
     if node in ("planner", "broaden") and last.get("step") == "plan":
@@ -136,20 +142,27 @@ class SearchRun:
 
 
 class SearchRunner:
-    def __init__(self, graph, max_concurrent_runs: int = 2):
+    def __init__(self, graph, max_concurrent_runs: int = 2, store=None):
         self._graph = graph
+        self._store = store  # RunStore, or None to not record run status
         self._runs: dict[str, SearchRun] = {}
         self._slots = asyncio.Semaphore(max_concurrent_runs)
+
+    @property
+    def graph(self):
+        return self._graph
 
     def is_running(self, session_id: str) -> bool:
         run = self._runs.get(session_id)
         return run is not None and not run.done
 
-    def start(self, session_id: str, graph_input: Any) -> SearchRun:
+    def start(self, session_id: str, graph_input: Any, resumed: bool = False) -> SearchRun:
         """Starts the graph for a session in the background.
 
-        `graph_input` is the initial state for a new search, or a
-        `Command(resume=...)` to continue a session paused for review.
+        `graph_input` is the initial state for a new search, a
+        `Command(resume=...)` to continue a session paused for review, or
+        None to continue from the last checkpoint a restart cut off
+        (`resumed`).
         """
         if self.is_running(session_id):
             raise RunInProgressError(session_id)
@@ -157,17 +170,23 @@ class SearchRunner:
         self._prune_finished()
         run = SearchRun(session_id=session_id)
         self._runs[session_id] = run
-        run.task = asyncio.create_task(self._execute(run, graph_input), name=f"search:{session_id}")
+        run.task = asyncio.create_task(self._execute(run, graph_input, resumed), name=f"search:{session_id}")
         return run
 
-    async def _execute(self, run: SearchRun, graph_input: Any) -> None:
+    async def _record(self, session_id: str, status: str, resumed: bool = False) -> None:
+        if self._store is not None:
+            await self._store.record(session_id, status, resumed=resumed)
+
+    async def _execute(self, run: SearchRun, graph_input: Any, resumed: bool = False) -> None:
         config = graph_config(run.session_id)
         try:
+            await self._record(run.session_id, "running", resumed=resumed)
             if self._slots.locked():
                 run.publish({"type": "progress", "node": "queued", "message": "Waiting for a free search slot..."})
 
             async with self._slots:
-                first_label = RESUME_STEP_LABEL if isinstance(graph_input, Command) else FIRST_STEP_LABEL
+                first_label = (CONTINUE_STEP_LABEL if graph_input is None
+                               else RESUME_STEP_LABEL if isinstance(graph_input, Command) else FIRST_STEP_LABEL)
                 run.publish({"type": "progress", "node": "start", "message": first_label})
                 async for chunk in self._graph.astream(graph_input, config=config, stream_mode="updates"):
                     for node_name, update in chunk.items():
@@ -175,13 +194,17 @@ class SearchRunner:
                         run.publish({"type": "progress", "node": node_name, "message": message})
 
                 result = await build_session_result(self._graph, run.session_id)
+            await self._record(run.session_id, (result or {}).get("status") or "failed")
             run.publish({"type": "complete", "result": result})
 
         except asyncio.CancelledError:
-            run.publish({"type": "error", "message": "The search was stopped because the server is restarting."})
+            # Left recorded as running: the next start resumes it. `retry`
+            # tells the client to reconnect and wait for that.
+            run.publish({"type": "error", "message": RESTART_MESSAGE, "retry": True})
             raise
         except Exception:
             logger.exception("Search run %s failed", run.session_id)
+            await self._record(run.session_id, "failed")
             run.publish({"type": "error", "message": "The search failed. Please try again in a moment."})
         finally:
             run.finish()

@@ -1,8 +1,10 @@
 from app.agents.state import GraphState
 
 # Changing any of these changes what should be searched, so the planner
-# plans again; anything else (the salary) only re-ranks the jobs found.
-SOURCE_AFFECTING_FIELDS = {"role", "locations", "remote_ok", "seniority", "exclude", "must_have_skills"}
+# plans again; anything else (the salary, ranking remote jobs first, the
+# user's thumbs up/down) only re-ranks the jobs found.
+SOURCE_AFFECTING_FIELDS = {"role", "locations", "remote_ok", "seniority", "exclude", "must_have_skills",
+                           "avoid_industries"}
 
 
 def route_after_hitl(state: GraphState) -> str:

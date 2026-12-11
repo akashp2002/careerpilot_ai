@@ -23,6 +23,10 @@ app/data/ranking_weights.json, fitted on labelled candidate-job pairs and
 thumbs-up/down feedback (python -m app.ranking.fit_weights); recency is a
 small fixed tie-breaker. The score maps to a tier: strong, good, stretch or
 weak.
+
+The user's own thumbs up/down then move jobs: one they passed on drops to
+the bottom, and jobs resembling ones they liked (or passed on) move up (or
+down) a little. See `personal_adjustments`.
 """
 
 import json
@@ -84,6 +88,14 @@ DEFAULT_WEIGHTS = {
     "use_reranker": False,
     "tiers": {"strong": 0.70, "good": 0.55, "stretch": 0.40},
 }
+
+# Thumbs up/down: how far a vote moves jobs that resemble the voted one.
+# Job-to-job similarity with bge-small: related postings ~0.74 (median),
+# unrelated ~0.64, so resemblance runs from 0 at 0.66 to 1 at 0.82
+VOTE_SIMILAR_WEIGHT = 0.08
+VOTE_RESEMBLANCE_RANGE = (0.66, 0.82)
+VOTED_DOWN_PENALTY = 0.35     # the job itself: out of the way
+VOTED_UP_BONUS = 0.03
 
 TIER_LABELS = {"strong": "Strong match", "good": "Good match", "stretch": "Stretch", "weak": "Weak match"}
 
@@ -348,7 +360,8 @@ def employment_fit(job_type: str | None, preferences: dict, years: float) -> flo
 
 
 def location_fit(job: dict, preferences: dict, candidate_location: str | None) -> float:
-    """City and remote preference. remote_ok: True, False, or None (not said)."""
+    """City and remote preference. remote_ok: True, False, or None (not said);
+    prefer_remote: remote jobs rank above office jobs in the same city."""
     location = job.get("location") or ""
     is_remote = bool(job.get("remote")) or is_remote_text(location)
     remote_ok = preferences.get("remote_ok")
@@ -357,14 +370,15 @@ def location_fit(job: dict, preferences: dict, candidate_location: str | None) -
     if not cities and candidate_location:
         in_city = location_matches(location, False, candidate_location)
 
+    prefers_remote = bool(preferences.get("prefer_remote"))
     if is_remote and remote_open_to_market(location) or (is_remote and in_city):
-        if in_city:
+        if in_city or prefers_remote:
             return 1.0
         return {True: 1.0, None: 0.8, False: 0.3}[remote_ok if remote_ok in (True, False) else None]
     if not cities and remote_ok:
         return 0.1  # remote only, and this job is in an office
     if in_city:
-        return 1.0
+        return 0.75 if prefers_remote else 1.0  # "more remote roles": offices still count, a bit less
     if not location:
         return NEUTRAL
     return 0.2
@@ -505,6 +519,45 @@ def rerank_logits(reranker: CrossEncoder, candidate: Candidate, jobs: list[dict]
 
 # ── Ranking ───────────────────────────────────────────────────────────────────
 
+def personal_adjustments(jobs: list[dict], votes: list[dict], emb: Embeddings) -> list[tuple[float, str | None]]:
+    """(score change, reason) per job, from the user's thumbs up/down."""
+    if not votes:
+        return [(0.0, None)] * len(jobs)
+    by_id = {}
+    for vote in votes:  # newest first: the latest vote on a job wins
+        by_id.setdefault(vote["job_id"], vote)
+    liked = [v["job"] for v in by_id.values() if v["verdict"] > 0]
+    passed = [v["job"] for v in by_id.values() if v["verdict"] < 0]
+    voted_texts = [build_job_text(j) for j in liked + passed]
+    job_texts = [build_job_text(j) for j in jobs]
+    emb.add(voted_texts + job_texts)
+    sims = emb.similarity(job_texts, voted_texts) if voted_texts else None
+    low, high = VOTE_RESEMBLANCE_RANGE
+
+    out = []
+    for i, job in enumerate(jobs):
+        own = by_id.get(job.get("id"))
+        if own is not None:
+            out.append((VOTED_UP_BONUS, "You liked this job") if own["verdict"] > 0
+                       else (-VOTED_DOWN_PENALTY, "You passed on this job"))
+            continue
+        best_like = best_pass = (0.0, None)
+        for k, voted in enumerate(liked + passed):
+            resemblance = min(1.0, max(0.0, (float(sims[i, k]) - low) / (high - low)))
+            if k < len(liked) and resemblance > best_like[0]:
+                best_like = (resemblance, voted)
+            elif k >= len(liked) and resemblance > best_pass[0]:
+                best_pass = (resemblance, voted)
+        change = VOTE_SIMILAR_WEIGHT * (best_like[0] - best_pass[0])
+        if abs(change) < 0.01:
+            out.append((0.0, None))
+            continue
+        voted = best_like[1] if change > 0 else best_pass[1]
+        name = " at ".join(x for x in (voted.get("title"), voted.get("company")) if x)
+        out.append((change, f"Like {name}, which you {'liked' if change > 0 else 'passed on'}"))
+    return out
+
+
 def meets_salary_requirement(job: dict, preferences: dict) -> bool:
     """
     Hard filter: excludes jobs whose salary is clearly below the
@@ -531,7 +584,8 @@ def meets_salary_requirement(job: dict, preferences: dict) -> bool:
     return True
 
 
-def score_jobs(candidate_profile: dict, analyzed_jobs: list[dict], preferences: dict = None) -> list[dict]:
+def score_jobs(candidate_profile: dict, analyzed_jobs: list[dict], preferences: dict = None,
+               votes: list[dict] | None = None) -> list[dict]:
     if not analyzed_jobs:
         return []
     preferences = preferences or {}
@@ -567,9 +621,13 @@ def score_jobs(candidate_profile: dict, analyzed_jobs: list[dict], preferences: 
             item["score"] = min(item["score"], floor)
         scored = top + scored[RERANK_TOP_K:]
 
-    for item in scored:
-        item["score"] = min(1.0, max(0.0, item["score"] + RECENCY_WEIGHT * (item["raw"]["recency"] - NEUTRAL)))
-    scored.sort(key=lambda s: s["score"], reverse=True)
+    adjustments = personal_adjustments([s["job"] for s in scored], votes or [], emb)
+    for item, (change, reason) in zip(scored, adjustments):
+        recency_change = RECENCY_WEIGHT * (item["raw"]["recency"] - NEUTRAL)
+        item["score"] = min(1.0, max(0.0, item["score"] + recency_change + change))
+        item["personal"] = (change, reason)
+    # A job the user passed on goes to the bottom, whatever it scored
+    scored.sort(key=lambda s: (s["personal"][0] <= -VOTED_DOWN_PENALTY, -s["score"]))
 
     ranked = []
     for item in scored:
@@ -597,6 +655,9 @@ def score_jobs(candidate_profile: dict, analyzed_jobs: list[dict], preferences: 
                 "data_completeness": round(features["completeness"] * 100, 1),
                 "recency": round(raw["recency"] * 100, 1),
                 "reranked": RERANK_FEATURE in features,
+                # From the user's thumbs up/down; null when they had no effect
+                "your_feedback": ({"change": round(item["personal"][0] * 100, 1), "reason": item["personal"][1]}
+                                  if item["personal"][1] else None),
                 "seniority_penalty_applied": seniority_gap,
             },
             # Kept for thumbs feedback: what the job scored on, before scaling

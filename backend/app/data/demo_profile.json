@@ -1,0 +1,805 @@
+{
+ "basics": {
+  "name": "Ananya Rao (sample candidate)",
+  "email": "demo.candidate@example.com",
+  "phone": "+91 90000 00000",
+  "location": "Bangalore, India",
+  "summary": "Backend engineer with 3 years of experience building Python APIs and data pipelines. Comfortable owning a service from design to on-call: Django and FastAPI services, PostgreSQL schema design, Redis caching and AWS deployments."
+ },
+ "skills": [
+  "Python",
+  "SQL",
+  "JavaScript",
+  "FastAPI",
+  "Django",
+  "Django REST Framework",
+  "Celery",
+  "React",
+  "PostgreSQL",
+  "Redis",
+  "MySQL",
+  "AWS",
+  "Amazon EC2",
+  "Amazon ECS",
+  "Amazon S3",
+  "RDS",
+  "Docker",
+  "GitHub Actions",
+  "Git",
+  "Linux",
+  "REST APIs",
+  "Microservices",
+  "Unit Testing",
+  "CI/CD",
+  "Django REST API",
+  "JWT",
+  "Pytest",
+  "ETL"
+ ],
+ "experience": [
+  {
+   "company": "Ledgerly Payments",
+   "title": "Software Engineer",
+   "start_date": "Jul 2023",
+   "end_date": "Present",
+   "bullets": [
+    "Built REST APIs in FastAPI for merchant onboarding, serving about 1.5 million requests a day at a p95 latency of 120 ms",
+    "Designed PostgreSQL schemas and indexes for the settlements service, cutting report query time from 9 s to 400 ms",
+    "Added Redis caching and rate limiting in front of the pricing service, reducing database load by 40%",
+    "Moved background jobs from cron scripts to Celery with retries and dead-letter queues, so failed payouts are retried instead of lost",
+    "Containerized four services with Docker and deployed them on AWS ECS with GitHub Actions pipelines"
+   ]
+  },
+  {
+   "company": "Brightcart Retail Tech",
+   "title": "Associate Software Engineer",
+   "start_date": "Jun 2022",
+   "end_date": "Jun 2023",
+   "bullets": [
+    "Developed Django REST Framework endpoints for the order management system used by 200+ stores",
+    "Wrote pytest suites for the inventory service, raising coverage from 45% to 82%",
+    "Built an ETL job in Python and SQL that loads daily sales into a reporting database for the analytics team"
+   ]
+  }
+ ],
+ "education": [
+  {
+   "institution": "Visvesvaraya Technological University, Bangalore",
+   "degree": "B.E.",
+   "field": "Computer Science",
+   "graduation_date": "2018 - 2022"
+  }
+ ],
+ "projects": [
+  {
+   "name": "Job Alert Service",
+   "description": null,
+   "technologies": [
+    "FastAPI",
+    "PostgreSQL",
+    "Redis",
+    "Docker",
+    "AWS EC2"
+   ],
+   "bullets": [
+    "FastAPI service that polls job boards, deduplicates postings and sends email alerts; PostgreSQL for storage, Redis for queues, deployed with Docker on AWS EC2"
+   ],
+   "link": null
+  },
+  {
+   "name": "Expense Splitter API",
+   "description": null,
+   "technologies": [
+    "Django REST API",
+    "JWT",
+    "PostgreSQL",
+    "React"
+   ],
+   "bullets": [
+    "Django REST API with JWT authentication, PostgreSQL and a React front end; settles group balances with a minimum number of transfers"
+   ],
+   "link": null
+  }
+ ],
+ "raw_text": "Ananya Rao (sample candidate)\nBackend Engineer | Bangalore, India | demo.candidate@example.com | +91 90000 00000 | github.com/sample-candidate\n\nSUMMARY\nBackend engineer with 3 years of experience building Python APIs and data pipelines. Comfortable owning a service from design to on-call: Django and FastAPI services, PostgreSQL schema design, Redis caching and AWS deployments.\n\nEXPERIENCE\n\nSoftware Engineer, Ledgerly Payments, Bangalore\nJul 2023 - Present\n- Built REST APIs in FastAPI for merchant onboarding, serving about 1.5 million requests a day at a p95 latency of 120 ms\n- Designed PostgreSQL schemas and indexes for the settlements service, cutting report query time from 9 s to 400 ms\n- Added Redis caching and rate limiting in front of the pricing service, reducing database load by 40%\n- Moved background jobs from cron scripts to Celery with retries and dead-letter queues, so failed payouts are retried instead of lost\n- Containerized four services with Docker and deployed them on AWS ECS with GitHub Actions pipelines\n\nAssociate Software Engineer, Brightcart Retail Tech, Bangalore\nJun 2022 - Jun 2023\n- Developed Django REST Framework endpoints for the order management system used by 200+ stores\n- Wrote pytest suites for the inventory service, raising coverage from 45% to 82%\n- Built an ETL job in Python and SQL that loads daily sales into a reporting database for the analytics team\n\nPROJECTS\n\nJob Alert Service\n- FastAPI service that polls job boards, deduplicates postings and sends email alerts; PostgreSQL for storage, Redis for queues, deployed with Docker on AWS EC2\n\nExpense Splitter API\n- Django REST API with JWT authentication, PostgreSQL and a React front end; settles group balances with a minimum number of transfers\n\nSKILLS\nLanguages: Python, SQL, JavaScript\nFrameworks: FastAPI, Django, Django REST Framework, Celery, React\nData: PostgreSQL, Redis, MySQL\nCloud and tools: AWS (EC2, ECS, S3, RDS), Docker, GitHub Actions, Git, Linux\nPractices: REST APIs, Microservices, Unit Testing, CI/CD\n\nEDUCATION\nB.E. in Computer Science, Visvesvaraya Technological University, Bangalore\n2018 - 2022\n",
+ "verification_flags": [
+  {
+   "field_path": "basics.name",
+   "label": "Name",
+   "value": "Ananya Rao (sample candidate)",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "Ananya Rao (sample candidate) Backend Engineer | Bangalore, India | demo.candidate@example.com…"
+  },
+  {
+   "field_path": "basics.email",
+   "label": "Email",
+   "value": "demo.candidate@example.com",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…candidate) Backend Engineer | Bangalore, India | demo.candidate@example.com | +91 90000 00000 | github.com/sample-candidate…"
+  },
+  {
+   "field_path": "basics.phone",
+   "label": "Phone",
+   "value": "+91 90000 00000",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": null
+  },
+  {
+   "field_path": "basics.location",
+   "label": "Location",
+   "value": "Bangalore, India",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Rao (sample candidate) Backend Engineer | Bangalore, India | demo.candidate@example.com | +91 90000…"
+  },
+  {
+   "field_path": "skills[0]",
+   "label": "Skill",
+   "value": "Python",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…engineer with 3 years of experience building Python APIs and data pipelines. Comfortable owning…"
+  },
+  {
+   "field_path": "skills[1]",
+   "label": "Skill",
+   "value": "SQL",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…to 82% - Built an ETL job in Python and SQL that loads daily sales into a reporting…"
+  },
+  {
+   "field_path": "skills[2]",
+   "label": "Skill",
+   "value": "JavaScript",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…transfers SKILLS Languages: Python, SQL, JavaScript Frameworks: FastAPI, Django, Django REST…"
+  },
+  {
+   "field_path": "skills[3]",
+   "label": "Skill",
+   "value": "FastAPI",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…service from design to on-call: Django and FastAPI services, PostgreSQL schema design, Redis…"
+  },
+  {
+   "field_path": "skills[4]",
+   "label": "Skill",
+   "value": "Django",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…owning a service from design to on-call: Django and FastAPI services, PostgreSQL schema…"
+  },
+  {
+   "field_path": "skills[5]",
+   "label": "Skill",
+   "value": "Django REST Framework",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Bangalore Jun 2022 - Jun 2023 - Developed Django REST Framework endpoints for the order management system…"
+  },
+  {
+   "field_path": "skills[6]",
+   "label": "Skill",
+   "value": "Celery",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Moved background jobs from cron scripts to Celery with retries and dead-letter queues, so…"
+  },
+  {
+   "field_path": "skills[7]",
+   "label": "Skill",
+   "value": "React",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…with JWT authentication, PostgreSQL and a React front end; settles group balances with a…"
+  },
+  {
+   "field_path": "skills[8]",
+   "label": "Skill",
+   "value": "PostgreSQL",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…to on-call: Django and FastAPI services, PostgreSQL schema design, Redis caching and AWS deployments.…"
+  },
+  {
+   "field_path": "skills[9]",
+   "label": "Skill",
+   "value": "Redis",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…FastAPI services, PostgreSQL schema design, Redis caching and AWS deployments. EXPERIENCE…"
+  },
+  {
+   "field_path": "skills[10]",
+   "label": "Skill",
+   "value": "MySQL",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Framework, Celery, React Data: PostgreSQL, Redis, MySQL Cloud and tools: AWS (EC2, ECS, S3, RDS),…"
+  },
+  {
+   "field_path": "skills[11]",
+   "label": "Skill",
+   "value": "AWS",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…PostgreSQL schema design, Redis caching and AWS deployments. EXPERIENCE Software Engineer,…"
+  },
+  {
+   "field_path": "skills[12]",
+   "label": "Skill",
+   "value": "Amazon EC2",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…for queues, deployed with Docker on AWS EC2 Expense Splitter API - Django REST API…"
+  },
+  {
+   "field_path": "skills[13]",
+   "label": "Skill",
+   "value": "Amazon ECS",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…services with Docker and deployed them on AWS ECS with GitHub Actions pipelines Associate…"
+  },
+  {
+   "field_path": "skills[14]",
+   "label": "Skill",
+   "value": "Amazon S3",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Redis, MySQL Cloud and tools: AWS (EC2, ECS, S3, RDS), Docker, GitHub Actions, Git, Linux…"
+  },
+  {
+   "field_path": "skills[15]",
+   "label": "Skill",
+   "value": "RDS",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…MySQL Cloud and tools: AWS (EC2, ECS, S3, RDS), Docker, GitHub Actions, Git, Linux Practices:…"
+  },
+  {
+   "field_path": "skills[16]",
+   "label": "Skill",
+   "value": "Docker",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…lost - Containerized four services with Docker and deployed them on AWS ECS with GitHub…"
+  },
+  {
+   "field_path": "skills[17]",
+   "label": "Skill",
+   "value": "GitHub Actions",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Docker and deployed them on AWS ECS with GitHub Actions pipelines Associate Software Engineer,…"
+  },
+  {
+   "field_path": "skills[18]",
+   "label": "Skill",
+   "value": "Git",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…(EC2, ECS, S3, RDS), Docker, GitHub Actions, Git, Linux Practices: REST APIs, Microservices,…"
+  },
+  {
+   "field_path": "skills[19]",
+   "label": "Skill",
+   "value": "Linux",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…ECS, S3, RDS), Docker, GitHub Actions, Git, Linux Practices: REST APIs, Microservices, Unit…"
+  },
+  {
+   "field_path": "skills[20]",
+   "label": "Skill",
+   "value": "REST APIs",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Payments, Bangalore Jul 2023 - Present - Built REST APIs in FastAPI for merchant onboarding, serving…"
+  },
+  {
+   "field_path": "skills[21]",
+   "label": "Skill",
+   "value": "Microservices",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Actions, Git, Linux Practices: REST APIs, Microservices, Unit Testing, CI/CD EDUCATION B.E. in…"
+  },
+  {
+   "field_path": "skills[22]",
+   "label": "Skill",
+   "value": "Unit Testing",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Linux Practices: REST APIs, Microservices, Unit Testing, CI/CD EDUCATION B.E. in Computer Science,…"
+  },
+  {
+   "field_path": "skills[23]",
+   "label": "Skill",
+   "value": "CI/CD",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…REST APIs, Microservices, Unit Testing, CI/CD EDUCATION B.E. in Computer Science, Visvesvaraya…"
+  },
+  {
+   "field_path": "skills[24]",
+   "label": "Skill",
+   "value": "Django REST API",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Docker on AWS EC2 Expense Splitter API - Django REST API with JWT authentication, PostgreSQL and…"
+  },
+  {
+   "field_path": "skills[25]",
+   "label": "Skill",
+   "value": "JWT",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Expense Splitter API - Django REST API with JWT authentication, PostgreSQL and a React front…"
+  },
+  {
+   "field_path": "skills[26]",
+   "label": "Skill",
+   "value": "Pytest",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…management system used by 200+ stores - Wrote pytest suites for the inventory service, raising…"
+  },
+  {
+   "field_path": "skills[27]",
+   "label": "Skill",
+   "value": "ETL",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…raising coverage from 45% to 82% - Built an ETL job in Python and SQL that loads daily sales…"
+  },
+  {
+   "field_path": "experience[0].company",
+   "label": "Experience 1 · company",
+   "value": "Ledgerly Payments",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…deployments. EXPERIENCE Software Engineer, Ledgerly Payments, Bangalore Jul 2023 - Present - Built REST…"
+  },
+  {
+   "field_path": "experience[0].title",
+   "label": "Experience 1 · title",
+   "value": "Software Engineer",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…caching and AWS deployments. EXPERIENCE Software Engineer, Ledgerly Payments, Bangalore Jul 2023 -…"
+  },
+  {
+   "field_path": "experience[0].start_date",
+   "label": "Experience 1 · start date",
+   "value": "Jul 2023",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…EXPERIENCE Software Engineer, Ledgerly Payments, Bangalore Jul 2023 - Present - Built REST APIs in FastAPI for…"
+  },
+  {
+   "field_path": "experience[0].end_date",
+   "label": "Experience 1 · end date",
+   "value": "Present",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Ledgerly Payments, Bangalore Jul 2023 - Present - Built REST APIs in FastAPI for merchant…"
+  },
+  {
+   "field_path": "experience[0].bullets[0]",
+   "label": "Experience 1 · bullet 1",
+   "value": "Built REST APIs in FastAPI for merchant onboarding, serving about 1.5 million requests a day at a p95 latency of 120 ms",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Payments, Bangalore Jul 2023 - Present - Built REST APIs in FastAPI for merchant onboarding, serving about 1.5 million requests a day at a p95 latency of 120 ms - Designed PostgreSQL schemas and indexes…"
+  },
+  {
+   "field_path": "experience[0].bullets[1]",
+   "label": "Experience 1 · bullet 2",
+   "value": "Designed PostgreSQL schemas and indexes for the settlements service, cutting report query time from 9 s to 400 ms",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…requests a day at a p95 latency of 120 ms - Designed PostgreSQL schemas and indexes for the settlements service, cutting report query time from 9 s to 400 ms - Added Redis caching and rate limiting…"
+  },
+  {
+   "field_path": "experience[0].bullets[2]",
+   "label": "Experience 1 · bullet 3",
+   "value": "Added Redis caching and rate limiting in front of the pricing service, reducing database load by 40%",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…cutting report query time from 9 s to 400 ms - Added Redis caching and rate limiting in front of the pricing service, reducing database load by 40% - Moved background jobs from cron scripts…"
+  },
+  {
+   "field_path": "experience[0].bullets[3]",
+   "label": "Experience 1 · bullet 4",
+   "value": "Moved background jobs from cron scripts to Celery with retries and dead-letter queues, so failed payouts are retried instead of lost",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…service, reducing database load by 40% - Moved background jobs from cron scripts to Celery with retries and dead-letter queues, so failed payouts are retried instead of lost - Containerized four services with Docker…"
+  },
+  {
+   "field_path": "experience[0].bullets[4]",
+   "label": "Experience 1 · bullet 5",
+   "value": "Containerized four services with Docker and deployed them on AWS ECS with GitHub Actions pipelines",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…failed payouts are retried instead of lost - Containerized four services with Docker and deployed them on AWS ECS with GitHub Actions pipelines Associate Software Engineer, Brightcart…"
+  },
+  {
+   "field_path": "experience[1].company",
+   "label": "Experience 2 · company",
+   "value": "Brightcart Retail Tech",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…pipelines Associate Software Engineer, Brightcart Retail Tech, Bangalore Jun 2022 - Jun 2023 - Developed…"
+  },
+  {
+   "field_path": "experience[1].title",
+   "label": "Experience 2 · title",
+   "value": "Associate Software Engineer",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…on AWS ECS with GitHub Actions pipelines Associate Software Engineer, Brightcart Retail Tech, Bangalore Jun 2022…"
+  },
+  {
+   "field_path": "experience[1].start_date",
+   "label": "Experience 2 · start date",
+   "value": "Jun 2022",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Software Engineer, Brightcart Retail Tech, Bangalore Jun 2022 - Jun 2023 - Developed Django REST Framework…"
+  },
+  {
+   "field_path": "experience[1].end_date",
+   "label": "Experience 2 · end date",
+   "value": "Jun 2023",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Engineer, Brightcart Retail Tech, Bangalore Jun 2022 - Jun 2023 - Developed Django REST Framework endpoints…"
+  },
+  {
+   "field_path": "experience[1].bullets[0]",
+   "label": "Experience 2 · bullet 1",
+   "value": "Developed Django REST Framework endpoints for the order management system used by 200+ stores",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Retail Tech, Bangalore Jun 2022 - Jun 2023 - Developed Django REST Framework endpoints for the order management system used by 200+ stores - Wrote pytest suites for the inventory…"
+  },
+  {
+   "field_path": "experience[1].bullets[1]",
+   "label": "Experience 2 · bullet 2",
+   "value": "Wrote pytest suites for the inventory service, raising coverage from 45% to 82%",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…management system used by 200+ stores - Wrote pytest suites for the inventory service, raising coverage from 45% to 82% - Built an ETL job in Python and SQL that…"
+  },
+  {
+   "field_path": "experience[1].bullets[2]",
+   "label": "Experience 2 · bullet 3",
+   "value": "Built an ETL job in Python and SQL that loads daily sales into a reporting database for the analytics team",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…service, raising coverage from 45% to 82% - Built an ETL job in Python and SQL that loads daily sales into a reporting database for the analytics team PROJECTS Job Alert Service - FastAPI service…"
+  },
+  {
+   "field_path": "education[0].institution",
+   "label": "Education 1 · institution",
+   "value": "Visvesvaraya Technological University, Bangalore",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…CI/CD EDUCATION B.E. in Computer Science, Visvesvaraya Technological University, Bangalore 2018 - 2022"
+  },
+  {
+   "field_path": "education[0].degree",
+   "label": "Education 1 · degree",
+   "value": "B.E.",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Microservices, Unit Testing, CI/CD EDUCATION B.E. in Computer Science, Visvesvaraya Technological…"
+  },
+  {
+   "field_path": "education[0].field",
+   "label": "Education 1 · field",
+   "value": "Computer Science",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Microservices, Unit Testing, CI/CD EDUCATION B.E. in Computer Science, Visvesvaraya Technological University,…"
+  },
+  {
+   "field_path": "education[0].graduation_date",
+   "label": "Education 1 · graduation date",
+   "value": "2018 - 2022",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Visvesvaraya Technological University, Bangalore 2018 - 2022"
+  },
+  {
+   "field_path": "projects[0].name",
+   "label": "Project 1 · name",
+   "value": "Job Alert Service",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…database for the analytics team PROJECTS Job Alert Service - FastAPI service that polls job boards,…"
+  },
+  {
+   "field_path": "projects[0].technologies[0]",
+   "label": "Project 1 · technology",
+   "value": "FastAPI",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…service from design to on-call: Django and FastAPI services, PostgreSQL schema design, Redis…"
+  },
+  {
+   "field_path": "projects[0].technologies[1]",
+   "label": "Project 1 · technology",
+   "value": "PostgreSQL",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…to on-call: Django and FastAPI services, PostgreSQL schema design, Redis caching and AWS deployments.…"
+  },
+  {
+   "field_path": "projects[0].technologies[2]",
+   "label": "Project 1 · technology",
+   "value": "Redis",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…FastAPI services, PostgreSQL schema design, Redis caching and AWS deployments. EXPERIENCE…"
+  },
+  {
+   "field_path": "projects[0].technologies[3]",
+   "label": "Project 1 · technology",
+   "value": "Docker",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…lost - Containerized four services with Docker and deployed them on AWS ECS with GitHub…"
+  },
+  {
+   "field_path": "projects[0].technologies[4]",
+   "label": "Project 1 · technology",
+   "value": "AWS EC2",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…for queues, deployed with Docker on AWS EC2 Expense Splitter API - Django REST API…"
+  },
+  {
+   "field_path": "projects[0].bullets[0]",
+   "label": "Project 1 · bullet 1",
+   "value": "FastAPI service that polls job boards, deduplicates postings and sends email alerts; PostgreSQL for storage, Redis for queues, deployed with Docker on AWS EC2",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…analytics team PROJECTS Job Alert Service - FastAPI service that polls job boards, deduplicates postings and sends email alerts; PostgreSQL for storage, Redis for queues, deployed with Docker on AWS EC2 Expense Splitter API - Django REST API…"
+  },
+  {
+   "field_path": "projects[1].name",
+   "label": "Project 2 · name",
+   "value": "Expense Splitter API",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…queues, deployed with Docker on AWS EC2 Expense Splitter API - Django REST API with JWT authentication,…"
+  },
+  {
+   "field_path": "projects[1].technologies[0]",
+   "label": "Project 2 · technology",
+   "value": "Django REST API",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Docker on AWS EC2 Expense Splitter API - Django REST API with JWT authentication, PostgreSQL and…"
+  },
+  {
+   "field_path": "projects[1].technologies[1]",
+   "label": "Project 2 · technology",
+   "value": "JWT",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Expense Splitter API - Django REST API with JWT authentication, PostgreSQL and a React front…"
+  },
+  {
+   "field_path": "projects[1].technologies[2]",
+   "label": "Project 2 · technology",
+   "value": "PostgreSQL",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…to on-call: Django and FastAPI services, PostgreSQL schema design, Redis caching and AWS deployments.…"
+  },
+  {
+   "field_path": "projects[1].technologies[3]",
+   "label": "Project 2 · technology",
+   "value": "React",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…with JWT authentication, PostgreSQL and a React front end; settles group balances with a…"
+  },
+  {
+   "field_path": "projects[1].bullets[0]",
+   "label": "Project 2 · bullet 1",
+   "value": "Django REST API with JWT authentication, PostgreSQL and a React front end; settles group balances with a minimum number of transfers",
+   "status": "verified",
+   "match_score": 100.0,
+   "flagged": false,
+   "evidence": "…Docker on AWS EC2 Expense Splitter API - Django REST API with JWT authentication, PostgreSQL and a React front end; settles group balances with a minimum number of transfers SKILLS Languages: Python, SQL, JavaScript…"
+  }
+ ],
+ "flagged_count": 0,
+ "partial_count": 0,
+ "skill_sources": {
+  "Python": [
+   "Skills section",
+   "Experience: Associate Software Engineer at Brightcart Retail Tech",
+   "Summary"
+  ],
+  "SQL": [
+   "Skills section",
+   "Experience: Associate Software Engineer at Brightcart Retail Tech"
+  ],
+  "JavaScript": [
+   "Skills section"
+  ],
+  "FastAPI": [
+   "Skills section",
+   "Project: Job Alert Service",
+   "Experience: Software Engineer at Ledgerly Payments"
+  ],
+  "Django": [
+   "Skills section",
+   "Summary"
+  ],
+  "Django REST Framework": [
+   "Skills section",
+   "Project: Expense Splitter API",
+   "Experience: Associate Software Engineer at Brightcart Retail Tech"
+  ],
+  "Celery": [
+   "Skills section",
+   "Experience: Software Engineer at Ledgerly Payments"
+  ],
+  "React": [
+   "Skills section",
+   "Project: Expense Splitter API"
+  ],
+  "PostgreSQL": [
+   "Skills section",
+   "Project: Job Alert Service",
+   "Project: Expense Splitter API"
+  ],
+  "Redis": [
+   "Skills section",
+   "Project: Job Alert Service",
+   "Experience: Software Engineer at Ledgerly Payments"
+  ],
+  "MySQL": [
+   "Skills section"
+  ],
+  "AWS": [
+   "Skills section",
+   "Summary"
+  ],
+  "Amazon EC2": [
+   "Skills section",
+   "Project: Job Alert Service"
+  ],
+  "Amazon ECS": [
+   "Skills section",
+   "Experience: Software Engineer at Ledgerly Payments"
+  ],
+  "Amazon S3": [
+   "Skills section"
+  ],
+  "RDS": [
+   "Skills section"
+  ],
+  "Docker": [
+   "Skills section",
+   "Project: Job Alert Service",
+   "Experience: Software Engineer at Ledgerly Payments"
+  ],
+  "GitHub Actions": [
+   "Skills section",
+   "Experience: Software Engineer at Ledgerly Payments"
+  ],
+  "Git": [
+   "Skills section"
+  ],
+  "Linux": [
+   "Skills section"
+  ],
+  "REST APIs": [
+   "Skills section",
+   "Experience: Software Engineer at Ledgerly Payments"
+  ],
+  "Microservices": [
+   "Skills section"
+  ],
+  "Unit Testing": [
+   "Skills section"
+  ],
+  "CI/CD": [
+   "Skills section"
+  ],
+  "Django REST API": [
+   "Project: Expense Splitter API"
+  ],
+  "JWT": [
+   "Project: Expense Splitter API"
+  ],
+  "Pytest": [
+   "Experience: Associate Software Engineer at Brightcart Retail Tech"
+  ],
+  "ETL": [
+   "Experience: Associate Software Engineer at Brightcart Retail Tech"
+  ]
+ },
+ "intake_warnings": [],
+ "source_format": "pdf",
+ "text_sha256": "63015c5744b94ff4b4a0b12a36d3cd9644632d8128427c1cf0307a16c1b35132",
+ "parser_version": "2"
+}

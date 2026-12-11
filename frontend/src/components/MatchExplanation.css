@@ -1,89 +1,93 @@
 .match-explanation {
-  margin-top: 12px;
+  margin-top: 14px;
 }
 
 .explanation-toggle {
-  background: none;
-  border: none;
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 0;
-  cursor: pointer;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.explanation-toggle::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.15s ease;
+}
+
+.explanation-toggle[aria-expanded="true"]::after {
+  transform: rotate(-135deg) translateY(-1px);
 }
 
 .explanation-toggle:hover {
-  text-decoration: underline;
+  color: var(--accent-dim);
 }
 
 .explanation-body {
-  margin-top: 10px;
-  padding: 14px 16px;
+  margin-top: 12px;
+  padding: 16px 18px;
+  background: var(--surface-sunken);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-}
-
-.explanation-body h4 {
-  margin: 14px 0 8px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .explanation-verdict {
-  margin: 0;
   font-size: 14px;
-  line-height: 1.6;
+  font-weight: 500;
   color: var(--text);
+  line-height: 1.6;
 }
 
 .explanation-status {
-  margin: 8px 0 0;
-  font-size: 13px;
-  color: var(--text-muted);
   display: flex;
   align-items: center;
   gap: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
 }
 
 .explanation-dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--accent);
-  animation: explanation-pulse 1.2s ease-in-out infinite;
+  animation: pulse 1.2s ease-in-out infinite;
 }
 
-@keyframes explanation-pulse {
-  0%, 100% { opacity: 0.3; }
-  50% { opacity: 1; }
+.explanation-body h4 {
+  margin-bottom: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .explanation-list {
   list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
 .explanation-item {
-  animation: explanation-in 0.25s ease-out;
-}
-
-@keyframes explanation-in {
-  from { opacity: 0; transform: translateY(3px); }
-  to { opacity: 1; transform: none; }
+  font-size: 13px;
 }
 
 .explanation-requirement {
-  font-size: 13px;
+  display: block;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--success);
 }
 
 .explanation-requirement--gap {
@@ -91,48 +95,41 @@
 }
 
 .explanation-quote {
-  margin: 4px 0 0;
-  padding: 6px 10px;
-  border-left: 3px solid var(--accent);
-  background: var(--surface);
-  font-size: 13px;
+  margin-top: 4px;
+  padding: 6px 0 6px 12px;
+  border-left: 2px solid var(--accent-border);
+  color: var(--text-secondary);
+  font-style: italic;
   line-height: 1.55;
-  color: var(--text);
 }
 
 .explanation-quote cite {
   display: block;
-  margin-top: 3px;
-  font-size: 12px;
+  margin-top: 2px;
   font-style: normal;
-  color: var(--text-muted);
+  font-size: 12px;
+  color: var(--text-subtle);
 }
 
 .explanation-advice {
-  margin: 3px 0 0;
-  font-size: 13px;
+  margin-top: 2px;
+  color: var(--text-secondary);
   line-height: 1.55;
-  color: var(--text);
 }
 
 .explanation-error {
-  margin: 8px 0 0;
-  font-size: 13px;
   color: var(--danger);
+  font-size: 13px;
 }
 
 .explanation-retry {
-  background: none;
-  border: none;
-  padding: 0;
   color: var(--accent);
-  font-size: 13px;
-  text-decoration: underline;
-  cursor: pointer;
+  font-weight: 600;
 }
 
 .explanation-footnote {
-  margin: 14px 0 0;
-  font-size: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
   color: var(--text-muted);
+  font-size: 12px;
 }

@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 from langgraph.types import Command
 
+from app.agents.state import replace
 from app.agents.runner import RunInProgressError, SearchRunner
 
 
@@ -81,11 +82,12 @@ async def test_progress_messages_describe_what_each_step_did():
     reflect = {"step": "reflect", "strong_matches": 2, "decision": "broaden"}
     broaden = {**plan, "round": 1, "probes": [], "terms": ["Backend Engineer", "Node.js Developer"]}
     done = {"step": "reflect", "strong_matches": 6, "decision": "enough"}
+    # Updates as nodes return them: only their own entries (a new plan replaces the log)
     nodes = [
-        {"planner": {"search_log": [plan]}},
-        {"job_search": {"search_log": [plan, search]}},
-        {"reflect": {"search_log": [plan, search, reflect]}},
-        {"broaden": {"search_log": [plan, search, reflect, broaden]}},
+        {"planner": {"search_log": replace([plan])}},
+        {"job_search": {"search_log": [search]}},
+        {"reflect": {"search_log": [reflect]}},
+        {"broaden": {"search_log": [broaden]}},
         {"reflect": {"search_log": [done]}},
     ]
     runner = SearchRunner(FakeGraph(nodes=nodes))
@@ -195,3 +197,74 @@ async def test_shutdown_cancels_active_runs():
 
     assert run.done
     assert run.events[-1]["type"] == "error"
+
+
+# ── Durable runs ──────────────────────────────────────────────────────────────
+
+class FakeStore:
+    def __init__(self, to_resume=()):
+        self.records = []
+        self._to_resume = list(to_resume)
+
+    async def record(self, session_id, status, resumed=False):
+        self.records.append((session_id, status, resumed))
+
+    async def to_resume(self):
+        return self._to_resume
+
+
+async def test_run_status_is_recorded():
+    store = FakeStore()
+    runner = SearchRunner(FakeGraph(), store=store)
+    await runner.start("u1:a", {}).task
+    assert store.records == [("u1:a", "running", False), ("u1:a", "awaiting_review", False)]
+
+    failing = SearchRunner(FakeGraph(fail=True), store=store)
+    await failing.start("u1:b", {}).task
+    assert store.records[-1] == ("u1:b", "failed", False)
+
+
+async def test_a_restart_leaves_the_run_resumable_and_tells_the_client_to_reconnect():
+    store = FakeStore()
+    runner = SearchRunner(FakeGraph(gate=asyncio.Event()), store=store)
+    run = runner.start("u1:a", {})
+    await asyncio.sleep(0.01)
+    await runner.shutdown()
+
+    assert store.records == [("u1:a", "running", False)]  # still "running": the next start resumes it
+    assert run.events[-1] == {"type": "error", "message": "The server is restarting. Your search will continue "
+                                                          "from where it stopped.", "retry": True}
+
+
+async def test_startup_resumes_runs_cut_off_mid_graph():
+    from app.agents.run_store import resume_interrupted
+
+    cut_off = SimpleNamespace(values={"ranked_jobs": []}, tasks=[], next=("jd_analysis",))
+    graph = FakeGraph(snapshot=cut_off)
+    inputs = []
+    original = graph.astream
+
+    async def astream(graph_input, config, stream_mode):
+        inputs.append(graph_input)
+        async for chunk in original(graph_input, config, stream_mode):
+            yield chunk
+
+    graph.astream = astream
+    store = FakeStore(to_resume=["u1:a"])
+    runner = SearchRunner(graph, store=store)
+
+    assert await resume_interrupted(runner, store) == ["u1:a"]
+    run = runner._runs["u1:a"]
+    await run.task
+    assert inputs == [None]  # continues from the checkpoint, not from the start
+    assert run.events[0]["message"] == "Continuing your search from where it stopped..."
+    assert store.records[0] == ("u1:a", "running", True)
+
+
+async def test_startup_does_not_resume_runs_that_had_finished():
+    from app.agents.run_store import resume_interrupted
+
+    store = FakeStore(to_resume=["u1:a"])
+    runner = SearchRunner(FakeGraph(), store=store)  # paused for review
+    assert await resume_interrupted(runner, store) == []
+    assert store.records == [("u1:a", "awaiting_review", False)]

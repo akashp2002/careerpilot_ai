@@ -108,7 +108,8 @@ async def test_broadened_round_passes_on_only_new_listings(monkeypatch):
     result = await job_search.job_search_node(_state(plan, search_round=1, seen_listing_keys=seen))
 
     assert [j["company"] for j in result["raw_listings"]] == ["Pune2"]
-    assert len(result["seen_listing_keys"]) == 2
+    # Only the new key: the state's reducer merges it with the ones seen before
+    assert result["seen_listing_keys"] == [job_board_client.listing_key({"title": "Data Engineer", "company": "Pune2"})]
     assert result["search_log"][-1]["round"] == 1
 
 

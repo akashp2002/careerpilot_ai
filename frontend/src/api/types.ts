@@ -73,6 +73,8 @@ export interface ScoreBreakdown {
   recency?: number;
   reranked?: boolean;
   seniority_penalty_applied: boolean;
+  /** How the user's thumbs up/down moved this job (points on the 0-100 score) */
+  your_feedback?: { change: number; reason: string } | null;
 }
 
 export type MatchVerdict = -1 | 0 | 1;
@@ -209,6 +211,8 @@ export interface JobResumeRequest {
   approved: boolean;
   /** A change in the user's own words, e.g. "only remote" */
   message?: string;
+  /** Re-rank the jobs found with the user's thumbs up/down */
+  rerank?: boolean;
   updated_preferences?: {
     role?: string;
     locations?: string[];
@@ -216,4 +220,31 @@ export interface JobResumeRequest {
     salary_max?: number;
     remote_ok?: boolean;
   };
+}
+
+/** A job in the comparison of two review rounds */
+export interface ChangedJob {
+  id: string;
+  title?: string;
+  company?: string;
+  rank: number;
+  tier?: MatchTier | null;
+  previous_rank?: number;
+  previous_tier?: MatchTier | null;
+}
+
+export interface IterationComparison {
+  from_iteration: number;
+  to_iteration: number;
+  feedback: { message: string; changed: string[] } | null;
+  preference_changes: { field: string; before: unknown; after: unknown }[];
+  added: ChangedJob[];
+  removed: ChangedJob[];
+  moved: ChangedJob[];
+  unchanged: number;
+}
+
+export interface IterationChanges {
+  iterations: number[];
+  comparison: IterationComparison | null;
 }

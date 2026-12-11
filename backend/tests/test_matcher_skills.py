@@ -212,3 +212,48 @@ def test_tier_cut_offs_follow_the_grades():
     tiers = fit_weights.fit_tiers(predictions)
     assert tiers["strong"] > tiers["good"] > tiers["stretch"]
     assert tiers["balanced_accuracy"] == 1.0
+
+
+# ── Thumbs up/down ────────────────────────────────────────────────────────────
+
+def _vote(job, verdict):
+    from app.ranking.votes import job_snapshot
+    return {"job_id": job["id"], "session_id": "u:s", "verdict": verdict, "job": job_snapshot(job)}
+
+
+def test_votes_move_the_voted_job_and_ones_like_it(fake_model):
+    liked = _job("liked", "Backend Engineer", "Bangalore", ["Python", "Django", "PostgreSQL"],
+                 key_responsibilities=["Build payment APIs in Python"])
+    passed = _job("passed", "Backend Engineer", "Bangalore", ["Python", "Django", "PostgreSQL"],
+                  key_responsibilities=["Build payment APIs in Python"])
+    similar = _job("similar", "Backend Engineer", "Bangalore", ["Python", "Django", "Redis"],
+                   key_responsibilities=["Build payment APIs in Python"])
+    other = _job("other", "Data Analyst", "Bangalore", ["Excel", "Tableau"])
+    jobs = [liked, passed, similar, other]
+
+    plain = {j["id"]: j for j in matcher.score_jobs(PROFILE, [dict(j) for j in jobs], PREFERENCES)}
+    ranked = matcher.score_jobs(PROFILE, [dict(j) for j in jobs], PREFERENCES,
+                                votes=[_vote(passed, -1), _vote(liked, 1)])
+    by_id = {j["id"]: j for j in ranked}
+
+    assert ranked[-1]["id"] == "passed"
+    assert by_id["passed"]["score_breakdown"]["your_feedback"] == {"change": -35.0, "reason": "You passed on this job"}
+    assert by_id["liked"]["score_breakdown"]["your_feedback"]["reason"] == "You liked this job"
+    assert by_id["other"]["score_breakdown"]["your_feedback"] is None  # nothing like it was voted on
+    # Without votes nothing changes
+    assert all(j["score_breakdown"]["your_feedback"] is None for j in plain.values())
+
+
+def test_the_latest_vote_on_a_job_wins(fake_model):
+    job = _job("j", "Backend Engineer", "Bangalore", ["Python"])
+    votes = [_vote(job, 1), _vote(job, -1)]  # newest first
+    ranked = matcher.score_jobs(PROFILE, [dict(job)], PREFERENCES, votes=votes)
+    assert ranked[0]["score_breakdown"]["your_feedback"]["reason"] == "You liked this job"
+
+
+def test_prefer_remote_ranks_remote_jobs_above_office_jobs():
+    prefs = {"locations": ["Bangalore"], "remote_ok": True, "prefer_remote": True}
+    remote = matcher.location_fit({"location": "Remote - India", "remote": True}, prefs, None)
+    office = matcher.location_fit({"location": "Bengaluru"}, prefs, None)
+    assert remote == 1.0 and office == 0.75
+    assert matcher.location_fit({"location": "Bengaluru"}, {**prefs, "prefer_remote": False}, None) == 1.0

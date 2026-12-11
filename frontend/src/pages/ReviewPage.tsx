@@ -1,20 +1,22 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { useMutation } from "@tanstack/react-query";
-import { followJobSearch, resumeJobSearch, searchErrorMessage } from "../api/jobsApi";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { followJobSearch, getIterationChanges, resumeJobSearch, searchErrorMessage } from "../api/jobsApi";
 import { useSession } from "../context/SessionContext";
 import JobCard from "../components/JobCard";
 import SearchTrace from "../components/SearchTrace";
-import type { JobResumeRequest, JobSearchResponse } from "../api/types";
+import IterationChanges from "../components/IterationChanges";
+import type { JobResumeRequest, JobSearchResponse, MatchVerdict } from "../api/types";
 import { LAST_RESULT_KEY as RESULT_STORAGE_KEY } from "../sessionStorageKeys";
 import "./ReviewPage.css";
 
-const REFINE_SUGGESTIONS = ["Only remote roles", "Add Hyderabad", "At least 15 LPA", "Skip senior roles"];
+const REFINE_SUGGESTIONS = ["More remote roles, no fintech, higher pay", "Add Hyderabad", "At least 15 LPA", "Skip senior roles"];
 
 export default function ReviewPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { sessionId } = useSession();
+  const queryClient = useQueryClient();
 
   const [result, setResultState] = useState<JobSearchResponse | undefined>(() => {
     const fromRouter = (location.state as { result: JobSearchResponse })?.result;
@@ -23,6 +25,12 @@ export default function ReviewPage() {
     const stored = sessionStorage.getItem(RESULT_STORAGE_KEY);
     return stored ? JSON.parse(stored) : undefined;
   });
+
+  // A result that came with the navigation is kept for this tab too, so the
+  // Results link and a reload find it
+  useEffect(() => {
+    if (result) sessionStorage.setItem(RESULT_STORAGE_KEY, JSON.stringify(result));
+  }, [result]);
 
   const setResult = (data: JobSearchResponse) => {
     setResultState(data);
@@ -34,13 +42,18 @@ export default function ReviewPage() {
   const [assistantReply, setAssistantReply] = useState<string | null>(null);
 
   const [progressMessage, setProgressMessage] = useState("");
+  // Votes cast on this page since the last ranking; re-ranking uses all of them
+  const [newVotes, setNewVotes] = useState<Record<string, MatchVerdict>>({});
+  const voteCount = Object.values(newVotes).filter((v) => v !== 0).length;
 
   // Approving or refining resumes the paused search on the server; a
   // refinement can re-run the whole search, so follow its progress. A
   // refinement the server couldn't apply comes back as a question instead.
   const mutation = useMutation({
     mutationFn: async (request: JobResumeRequest): Promise<JobSearchResponse | null> => {
-      setProgressMessage(request.approved ? "Saving your decision..." : "Reading your change...");
+      setProgressMessage(
+        request.approved ? "Saving your decision..." : request.rerank ? "Re-ranking with your ratings..." : "Reading your change...",
+      );
       const started = await resumeJobSearch(request);
       setAssistantReply(started.reply ?? null);
       if (!started.session_id) return null;
@@ -51,8 +64,23 @@ export default function ReviewPage() {
       setResult(data);
       setRefineOpen(false);
       setRefineText("");
+      setNewVotes({});
+      queryClient.invalidateQueries({ queryKey: ["currentUser"] }); // a demo guest's searches left
     },
   });
+
+  // After a refinement or re-rank: what changed, from the search's checkpoint history
+  const changesQuery = useQuery({
+    queryKey: ["iteration-changes", sessionId, result?.iteration],
+    queryFn: () => getIterationChanges(sessionId as string),
+    enabled: Boolean(sessionId && result && result.iteration > 0 && !mutation.isPending),
+    staleTime: Infinity,
+    retry: false,
+  });
+  const comparison = changesQuery.data?.comparison ?? null;
+  const jobChanges = new Map<string, "new" | number>();
+  comparison?.added.forEach((j) => jobChanges.set(j.id, "new"));
+  comparison?.moved.forEach((j) => jobChanges.set(j.id, (j.previous_rank ?? j.rank) - j.rank));
 
   if (!result) {
     return (
@@ -76,6 +104,17 @@ export default function ReviewPage() {
     mutation.mutate({ session_id: sessionId, approved: true });
   };
 
+  const handleRerank = () => {
+    if (!sessionId) return;
+    setAssistantReply(null);
+    mutation.mutate({ session_id: sessionId, approved: false, rerank: true });
+  };
+
+  const handleVote = (jobId: string, verdict: MatchVerdict, previous: MatchVerdict) => {
+    // Taking back a vote cast before this ranking is a change too
+    setNewVotes((votes) => ({ ...votes, [jobId]: verdict === 0 && previous !== 0 ? (-previous as MatchVerdict) : verdict }));
+  };
+
   const handleRefine = (text: string) => {
     if (!sessionId) {
       alert("Your session expired or wasn't found. Please start a new search.");
@@ -88,26 +127,50 @@ export default function ReviewPage() {
     mutation.mutate({ session_id: sessionId, approved: false, message });
   };
 
+  const prefs = result.preferences as { role?: string; locations?: string[] };
+  const searchedFor = [prefs.role, (prefs.locations ?? []).join(", ")].filter(Boolean).join(" · ");
+  const tierCounts = result.ranked_jobs.reduce<Record<string, number>>((counts, job) => {
+    const tier = job.match_tier ?? "weak";
+    counts[tier] = (counts[tier] ?? 0) + 1;
+    return counts;
+  }, {});
+
   return (
     <div className="review-page">
-      <div className="review-topbar">
-        <div>
-          <p className="eyebrow mono">
-            {isPaused ? "REVIEW RESULTS" : "SEARCH COMPLETE"} · ITERATION {result.iteration}
-          </p>
+      <header className="review-header">
+        <div className="review-heading">
+          <span className="eyebrow">
+            {isPaused ? "Review results" : "Search complete"} · round {result.iteration + 1}
+          </span>
           <h1>{result.ranked_jobs.length} matching roles found</h1>
+          {searchedFor && <p className="review-query">{searchedFor}</p>}
+          <div className="tier-summary" aria-label="Matches by tier">
+            {(["strong", "good", "stretch", "weak"] as const).map((tier) =>
+              tierCounts[tier] ? (
+                <span key={tier} className={`tier-count tier-count--${tier}`}>
+                  <strong>{tierCounts[tier]}</strong> {tier}
+                </span>
+              ) : null,
+            )}
+          </div>
         </div>
 
         {isPaused && (
-          <button
-            type="button"
-            className="submit-btn submit-btn--secondary refine-toggle"
-            onClick={() => setRefineOpen((v) => !v)}
-          >
-            Refine {refineOpen ? "▴" : "▾"}
-          </button>
+          <div className="review-actions">
+            <button
+              type="button"
+              className="btn btn-secondary refine-toggle"
+              onClick={() => setRefineOpen((v) => !v)}
+              aria-expanded={refineOpen}
+            >
+              Refine search
+            </button>
+            <button type="button" className="btn btn-primary" onClick={handleApprove} disabled={mutation.isPending}>
+              Approve results
+            </button>
+          </div>
         )}
-      </div>
+      </header>
 
       {isPaused && refineOpen && (
         <form
@@ -117,7 +180,23 @@ export default function ReviewPage() {
             handleRefine(refineText);
           }}
         >
-          <label className="refine-label" htmlFor="refine-text">Tell me what to change</label>
+          <label className="refine-label" htmlFor="refine-text">
+            Tell me what to change, in your own words
+          </label>
+          <div className="refine-row">
+            <input
+              id="refine-text"
+              className="text-input"
+              maxLength={600}
+              placeholder='e.g. "more remote roles, no fintech, higher pay"'
+              value={refineText}
+              onChange={(e) => setRefineText(e.target.value)}
+              disabled={mutation.isPending}
+            />
+            <button className="btn btn-primary" type="submit" disabled={mutation.isPending || !refineText.trim()}>
+              {mutation.isPending ? "Updating…" : "Update search"}
+            </button>
+          </div>
           <div className="refine-suggestions">
             {REFINE_SUGGESTIONS.map((s) => (
               <button
@@ -131,18 +210,6 @@ export default function ReviewPage() {
               </button>
             ))}
           </div>
-          <input
-            id="refine-text"
-            className="text-input"
-            maxLength={600}
-            placeholder='e.g. "add Hyderabad and remote", "at least 15 LPA", "no support roles"'
-            value={refineText}
-            onChange={(e) => setRefineText(e.target.value)}
-            disabled={mutation.isPending}
-          />
-          <button className="submit-btn" type="submit" disabled={mutation.isPending || !refineText.trim()}>
-            {mutation.isPending ? "Updating…" : "Update my search"}
-          </button>
         </form>
       )}
 
@@ -151,33 +218,76 @@ export default function ReviewPage() {
       {errorMessage && <div className="error-banner">{errorMessage}</div>}
 
       {mutation.isPending && (
-        <div className="progress-indicator">
-          <span className="progress-pulse" />
-          <span className="mono">{progressMessage}</span>
+        <div className="progress-indicator" role="status">
+          <span className="spinner" />
+          <span>{progressMessage}</span>
         </div>
       )}
 
-      <SearchTrace log={result.search_log ?? []} />
+      <div className="review-layout">
+        <div className="review-main">
+          {isPaused && voteCount > 0 && (
+            <div className="rerank-bar">
+              <span>
+                You rated {voteCount} {voteCount === 1 ? "job" : "jobs"}. Jobs like the ones you liked move up, and
+                ones like those you passed on move down.
+              </span>
+              <button type="button" className="btn btn-primary btn-sm" onClick={handleRerank} disabled={mutation.isPending}>
+                Re-rank with my ratings
+              </button>
+            </div>
+          )}
 
-      <div className="job-list">
-        {result.ranked_jobs.map((job) => (
-          <JobCard key={job.id} job={job} sessionId={sessionId} />
-        ))}
-      </div>
+          <div className="job-list">
+            {result.ranked_jobs.map((job) => (
+              <JobCard
+                key={job.id}
+                job={job}
+                sessionId={sessionId}
+                change={jobChanges.get(job.id)}
+                onVote={isPaused ? handleVote : undefined}
+              />
+            ))}
+          </div>
 
-      <div className="review-footer">
-        {isPaused ? (
-          <button className="submit-btn submit-btn--large" onClick={handleApprove} disabled={mutation.isPending}>
-            Approve these results
-          </button>
-        ) : (
-          <>
-            <p className="subtitle">You approved these results. Good luck with your applications!</p>
-            <button className="submit-btn submit-btn--large" onClick={() => navigate("/")}>
-              Start a new search
-            </button>
-          </>
-        )}
+          <div className="review-footer">
+            {isPaused ? (
+              <>
+                <p className="subtitle">Happy with these? Approve them, or refine the search above.</p>
+                <button className="btn btn-primary btn-lg" onClick={handleApprove} disabled={mutation.isPending}>
+                  Approve these results
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="subtitle">You approved these results. Good luck with your applications!</p>
+                <button className="btn btn-primary btn-lg" onClick={() => navigate("/")}>
+                  Start a new search
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        <aside className="review-side">
+          {comparison && !mutation.isPending && (
+            <IterationChanges
+              comparison={comparison}
+              currency={String(result.preferences.salary_currency ?? "INR")}
+            />
+          )}
+          <SearchTrace log={result.search_log ?? []} />
+          {isPaused && (
+            <div className="review-tip">
+              <p className="review-tip-title">Tips</p>
+              <ul>
+                <li>Open “Why this match?” on any job to see the resume lines behind it.</li>
+                <li>Rate jobs with the thumbs buttons, then re-rank with your ratings.</li>
+                <li>Refine in plain words, like “more remote roles, no fintech”.</li>
+              </ul>
+            </div>
+          )}
+        </aside>
       </div>
     </div>
   );

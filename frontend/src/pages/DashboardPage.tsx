@@ -3,7 +3,6 @@ import { useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { uploadResume } from "../api/resumeApi";
 import { getProfileStatus } from "../api/profileApi";
-import { useAuth } from "../context/AuthContext";
 import { useSession } from "../context/SessionContext";
 import type { ProfileStatus } from "../api/profileApi";
 import type { JobSearchResponse } from "../api/types";
@@ -22,7 +21,6 @@ function isResumeFile(file: File): boolean {
 export default function DashboardPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { logout } = useAuth();
   const { setSessionId } = useSession();
 
   // ── Profile status query ──
@@ -62,35 +60,36 @@ export default function DashboardPage() {
     navigate("/review", { state: { result } });
   };
 
-  const handleLogout = () => {
-    logout();
-    navigate("/login");
-  };
-
   // Decide whether to show the uploader by default
   const needsUpload = !profileLoading && !profile?.has_profile;
+  const initials = (profile?.name || "You")
+    .replace(/\(.*?\)/g, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
 
   // ── Render ──
   return (
     <div className="dashboard">
-      <div className="dashboard-top-bar">
-        <button onClick={handleLogout} className="sign-out-btn">
-          Sign out
-        </button>
-      </div>
-
-      <div className="dashboard-content">
-        {/* Loading skeleton */}
-        {profileLoading && (
+      {profileLoading && (
+        <div className="dashboard-grid">
           <div className="skeleton-card">
             <div className="skeleton-line" />
             <div className="skeleton-line" />
             <div className="skeleton-line" />
           </div>
-        )}
+          <div className="skeleton-card skeleton-card--tall">
+            <div className="skeleton-line" />
+            <div className="skeleton-line" />
+          </div>
+        </div>
+      )}
 
-        {/* ── State A: No resume yet ── */}
-        {needsUpload && !showUploader && (
+      {/* ── State A: No resume yet ── */}
+      {needsUpload && (
+        <div className="upload-page">
           <UploadSection
             file={file}
             setFile={setFile}
@@ -101,49 +100,52 @@ export default function DashboardPage() {
             mutation={uploadMutation}
             title="Upload your resume"
             subtitle="We'll read your skills, experience, and projects to find roles worth your time."
+            primary
           />
-        )}
+        </div>
+      )}
 
-        {/* ── State B: Has resume ── */}
-        {!profileLoading && profile?.has_profile && (
-          <>
-            {/* Profile summary */}
+      {/* ── State B: Has resume ── */}
+      {!profileLoading && profile?.has_profile && (
+        <div className="dashboard-grid">
+          <aside className="dashboard-side">
             <div className="profile-card">
-              <div className="profile-info">
-                <h2>{profile.name || "Your Profile"}</h2>
-                <p className="profile-meta">
-                  {profile.experience_count} experience{profile.experience_count !== 1 ? "s" : ""} on file
-                  {profile.skill_count ? ` · ${profile.skill_count} skills` : ""}
-                  {profile.extra_skill_count
-                    ? ` (${profile.extra_skill_count} found in your projects and experience)`
-                    : ""}
-                </p>
-                {profile.skills && profile.skills.length > 0 && (
-                  <div className="profile-skills">
-                    {profile.skills.map((skill) => (
-                      <span key={skill} className="skill-chip">{skill}</span>
-                    ))}
-                    {(profile.skill_count ?? 0) > profile.skills.length && (
-                      <span className="skill-chip skill-chip--more">
-                        +{(profile.skill_count ?? 0) - profile.skills.length} more
-                      </span>
-                    )}
-                  </div>
-                )}
+              <div className="profile-head">
+                <span className="profile-avatar" aria-hidden="true">{initials || "?"}</span>
+                <div className="profile-info">
+                  <h2>{profile.name || "Your Profile"}</h2>
+                  <p className="profile-meta">
+                    {profile.experience_count} role{profile.experience_count !== 1 ? "s" : ""}
+                    {profile.skill_count ? ` · ${profile.skill_count} skills` : ""}
+                  </p>
+                </div>
               </div>
+              {profile.skills && profile.skills.length > 0 && (
+                <div className="profile-skills">
+                  {profile.skills.map((skill) => (
+                    <span key={skill} className="skill-chip">{skill}</span>
+                  ))}
+                  {(profile.skill_count ?? 0) > profile.skills.length && (
+                    <span className="skill-chip skill-chip--more">
+                      +{(profile.skill_count ?? 0) - profile.skills.length} more
+                    </span>
+                  )}
+                </div>
+              )}
+              {profile.extra_skill_count ? (
+                <p className="profile-note">
+                  {profile.extra_skill_count} of these were found in your projects and experience, not just
+                  your skills list.
+                </p>
+              ) : null}
               <button
-                className="update-resume-btn"
+                className="btn btn-secondary btn-sm update-resume-btn"
                 onClick={() => setShowUploader((v) => !v)}
               >
                 {showUploader ? "Cancel" : "Update resume"}
               </button>
             </div>
 
-            {profile.check && (
-              <ProfileCheckCard check={profile.check} warnings={profile.warnings ?? []} />
-            )}
-
-            {/* Inline uploader (toggled) */}
             {showUploader && (
               <UploadSection
                 file={file}
@@ -158,16 +160,30 @@ export default function DashboardPage() {
               />
             )}
 
-            <div className="section-divider">job search</div>
+            {profile.check && (
+              <ProfileCheckCard check={profile.check} warnings={profile.warnings ?? []} />
+            )}
+          </aside>
 
+          <section className="dashboard-main">
+            <div className="page-header">
+              <h1>Find your next role</h1>
+              <p className="subtitle">
+                Describe what you want in plain words. The agent plans the search, reads every posting and
+                ranks the jobs against your resume.
+              </p>
+            </div>
             <SearchChat
               skills={profile.skills ?? []}
-              onSessionStarted={setSessionId}
+              onSessionStarted={(id) => {
+                setSessionId(id);
+                queryClient.invalidateQueries({ queryKey: ["currentUser"] });
+              }}
               onComplete={handleSearchComplete}
             />
-          </>
-        )}
-      </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
@@ -183,16 +199,18 @@ interface UploadSectionProps {
   mutation: ReturnType<typeof useMutation<any, any, File, any>>;
   title: string;
   subtitle: string;
+  /** The page's main content (its own h1), not a panel beside the profile */
+  primary?: boolean;
 }
 
 function UploadSection({
   file, setFile, isDragging, setIsDragging,
-  handleDrop, handleUpload, mutation, title, subtitle,
+  handleDrop, handleUpload, mutation, title, subtitle, primary = false,
 }: UploadSectionProps) {
   return (
-    <div className="upload-section">
-      <p className="eyebrow mono">CANDIDATE PROFILE</p>
-      <h1>{title}</h1>
+    <div className={`upload-section ${primary ? "upload-section--primary" : ""}`}>
+      {primary && <span className="eyebrow">Step 1 of 2</span>}
+      {primary ? <h1>{title}</h1> : <h3>{title}</h3>}
       <p className="subtitle">{subtitle}</p>
 
       <div
@@ -208,6 +226,7 @@ function UploadSection({
           </>
         ) : (
           <>
+            <span className="dropzone-icon" aria-hidden="true">⬆</span>
             <p>Drag your PDF or Word (.docx) file here, or</p>
             <label className="browse-label">
               browse files
@@ -235,7 +254,7 @@ function UploadSection({
       )}
 
       <button
-        className="submit-btn"
+        className="btn btn-primary btn-lg upload-btn"
         disabled={!file || mutation.isPending}
         onClick={handleUpload}
       >

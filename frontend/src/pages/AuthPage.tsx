@@ -1,19 +1,24 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "../context/AuthContext";
+import { searchErrorMessage } from "../api/jobsApi";
+import Logo from "../components/layout/Logo";
 import "./AuthPage.css";
 
 export default function AuthPage() {
-  const [isLogin, setIsLogin] = useState(true);
+  const [params] = useSearchParams();
+  const [isLogin, setIsLogin] = useState(params.get("mode") !== "signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const { login, register } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const { login, register, startDemo, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setBusy(true);
     try {
       if (isLogin) {
         await login(email, password);
@@ -21,66 +26,104 @@ export default function AuthPage() {
         await register(email, password);
       }
       navigate("/");
-    } catch (err: any) {
-      setError(err.response?.data?.detail || "Authentication failed. Please try again.");
+    } catch (err) {
+      setError(searchErrorMessage(err, "Authentication failed. Please try again."));
+      setBusy(false);
     }
   };
 
+  const handleDemo = async () => {
+    setError("");
+    setBusy(true);
+    try {
+      await startDemo();
+      navigate("/");
+    } catch (err) {
+      setError(searchErrorMessage(err, "Couldn't start the demo. Please try again in a moment."));
+      setBusy(false);
+    }
+  };
+
+  if (isAuthenticated && !busy) return <Navigate to="/" replace />;
+
   return (
     <div className="auth-page-container">
+      <Link to="/" className="brand auth-brand">
+        <Logo />
+        <span>CareerPilot</span>
+      </Link>
+
       <div className="auth-card">
         <div className="auth-header">
-          <h1 className="auth-title">CareerPilot AI</h1>
+          <h1 className="auth-title">{isLogin ? "Sign in to CareerPilot" : "Create your account"}</h1>
           <p className="auth-subtitle">
             {isLogin ? "Welcome back! Please sign in." : "Create an account to get started."}
           </p>
         </div>
 
-        {error && (
-          <div className="auth-error-banner">
-            {error}
-          </div>
-        )}
+        {error && <div className="auth-error-banner">{error}</div>}
 
         <form onSubmit={handleSubmit} className="auth-form">
           <div className="auth-input-group">
-            <label className="auth-label">Email</label>
+            <label className="auth-label" htmlFor="auth-email">
+              Email
+            </label>
             <input
+              id="auth-email"
               type="email"
               required
-              className="auth-input"
+              autoComplete="email"
+              className="text-input"
               placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
           <div className="auth-input-group">
-            <label className="auth-label">Password</label>
+            <label className="auth-label" htmlFor="auth-password">
+              Password
+            </label>
             <input
+              id="auth-password"
               type="password"
               required
-              className="auth-input"
+              autoComplete={isLogin ? "current-password" : "new-password"}
+              className="text-input"
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
           </div>
 
-          <button type="submit" className="auth-button">
+          <button type="submit" className="btn btn-primary btn-lg auth-button" disabled={busy}>
             {isLogin ? "Sign In" : "Create Account"}
           </button>
         </form>
 
+        <div className="auth-divider">
+          <span>or</span>
+        </div>
+
+        <button type="button" className="btn btn-secondary btn-lg auth-demo" onClick={handleDemo} disabled={busy}>
+          Try the live demo, no sign-up
+        </button>
+
         <div className="auth-footer">
           {isLogin ? "Don't have an account? " : "Already have an account? "}
           <button
-            onClick={() => setIsLogin(!isLogin)}
+            type="button"
+            onClick={() => {
+              setIsLogin(!isLogin);
+              setError("");
+            }}
             className="auth-link-button"
           >
             {isLogin ? "Sign up" : "Sign in"}
           </button>
         </div>
       </div>
+
+      <p className="auth-note">Your resume is only used to find and explain matches for you.</p>
     </div>
   );
 }

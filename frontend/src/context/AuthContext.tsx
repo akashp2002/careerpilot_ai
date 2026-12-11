@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { loginUser, registerUser } from "../api/authApi";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getCurrentUser, loginUser, registerUser, startGuestSession } from "../api/authApi";
+import type { CurrentUser } from "../api/authApi";
 import { AUTH_EXPIRED_EVENT, clearSearchState } from "../sessionStorageKeys";
 
 interface AuthContextType {
@@ -8,7 +9,11 @@ interface AuthContextType {
   isAuthenticated: boolean;
   login: (email: string, pass: string) => Promise<void>;
   register: (email: string, pass: string) => Promise<void>;
+  /** Signs in as a new demo guest (sample resume, 24 hours) */
+  startDemo: () => Promise<void>;
   logout: () => void;
+  /** Who is signed in; null until loaded */
+  user: CurrentUser | null;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -33,9 +38,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const register = async (email: string, pass: string) => {
+    queryClient.clear(); // a guest creating an account: nothing of theirs carries over
+    clearSearchState();
     const res = await registerUser(email, pass);
     setToken(res.access_token);
   };
+
+  const startDemo = async () => {
+    queryClient.clear();
+    clearSearchState();
+    const res = await startGuestSession();
+    localStorage.setItem("token", res.access_token); // before the first request that needs it
+    setToken(res.access_token);
+  };
+
+  const { data: user } = useQuery({
+    queryKey: ["currentUser", token],
+    queryFn: getCurrentUser,
+    enabled: isAuthenticated,
+    staleTime: 30_000,
+  });
 
   // Drop everything tied to the signed-in user: cached API data (e.g. the
   // profile) and this tab's search results.
@@ -51,7 +73,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [logout]);
 
   return (
-    <AuthContext.Provider value={{ token, isAuthenticated, login, register, logout }}>
+    <AuthContext.Provider
+      value={{ token, isAuthenticated, login, register, startDemo, logout, user: isAuthenticated ? user ?? null : null }}
+    >
       {children}
     </AuthContext.Provider>
   );

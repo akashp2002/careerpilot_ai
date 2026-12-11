@@ -63,7 +63,7 @@ def world(monkeypatch):
 
 def _ranker(strong_ids_per_call):
     """score_jobs stand-in: every job scores 40 except the first N, which score 80."""
-    def score(profile, jobs, prefs=None):
+    def score(profile, jobs, prefs=None, votes=None):
         n = strong_ids_per_call(len(jobs))
         return [{**job, "match_score": 80 if i < n else 40} for i, job in enumerate(jobs)]
     return score
@@ -143,3 +143,65 @@ def test_salary_change_only_reranks():
     assert route_after_hitl({"user_feedback": {"approved": False, "updated_preferences": {"remote_ok": False}}}) == "planner"
     assert route_after_hitl({"user_feedback": {"approved": False, "updated_preferences": {"exclude": []}}}) == "planner"
     assert route_after_hitl({"user_feedback": {"approved": True}}) == "end"
+
+
+async def test_iteration_changes_after_a_refinement(world):
+    from app.agents.history import iteration_changes
+
+    _, monkeypatch = world
+    monkeypatch.setattr(matching, "score_jobs", _ranker(lambda n: n))
+    monkeypatch.setattr(reflection, "MIN_STRONG_MATCHES", 3)
+    graph = builder.compile(checkpointer=MemorySaver())
+    config = {"configurable": {"thread_id": "t5"}}
+    first = await _run(graph, config, _initial())
+    assert (await iteration_changes(graph, "t5")) == {"iterations": [0], "comparison": None}
+
+    second = await _run(graph, config, Command(resume={
+        "approved": False, "message": "only Mumbai", "updated_preferences": {"locations": ["Mumbai"]},
+    }))
+    changes = await iteration_changes(graph, "t5")
+
+    assert changes["iterations"] == [0, 1]
+    comparison = changes["comparison"]
+    assert (comparison["from_iteration"], comparison["to_iteration"]) == (0, 1)
+    assert comparison["feedback"] == {"message": "only Mumbai", "changed": ["locations"]}
+    assert [c["field"] for c in comparison["preference_changes"]] == ["locations"]
+    old_ids = {j["id"] for j in first["ranked_jobs"]}
+    new_ids = {j["id"] for j in second["ranked_jobs"]}
+    assert {j["id"] for j in comparison["added"]} == new_ids - old_ids
+    assert {j["id"] for j in comparison["removed"]} == old_ids - new_ids
+
+
+async def test_rerank_with_ratings_reorders_without_a_new_search(world):
+    from app.agents.history import iteration_changes
+
+    seen, monkeypatch = world
+    monkeypatch.setattr(reflection, "MIN_STRONG_MATCHES", 3)
+    votes = []
+
+    def ranker(profile, jobs, prefs=None, votes_=None):
+        passed = {v["job_id"] for v in votes_ or [] if v["verdict"] < 0}
+        ordered = [j for j in jobs if j["id"] not in passed] + [j for j in jobs if j["id"] in passed]
+        return [{**job, "match_score": 80} for job in ordered]
+
+    async def load(user_id):
+        assert user_id == "u1"
+        return list(votes)
+
+    monkeypatch.setattr(matching, "score_jobs", ranker)
+    monkeypatch.setattr(matching, "load_votes", load)
+    graph = builder.compile(checkpointer=MemorySaver())
+    config = {"configurable": {"thread_id": "u1:t6"}}
+    first = await _run(graph, config, _initial())
+    searches = len(seen["plans"])
+
+    top = first["ranked_jobs"][0]["id"]
+    votes.append({"job_id": top, "verdict": -1, "job": {"id": top}})
+    second = await _run(graph, config, Command(resume={"approved": False, "rerank": True}))
+
+    assert len(seen["plans"]) == searches  # no new search: straight back to ranking
+    assert second["ranked_jobs"][-1]["id"] == top and second["iteration"] == 1
+    comparison = (await iteration_changes(graph, "u1:t6"))["comparison"]
+    assert comparison["feedback"] == {"message": "", "changed": ["your ratings"]}
+    assert comparison["added"] == comparison["removed"] == comparison["preference_changes"] == []
+    assert any(m["id"] == top and m["previous_rank"] == 1 for m in comparison["moved"])

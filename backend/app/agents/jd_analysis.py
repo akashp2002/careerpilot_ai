@@ -1,7 +1,7 @@
 import asyncio
 import logging
 
-from app.agents.state import GraphState
+from app.agents.state import GraphState, replace
 from app.core.job_analyzer import analyze_job_batch
 from app.core.job_cache import get_cached_analyses, save_to_cache
 
@@ -14,13 +14,10 @@ MAX_CONCURRENT_BATCHES = 5
 logger = logging.getLogger(__name__)
 
 
-async def jd_analysis_node(state: GraphState) -> GraphState:
+async def jd_analysis_node(state: GraphState) -> dict:
     search_round = state.get("search_round", 0)
     limit = MAX_LISTINGS_TO_ANALYZE if search_round == 0 else MAX_NEW_LISTINGS_PER_BROADEN
     raw_listings = state.get("raw_listings", [])[:limit]
-    # A broadened round's listings are all new (job_search drops ones seen
-    # before), so they're added to the jobs already analyzed.
-    previous = state.get("analyzed_jobs", []) if search_round > 0 else []
 
     cache_map = await get_cached_analyses(raw_listings)
 
@@ -66,5 +63,7 @@ async def jd_analysis_node(state: GraphState) -> GraphState:
         await save_to_cache([job for job in fresh_analyzed if job.get("analysis_method") != "rules"])
         analyzed.extend(fresh_analyzed)
 
-    state["analyzed_jobs"] = previous + analyzed
-    return state
+    # A broadened round's listings are all new (job_search drops ones seen
+    # before), so they're added to the jobs already analyzed; a first round
+    # starts the list over.
+    return {"analyzed_jobs": analyzed if search_round > 0 else replace(analyzed)}

@@ -37,7 +37,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 
 from app.agents.job_search import is_remote_location
-from app.agents.state import GraphState
+from app.agents.state import GraphState, replace
 from app.core.database import AsyncSessionLocal
 from app.core.guardrails import detect_prompt_injection, sanitize_text
 from groq import BadRequestError
@@ -489,7 +489,7 @@ def _log_entry(search_round: int, mode: str, plan: dict, probes: list[dict]) -> 
     }
 
 
-async def planner_node(state: GraphState) -> GraphState:
+async def planner_node(state: GraphState) -> dict:
     """Plans a new search. Everything from an earlier search is reset."""
     preferences = state.get("preferences", {})
     profile = state.get("candidate_profile", {})
@@ -516,20 +516,18 @@ async def planner_node(state: GraphState) -> GraphState:
     # A refinement that led here stays at the top of the new log
     previous_log = state.get("search_log") or []
     carried = previous_log[-1:] if previous_log and previous_log[-1].get("step") == "feedback" else []
-    state.update({
+    return {
         "plan": plan,
         "search_round": 0,
-        "seen_listing_keys": [],
+        "seen_listing_keys": replace([]),
         "raw_listings": [],
-        "analyzed_jobs": [],
+        "analyzed_jobs": replace([]),
         "ranked_jobs": [],
-        "explanations": {},
-        "search_log": [*carried, _log_entry(0, mode, plan, probes)],
-    })
-    return state
+        "search_log": replace([*carried, _log_entry(0, mode, plan, probes)]),
+    }
 
 
-async def broaden_node(state: GraphState) -> GraphState:
+async def broaden_node(state: GraphState) -> dict:
     """Re-plans with the previous round's results in front of the planner."""
     preferences = state.get("preferences", {})
     previous = state.get("plan") or {}
@@ -552,7 +550,5 @@ async def broaden_node(state: GraphState) -> GraphState:
     search_round = state.get("search_round", 0) + 1
     logger.info("Broadened plan, round %s (%s): terms=%s locations=%s pages=%s",
                 search_round, mode, plan["terms"], plan["locations"], plan["pages"])
-    state["plan"] = plan
-    state["search_round"] = search_round
-    state["search_log"] = [*log, _log_entry(search_round, mode, plan, probes)]
-    return state
+    return {"plan": plan, "search_round": search_round,
+            "search_log": [_log_entry(search_round, mode, plan, probes)]}

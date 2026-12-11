@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { chatJobSearch, followJobSearch, searchErrorMessage } from "../api/jobsApi";
 import type { ChatTurn, JobSearchResponse } from "../api/types";
 import "./SearchChat.css";
+import Logo from "./layout/Logo";
 
 const MAX_MESSAGE_LENGTH = 600;
 
@@ -106,8 +107,13 @@ export default function SearchChat({ skills, onSessionStarted, onComplete }: Sea
 
   return (
     <section className="search-chat" aria-label="Job search assistant">
-      <p className="eyebrow mono">FIND ROLES</p>
-      <h2>What are you looking for?</h2>
+      <div className="chat-header">
+        <Logo size={30} />
+        <div>
+          <p className="chat-title">Search assistant</p>
+          <p className="chat-subtitle">Plans the search, reads each posting and ranks it against your resume</p>
+        </div>
+      </div>
 
       <div className="chat-log" ref={listRef} aria-live="polite">
         <div className="chat-message chat-message--assistant">
@@ -168,7 +174,7 @@ export default function SearchChat({ skills, onSessionStarted, onComplete }: Sea
           disabled={busy}
           aria-label="Describe the job you're looking for"
         />
-        <button className="submit-btn chat-send" type="submit" disabled={busy || !draft.trim()}>
+        <button className="btn btn-primary chat-send" type="submit" disabled={busy || !draft.trim()}>
           {busy ? "Searching…" : "Send"}
         </button>
       </form>

@@ -1,6 +1,7 @@
 import axios from "axios";
 import { apiClient, apiBaseUrl } from "./client";
 import type {
+  IterationChanges,
   ChatSearchResponse,
   ChatTurn,
   JobResumeRequest,
@@ -90,6 +91,14 @@ export async function rateMatch(sessionId: string, jobId: string, verdict: Match
   await apiClient.post("/api/jobs/feedback", { session_id: sessionId, job_id: jobId, verdict });
 }
 
+/** What changed between the last two review rounds, from the search's checkpoint history */
+export async function getIterationChanges(sessionId: string): Promise<IterationChanges> {
+  const response = await apiClient.get<IterationChanges>(
+    `/api/jobs/sessions/${encodeURIComponent(sessionId)}/changes`
+  );
+  return response.data;
+}
+
 export interface StreamProgressEvent {
   type: "progress";
   node: string;
@@ -104,20 +113,34 @@ interface StreamCompleteEvent {
 interface StreamErrorEvent {
   type: "error";
   message: string;
+  /** The server is restarting: the search continues, so reconnect */
+  retry?: boolean;
 }
 
 type StreamEvent = StreamProgressEvent | StreamCompleteEvent | StreamErrorEvent;
 
-/** Follows a search session until it finishes and returns its result. */
-export async function followJobSearch(
+/** A dropped connection or a restarting server: worth connecting again. */
+class RetryableStreamError extends Error {}
+
+// A deploy restarts the server in well under this; the search then continues
+// from its last checkpoint, so the page waits for it instead of failing.
+const RECONNECT_GIVE_UP_MS = 3 * 60 * 1000;
+const RECONNECT_MAX_DELAY_MS = 8000;
+
+async function readJobSearch(
   sessionId: string,
   onProgress: (event: StreamProgressEvent) => void
 ): Promise<JobSearchResponse> {
   const token = localStorage.getItem("token");
-  const response = await fetch(
-    `${apiBaseUrl}/api/jobs/sessions/${encodeURIComponent(sessionId)}/events`,
-    { headers: token ? { Authorization: `Bearer ${token}` } : {} }
-  );
+  let response: Response;
+  try {
+    response = await fetch(
+      `${apiBaseUrl}/api/jobs/sessions/${encodeURIComponent(sessionId)}/events`,
+      { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+    );
+  } catch {
+    throw new RetryableStreamError("Lost the connection to the server.");
+  }
 
   if (!response.ok) {
     if (response.status === 401) {
@@ -125,6 +148,7 @@ export async function followJobSearch(
       throw new Error("Your login expired. Please sign in again.");
     }
     if (response.status === 429) throw new Error("Too many requests. Wait a minute and try again.");
+    if (response.status >= 502) throw new RetryableStreamError("The server is restarting.");
     throw new Error("Couldn't follow the search. Please try again.");
   }
   if (!response.body) throw new Error("No response stream available");
@@ -134,10 +158,15 @@ export async function followJobSearch(
   let buffer = "";
 
   while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
+    let chunk: ReadableStreamReadResult<Uint8Array>;
+    try {
+      chunk = await reader.read();
+    } catch {
+      throw new RetryableStreamError("Lost the connection to the server.");
+    }
+    if (chunk.done) break;
 
-    buffer += decoder.decode(value, { stream: true });
+    buffer += decoder.decode(chunk.value, { stream: true });
     const messages = buffer.split("\n\n");
     buffer = messages.pop() || "";
 
@@ -148,11 +177,41 @@ export async function followJobSearch(
 
       if (event.type === "progress") onProgress(event);
       else if (event.type === "complete") return event.result;
-      else if (event.type === "error") throw new Error(event.message);
+      else if (event.type === "error") {
+        throw event.retry ? new RetryableStreamError(event.message) : new Error(event.message);
+      }
     }
   }
 
-  throw new Error("The connection closed before the search finished. Please try again.");
+  throw new RetryableStreamError("The connection closed before the search finished.");
+}
+
+/**
+ * Follows a search until it finishes. If the connection drops, or the server
+ * restarts (the search then continues from its last checkpoint), it connects
+ * again with growing waits rather than failing.
+ */
+export async function followJobSearch(
+  sessionId: string,
+  onProgress: (event: StreamProgressEvent) => void
+): Promise<JobSearchResponse> {
+  const startedAt = Date.now();
+  let delay = 1000;
+  while (true) {
+    try {
+      return await readJobSearch(sessionId, onProgress);
+    } catch (error) {
+      if (!(error instanceof RetryableStreamError) || Date.now() - startedAt > RECONNECT_GIVE_UP_MS) {
+        if (error instanceof RetryableStreamError) {
+          throw new Error("Lost the connection to the search. Please try again.", { cause: error });
+        }
+        throw error;
+      }
+      onProgress({ type: "progress", node: "reconnecting", message: `${error.message} Reconnecting...` });
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      delay = Math.min(delay * 2, RECONNECT_MAX_DELAY_MS);
+    }
+  }
 }
 
 /** Turns any error from the calls above into a message for the user. */

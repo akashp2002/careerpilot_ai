@@ -5,13 +5,19 @@ test.describe('Authentication', () => {
   const testEmail = `testuser_${timestamp}@example.com`;
   const testPassword = 'SecurePassword123!';
 
+  test('shows the landing page to visitors who are signed out', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('h1')).toHaveText('Find jobs that actually fit your resume.');
+    await expect(page.getByRole('button', { name: 'Try the live demo' }).first()).toBeVisible();
+  });
+
   test('redirects unauthenticated users to login page', async ({ page }) => {
     // Attempt to access a protected route
-    await page.goto('/');
-    
+    await page.goto('/review');
+
     // Should be redirected to /login
     await expect(page).toHaveURL(/.*\/login/);
-    await expect(page.locator('h1')).toHaveText('CareerPilot AI');
+    await expect(page.locator('h1')).toHaveText('Sign in to CareerPilot');
     await expect(page.locator('.auth-subtitle')).toHaveText('Welcome back! Please sign in.');
   });
 

@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.agents.state import REPLACE, entries
 from app.agents import planner
 from app.agents.planner import broaden_by_rules, finalize_plan
 
@@ -198,10 +199,11 @@ async def test_planner_node_uses_and_fills_the_cache(monkeypatch):
     first = await planner.planner_node(dict(state))
     second = await planner.planner_node(dict(state))
 
-    assert first["search_round"] == 0 and first["analyzed_jobs"] == []  # a new search starts clean
-    assert [e["mode"] for e in (first["search_log"][0], second["search_log"][0])] == ["agent", "cached"]
+    # A new search starts clean: lists are replaced, not added to
+    assert first["search_round"] == 0 and entries(first["analyzed_jobs"]) == [] and is_replace(first["analyzed_jobs"])
+    assert [entries(r["search_log"])[0]["mode"] for r in (first, second)] == ["agent", "cached"]
     assert second["plan"] == first["plan"]
-    assert first["search_log"][0]["probes"][0]["right_title"] == 8
+    assert entries(first["search_log"])[0]["probes"][0]["right_title"] == 8
 
 
 async def test_degraded_plans_are_not_cached(monkeypatch):
@@ -266,3 +268,7 @@ def test_experienced_searches_skip_internships():
     assert {"intern", "internship", "trainee"} <= set(plan["exclude"])
     intern_search = finalize_plan({}, PREFS | {"role": "Software Engineering Intern", "seniority": "internship"})
     assert "intern" not in intern_search["exclude"]
+
+
+def is_replace(update) -> bool:
+    return isinstance(update, dict) and REPLACE in update

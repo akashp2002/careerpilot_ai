@@ -32,6 +32,18 @@ interface JobCardProps {
   job: RankedJob;
   /** The search the job came from; thumbs feedback needs it */
   sessionId?: string | null;
+  /** Since the last review round: "new", or how many places it moved (+ up) */
+  change?: "new" | number;
+  /** Told the vote that was saved (and the one it replaced) */
+  onVote?: (jobId: string, verdict: MatchVerdict, previous: MatchVerdict) => void;
+}
+
+/** The vote this job was last ranked with, so it shows after a reload */
+function savedVerdict(job: RankedJob): MatchVerdict {
+  const reason = job.score_breakdown.your_feedback?.reason;
+  if (reason === "You liked this job") return 1;
+  if (reason === "You passed on this job") return -1;
+  return 0;
 }
 
 /** Older saved results have only a score: the same cut-offs the ranker uses for display */
@@ -76,9 +88,9 @@ const SOURCE_LABELS: Record<string, string> = {
   remoteok: "RemoteOK",
 };
 
-export default function JobCard({ job, sessionId }: JobCardProps) {
+export default function JobCard({ job, sessionId, change, onVote }: JobCardProps) {
   const { score_breakdown } = job;
-  const [verdict, setVerdict] = useState<MatchVerdict>(0);
+  const [verdict, setVerdict] = useState<MatchVerdict>(() => savedVerdict(job));
   const [feedbackError, setFeedbackError] = useState(false);
   const salary = formatSalaryRange(job.salary_min, job.salary_max, job.salary_currency);
   const requirements = [requirementSummary(job), postedAgo(job.posted_at)].filter(Boolean).join(" · ");
@@ -91,6 +103,7 @@ export default function JobCard({ job, sessionId }: JobCardProps) {
     setFeedbackError(false);
     try {
       await rateMatch(sessionId, job.id, value);
+      onVote?.(job.id, value, previous);
     } catch {
       setVerdict(previous);
       setFeedbackError(true);
@@ -98,12 +111,22 @@ export default function JobCard({ job, sessionId }: JobCardProps) {
   }
 
   return (
-    <div className="job-card">
+    <article className={`job-card job-card--${tierOf(job)}`}>
       <div className="job-card-header">
-        <div>
-          <h3>{job.title}</h3>
+        <div className="job-card-heading">
+          <h3>
+            {job.title}
+            {change === "new" && <span className="job-change job-change--new">New</span>}
+            {typeof change === "number" && change !== 0 && (
+              <span className={`job-change ${change > 0 ? "job-change--up" : ""}`}>
+                {change > 0 ? `↑ ${change}` : `↓ ${-change}`}
+              </span>
+            )}
+          </h3>
           <p className="job-meta">
-            {job.company} · {job.location}
+            <span className="job-company">{job.company}</span>
+            <span className="job-dot">·</span>
+            {job.location}
             {SOURCE_LABELS[job.source ?? ""] && (
               <span className="job-source">{SOURCE_LABELS[job.source ?? ""]}</span>
             )}
@@ -113,56 +136,94 @@ export default function JobCard({ job, sessionId }: JobCardProps) {
         <MatchTier tier={tierOf(job)} />
       </div>
 
-
-      {score_breakdown.seniority_penalty_applied && (
-        <div className="job-flag">Seniority level may exceed your current experience</div>
+      {(score_breakdown.your_feedback ||
+        score_breakdown.seniority_penalty_applied ||
+        score_breakdown.data_completeness < 50) && (
+        <div className="job-flags">
+          {score_breakdown.your_feedback && (
+            <span
+              className={`job-flag ${score_breakdown.your_feedback.change < 0 ? "job-flag--muted" : "job-flag--feedback"}`}
+            >
+              {score_breakdown.your_feedback.change > 0 ? "↑" : "↓"} {score_breakdown.your_feedback.reason}
+            </span>
+          )}
+          {score_breakdown.seniority_penalty_applied && (
+            <span className="job-flag">Seniority level may exceed your current experience</span>
+          )}
+          {score_breakdown.data_completeness < 50 && (
+            <span className="job-flag job-flag--muted">Limited details in this posting</span>
+          )}
+        </div>
       )}
-      {score_breakdown.data_completeness < 50 && (
-        <div className="job-flag job-flag--muted">Limited details available in this posting</div>
-      )}
 
-      <div className="skills-row">
-        {score_breakdown.matched_skills.map((s) => (
-          <span key={s} className="skill-tag skill-tag--matched mono">✓ {s}</span>
-        ))}
-        {score_breakdown.missing_skills.map((s) => (
-          <span key={s} className="skill-tag skill-tag--missing mono">{s}</span>
-        ))}
-      </div>
+      {(score_breakdown.matched_skills.length > 0 || score_breakdown.missing_skills.length > 0) && (
+        <div className="skills-row">
+          {score_breakdown.matched_skills.map((s) => (
+            <span key={s} className="skill-tag skill-tag--matched">✓ {s}</span>
+          ))}
+          {score_breakdown.missing_skills.map((s) => (
+            <span key={s} className="skill-tag skill-tag--missing" title="Asked for, not found in your resume">
+              {s}
+            </span>
+          ))}
+        </div>
+      )}
 
       {sessionId && <MatchExplanation sessionId={sessionId} jobId={job.id} />}
 
       <div className="job-card-footer">
-        {salary && <span className="salary mono">{salary}</span>}
-        {sessionId && (
-          <span className="match-feedback" role="group" aria-label="Is this a good match?">
-            <button
-              type="button"
-              className={`feedback-btn ${verdict === 1 ? "feedback-btn--on" : ""}`}
-              aria-pressed={verdict === 1}
-              aria-label="Good match"
-              title="Good match"
-              onClick={() => vote(1)}
-            >
-              👍
-            </button>
-            <button
-              type="button"
-              className={`feedback-btn ${verdict === -1 ? "feedback-btn--on" : ""}`}
-              aria-pressed={verdict === -1}
-              aria-label="Not a good match"
-              title="Not a good match"
-              onClick={() => vote(-1)}
-            >
-              👎
-            </button>
-            {feedbackError && <span className="feedback-error">Couldn't save that</span>}
-          </span>
-        )}
-        <a href={job.redirect_url} target="_blank" rel="noopener noreferrer" className="view-link">
-          View posting →
-        </a>
+        {salary ? <span className="salary">{salary}</span> : <span className="salary salary--none">Salary not listed</span>}
+        <div className="job-card-actions">
+          {sessionId && (
+            <span className="match-feedback" role="group" aria-label="Is this a good match?">
+              {feedbackError && <span className="feedback-error">Couldn't save that</span>}
+              <button
+                type="button"
+                className={`feedback-btn ${verdict === 1 ? "feedback-btn--on feedback-btn--up" : ""}`}
+                aria-pressed={verdict === 1}
+                aria-label="Good match"
+                title="Good match: rank jobs like this higher"
+                onClick={() => vote(1)}
+              >
+                <ThumbIcon />
+              </button>
+              <button
+                type="button"
+                className={`feedback-btn ${verdict === -1 ? "feedback-btn--on feedback-btn--down" : ""}`}
+                aria-pressed={verdict === -1}
+                aria-label="Not a good match"
+                title="Not for me: rank jobs like this lower"
+                onClick={() => vote(-1)}
+              >
+                <ThumbIcon down />
+              </button>
+            </span>
+          )}
+          <a href={job.redirect_url} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm view-link">
+            View posting ↗
+          </a>
+        </div>
       </div>
-    </div>
+    </article>
+  );
+}
+
+function ThumbIcon({ down = false }: { down?: boolean }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      style={down ? { transform: "rotate(180deg)" } : undefined}
+    >
+      <path d="M7 10v12" />
+      <path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
+    </svg>
   );
 }

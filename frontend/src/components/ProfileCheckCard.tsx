@@ -24,7 +24,7 @@ export default function ProfileCheckCard({ check, warnings }: ProfileCheckCardPr
 
   return (
     <section className={`profile-check ${allFound ? "profile-check--ok" : ""}`} aria-label="Profile check">
-      <p className="eyebrow mono">PROFILE CHECK</p>
+      <span className="eyebrow">{allFound ? "✓ Profile verified" : "Profile check"}</span>
       <p className="profile-check-summary">
         {allFound
           ? `All ${checked_count} details we extracted were found in your resume.`

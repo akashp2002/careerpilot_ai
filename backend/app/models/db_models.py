@@ -14,6 +14,11 @@ class User(Base):
     email = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+    # Demo guests (app/demo/guests.py): temporary, and what they can spend is counted
+    is_guest = Column(Boolean, nullable=False, default=False, server_default="false", index=True)
+    guest_searches = Column(Integer, nullable=False, default=0, server_default="0")
+    guest_explanations = Column(Integer, nullable=False, default=0, server_default="0")
+    guest_uploads = Column(Integer, nullable=False, default=0, server_default="0")
     
 class CandidateProfile(Base):
     __tablename__ = "candidate_profiles"
@@ -102,8 +107,22 @@ class MatchFeedback(Base):
     tier = Column(String(10))
     score = Column(Float)
     signals = Column(JSON)
+    job = Column(JSON)  # what the job was (title, company, skills), so later searches can find similar ones
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     __table_args__ = (UniqueConstraint("user_id", "session_id", "job_id", name="uq_match_feedback_job"),)
+
+
+class SearchRun(Base):
+    """A search's run status, so runs a restart interrupted are resumed from
+    their last checkpoint when the server comes back (see SearchRunner)."""
+    __tablename__ = "search_runs"
+
+    session_id = Column(String(100), primary_key=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    status = Column(String(20), nullable=False, index=True)  # running, awaiting_review, completed, failed
+    resume_count = Column(Integer, nullable=False, default=0)
+    started_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 

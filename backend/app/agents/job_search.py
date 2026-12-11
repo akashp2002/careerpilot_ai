@@ -67,17 +67,54 @@ def _exclusion_pattern(words: list[str]) -> re.Pattern | None:
     return re.compile(r"(?<![a-z0-9])(?:" + "|".join(re.escape(w) for w in words) + r")(?![a-z0-9])")
 
 
-def filter_listings(listings: list[dict], terms: list[str], exclude: list[str]) -> tuple[list[dict], int, int]:
+# "No fintech": an industry rarely appears in a job title, so these are looked
+# for in the title, the company name and the description, with the words
+# postings use for it. An industry not listed here is matched as written.
+INDUSTRY_TERMS = {
+    "fintech": ["fintech", "financial technology", "neobank", "digital lending", "lending platform",
+                "payment gateway", "payments platform", "digital payments"],
+    "crypto": ["crypto", "cryptocurrency", "blockchain", "web3", "defi", "nft"],
+    "gambling": ["gambling", "betting", "casino", "real money gaming", "fantasy sports"],
+    "edtech": ["edtech", "ed-tech", "education technology", "online learning platform"],
+    "adtech": ["adtech", "ad tech", "advertising technology", "programmatic advertising"],
+    "healthtech": ["healthtech", "health tech", "healthcare technology", "digital health"],
+    "insurance": ["insurance", "insurtech"],
+    "banking": ["banking", "bank"],
+    "consulting": ["consulting", "consultancy"],
+    "staffing": ["staffing", "recruitment agency", "placement agency"],
+    "defense": ["defense", "defence", "military"],
+    "ecommerce": ["e-commerce", "ecommerce", "online retail"],
+    "gaming": ["gaming", "game studio", "video games"],
+}
+INDUSTRY_TEXT_CHARS = 3000
+
+
+def industry_pattern(industries: list[str]) -> re.Pattern | None:
+    words = []
+    for industry in industries or []:
+        key = industry.strip().lower()
+        words += INDUSTRY_TERMS.get(key) or INDUSTRY_TERMS.get(key.removesuffix(" companies")) or [key]
+    return _exclusion_pattern(words)
+
+
+def filter_listings(listings: list[dict], terms: list[str], exclude: list[str],
+                    avoid_industries: list[str] | None = None) -> tuple[list[dict], int, int]:
     """(kept, excluded_count, off_target_count).
 
-    Off-target also covers RemoteOK jobs that are remote only within another
-    country ("USA only"): a job seeker in India can't take them.
+    Excluded: a skipped word in the title, or an avoided industry in the
+    title, company or description. Off-target also covers RemoteOK jobs that
+    are remote only within another country ("USA only"): a job seeker in
+    India can't take them.
     """
     excluded_re = _exclusion_pattern(exclude)
+    industry_re = industry_pattern(avoid_industries or [])
     kept, excluded, off_target = [], 0, 0
     for job in listings:
         title = job.get("title") or ""
+        about = f"{title}\n{job.get('company') or ''}\n{(job.get('description') or '')[:INDUSTRY_TEXT_CHARS]}"
         if excluded_re and excluded_re.search(title.lower()):
+            excluded += 1
+        elif industry_re and industry_re.search(about.lower()):
             excluded += 1
         elif job.get("source") == "remoteok" and not remote_open_to_market(job.get("location") or ""):
             off_target += 1
@@ -89,7 +126,7 @@ def filter_listings(listings: list[dict], terms: list[str], exclude: list[str]) 
     return kept, excluded, off_target
 
 
-async def job_search_node(state: GraphState) -> GraphState:
+async def job_search_node(state: GraphState) -> dict:
     preferences = state.get("preferences", {})
     plan = state.get("plan") or plan_from_preferences(preferences)
     search_round = state.get("search_round", 0)
@@ -157,22 +194,24 @@ async def job_search_node(state: GraphState) -> GraphState:
         fetched.extend(result)
 
     unique = _dedupe_listings(fetched)
-    kept, excluded, off_target = filter_listings(unique, terms, plan.get("exclude") or [])
+    kept, excluded, off_target = filter_listings(unique, terms, plan.get("exclude") or [],
+                                                 preferences.get("avoid_industries") or [])
 
     seen = set(state.get("seen_listing_keys") or [])
     new = [job for job in kept if listing_key(job) not in seen]
 
-    state["raw_listings"] = new
-    state["seen_listing_keys"] = sorted(seen | {listing_key(job) for job in new})
-    state["search_log"] = [*(state.get("search_log") or []), {
-        "step": "search",
-        "round": search_round,
-        "calls": len(adzuna_calls) + len(remoteok_terms) + len(company_calls),
-        "failed_calls": failed,
-        "fetched": len(unique),
-        "excluded": excluded,
-        "off_target": off_target,
-        "new": len(new),
-        "new_by_source": dict(Counter(job.get("source") or "other" for job in new).most_common()),
-    }]
-    return state
+    return {
+        "raw_listings": new,
+        "seen_listing_keys": [listing_key(job) for job in new],
+        "search_log": [{
+            "step": "search",
+            "round": search_round,
+            "calls": len(adzuna_calls) + len(remoteok_terms) + len(company_calls),
+            "failed_calls": failed,
+            "fetched": len(unique),
+            "excluded": excluded,
+            "off_target": off_target,
+            "new": len(new),
+            "new_by_source": dict(Counter(job.get("source") or "other" for job in new).most_common()),
+        }],
+    }

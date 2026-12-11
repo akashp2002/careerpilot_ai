@@ -1,4 +1,9 @@
+import asyncio
+
+import httpx
+from langgraph.errors import NodeTimeoutError
 from langgraph.graph import END, StateGraph
+from langgraph.types import RetryPolicy
 
 from app.agents.hitl import hitl_node
 from app.agents.jd_analysis import jd_analysis_node
@@ -18,15 +23,58 @@ from app.agents.state import GraphState
 # Explanations aren't written here: each job's is generated when its card is
 # opened (GET /api/jobs/sessions/{id}/jobs/{job_id}/explanation), so a search
 # makes no explanation calls for jobs nobody looks at.
+
+
+def is_transient(error: Exception) -> bool:
+    """Failures worth running a node again for: it ran out of time, or a
+    network call or the database dropped. A bug (ValueError, KeyError...)
+    would only fail again, so it isn't retried."""
+    if isinstance(error, (NodeTimeoutError, asyncio.TimeoutError, TimeoutError, ConnectionError,
+                          httpx.TransportError)):
+        return True
+    if isinstance(error, httpx.HTTPStatusError):
+        return error.response.status_code >= 500
+    # Database connection errors (asyncpg, psycopg) without importing the drivers here
+    return type(error).__name__ in {"ConnectionDoesNotExistError", "InterfaceError", "OperationalError",
+                                    "CannotConnectNowError"}
+
+
+def retry(attempts: int) -> RetryPolicy:
+    return RetryPolicy(max_attempts=attempts, initial_interval=1.0, backoff_factor=2.0, max_interval=8.0,
+                       retry_on=is_transient)
+
+
+# Per node: (attempts, seconds before an attempt is stopped). Each node
+# already falls back inside (Groq -> Gemini -> rules, a failed job board is
+# skipped), so these are for what those can't absorb: a hung call or a
+# dropped connection. Analysis is allowed the longest: on the Gemini fallback
+# 25 postings can take two minutes.
+NODE_POLICIES = {
+    "planner": (2, 120),
+    "broaden": (2, 120),
+    "job_search": (3, 90),
+    "jd_analysis": (2, 300),
+    "matching_ranking": (2, 120),
+}
+
 builder = StateGraph(GraphState)
 
-builder.add_node("planner", planner_node)
-builder.add_node("job_search", job_search_node)
-builder.add_node("jd_analysis", jd_analysis_node)
-builder.add_node("matching_ranking", matching_ranking_node)
-builder.add_node("reflect", reflect_node)
-builder.add_node("broaden", broaden_node)
-builder.add_node("hitl", hitl_node)
+
+def _add(name: str, node) -> None:
+    if name in NODE_POLICIES:
+        attempts, seconds = NODE_POLICIES[name]
+        builder.add_node(name, node, retry_policy=retry(attempts), timeout=seconds)
+    else:
+        builder.add_node(name, node)
+
+
+_add("planner", planner_node)
+_add("job_search", job_search_node)
+_add("jd_analysis", jd_analysis_node)
+_add("matching_ranking", matching_ranking_node)
+_add("reflect", reflect_node)
+_add("broaden", broaden_node)
+_add("hitl", hitl_node)
 
 builder.set_entry_point("planner")
 builder.add_edge("planner", "job_search")

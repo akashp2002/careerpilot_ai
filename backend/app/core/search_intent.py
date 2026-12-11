@@ -228,6 +228,8 @@ def summarize(preferences: dict) -> str:
     remote = preferences.get("remote_ok")
     if not places:
         where = "remote"
+    elif remote and preferences.get("prefer_remote"):
+        where = f"remote first, then in {_join(places)}"
     elif remote:
         where = f"in {_join(places)}, or remote"
     else:
@@ -243,6 +245,8 @@ def summarize(preferences: dict) -> str:
         sentence += f", that use {_join(preferences['must_have_skills'], 'and')}"
     if preferences.get("exclude"):
         sentence += f", skipping {_join(preferences['exclude'], 'and')} roles"
+    if preferences.get("avoid_industries"):
+        sentence += f", skipping {_join(preferences['avoid_industries'], 'and')} companies"
     return sentence + "."
 
 

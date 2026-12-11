@@ -1,0 +1,40 @@
+Ananya Rao (sample candidate)
+Backend Engineer | Bangalore, India | demo.candidate@example.com | +91 90000 00000 | github.com/sample-candidate
+
+SUMMARY
+Backend engineer with 3 years of experience building Python APIs and data pipelines. Comfortable owning a service from design to on-call: Django and FastAPI services, PostgreSQL schema design, Redis caching and AWS deployments.
+
+EXPERIENCE
+
+Software Engineer, Ledgerly Payments, Bangalore
+Jul 2023 - Present
+- Built REST APIs in FastAPI for merchant onboarding, serving about 1.5 million requests a day at a p95 latency of 120 ms
+- Designed PostgreSQL schemas and indexes for the settlements service, cutting report query time from 9 s to 400 ms
+- Added Redis caching and rate limiting in front of the pricing service, reducing database load by 40%
+- Moved background jobs from cron scripts to Celery with retries and dead-letter queues, so failed payouts are retried instead of lost
+- Containerized four services with Docker and deployed them on AWS ECS with GitHub Actions pipelines
+
+Associate Software Engineer, Brightcart Retail Tech, Bangalore
+Jun 2022 - Jun 2023
+- Developed Django REST Framework endpoints for the order management system used by 200+ stores
+- Wrote pytest suites for the inventory service, raising coverage from 45% to 82%
+- Built an ETL job in Python and SQL that loads daily sales into a reporting database for the analytics team
+
+PROJECTS
+
+Job Alert Service
+- FastAPI service that polls job boards, deduplicates postings and sends email alerts; PostgreSQL for storage, Redis for queues, deployed with Docker on AWS EC2
+
+Expense Splitter API
+- Django REST API with JWT authentication, PostgreSQL and a React front end; settles group balances with a minimum number of transfers
+
+SKILLS
+Languages: Python, SQL, JavaScript
+Frameworks: FastAPI, Django, Django REST Framework, Celery, React
+Data: PostgreSQL, Redis, MySQL
+Cloud and tools: AWS (EC2, ECS, S3, RDS), Docker, GitHub Actions, Git, Linux
+Practices: REST APIs, Microservices, Unit Testing, CI/CD
+
+EDUCATION
+B.E. in Computer Science, Visvesvaraya Technological University, Bangalore
+2018 - 2022

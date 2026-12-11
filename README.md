@@ -6,7 +6,7 @@ CareerPilot AI is a full-stack application for personalized job discovery. It pa
 
 ## Live links
 
-- **AWS deployment:** [https://ai-careerpilot.duckdns.org/login](https://ai-careerpilot.duckdns.org/login)
+- **AWS deployment:** [https://ai-careerpilot.duckdns.org](https://ai-careerpilot.duckdns.org): press **Try the live demo** to use it without an account (a private demo account with a sample resume, deleted after 24 hours)
 - **Working demo video:** [Watch the demo](https://drive.google.com/drive/folders/1elkRcHBnzwvFR42Pb4jnlZGSO2hOlEZ0?usp=drive_link)
 
 ## Why this project stands out
@@ -23,6 +23,7 @@ CareerPilot AI is a full-stack application for personalized job discovery. It pa
 
 ```mermaid
 flowchart LR
+    T[Try the live demo] --> D
     A[Create account or sign in] --> B[Upload PDF resume]
     B --> C[Parse and verify profile]
     C --> D[Describe the job in your own words]
@@ -83,8 +84,18 @@ flowchart LR
     R -->|Enough| H[Human review interrupt]
     H -->|Approve| End((End))
     H -->|What or where to search changed| P
-    H -->|Only the salary changed| M
+    H -->|Pay, remote first or your ratings changed| M
 ```
+
+**Refining in plain language.** "More remote roles, no fintech, higher pay" goes to a Groq tool call with two tools: `update_search` (a typed change: places to add, remove or replace, remote only / include / prefer / exclude, a salary action, industries and title words to skip, skills to require) and `ask_question`. The model only says what to change; code applies it to the current settings, so the numbers never depend on the model: "higher pay" raises the minimum by 20%, or sets it to the middle of the pay the jobs on screen list, or asks for a figure when few of them list any; an amount like "18 LPA" is read from the message; remote changes only if the message mentions it. The changed fields then go through the same routing as before, and the reply says what changed ("Updated: remote roles included and ranked first; skipping fintech companies"). If the tool call fails, one structured call does the refinement instead.
+
+**Your ratings shape the ranking.** A thumbs up or down is saved with a snapshot of the job. The next ranking for that user moves a job they passed on to the bottom, a job they liked up a little, and jobs that resemble either (by embedding similarity, calibrated so only related postings count) up or down by a few points, and the card says why ("Like Backend Engineer at Amazon, which you passed on"). "Re-rank with my ratings" on the review page re-ranks the jobs found without searching again.
+
+**Durable runs.** The checkpointer saves the graph's state after every node; what a restart loses is the task driving it. Each run's status is recorded in `search_runs`, and on startup runs still marked running are continued from their last checkpoint (`astream(None)`), at most twice and only if active in the last 6 hours. The page reconnects with backoff when the stream drops or the server says it's restarting, so a deploy in the middle of a search costs the node that was running, not the search. Tested by killing the server mid-analysis: on restart the run picked up at the analysis step, with the plan and search already done.
+
+**Comparing iterations.** `GET /api/jobs/sessions/{id}/changes` reads the review points out of the checkpoint history (the checkpoints where the graph is about to run `hitl`, one per iteration) and compares two of them: what the user asked, which settings changed, and which jobs are new, dropped out or moved. The review page shows it as "What changed" and marks cards New or ↑3.
+
+**Per-node reliability.** Each working node has a retry policy and a timeout (search: 3 tries, 90s; analysis: 2 tries, 300s for the Gemini fallback; planning and ranking: 2 tries, 120s). Only failures worth repeating are retried: a timeout, a dropped connection, a 5xx or a database disconnect; a bug fails at once. Nodes return only the fields they change, and list fields have reducers: the search log and analyzed jobs are appended to, seen listings merged, and a new plan replaces them with an explicit marker. CPU work (embedding) runs in a thread so the timeout can stop it.
 
 **Planner agent.** A Groq tool-calling loop with two tools: `probe_search(title, location)` fetches page 1 of live listings so the agent can see what a title really brings back, and `submit_plan(...)` commits to search terms, extra locations, remote, title words to exclude and result depth. Probes go through the same cached MCP client as the search, so they cost no extra API calls. Code then enforces the rules a plan must follow: the requested role and the user's locations are always searched, remote only when allowed, and an exclusion needs evidence (a word the agent saw in a probed title). If tool calling fails, the plan comes from one structured call (Groq, then Gemini), then from fixed rules; the trace records which.
 
@@ -129,6 +140,13 @@ flowchart LR
 - Salaries carry their currency (INR/GBP/USD/... per source); the salary filter only compares like with like
 - Searches run in the background with live progress over server-sent events; closing the tab doesn't stop them, and reconnecting replays the result
 
+### Live demo for visitors
+
+- "Try the live demo" on the landing page or sign-in page creates a private guest account with a sample profile, so a recruiter can run the whole agent without signing up
+- The sample profile is built once from a synthetic resume by the real parser (`python -m app.demo.build_profile`) and copied for each guest, so starting a demo calls no model
+- What a guest can spend is counted with one conditional `UPDATE` (no double spending under concurrent requests): searches and refinements, explanations not yet cached, and uploads per guest, plus daily caps across all guests, all set by environment variables (`GUEST_SEARCH_LIMIT`, `GUEST_DAILY_SEARCHES`, ...)
+- Guests, their profile, ratings, run records and search checkpoints are deleted after 24 hours by an hourly job; their login expires at the same time
+
 ### Explainable review
 
 - Job-description analysis checked against the posting, measured on a labelled evaluation set (see Testing)
@@ -137,9 +155,10 @@ flowchart LR
 - Matches shown as Strong / Good / Stretch / Weak rather than a percentage the model isn't precise enough to give
 - Grounded explanations: open a job card and a verdict, the strengths (each with a quote from the resume and where it's from) and the gaps (each with a step to close it) stream in
 - Human-in-the-loop checkpoint before approval
-- Refinement in plain language: changes to what or where to search re-plan, salary-only changes re-rank existing listings
+- Refinement in plain language through a typed tool call: changes to what or where to search re-plan; pay, remote-first and ratings re-rank existing listings
+- Thumbs up/down that move similar jobs in later rankings, and "What changed" between review rounds
 - "How I searched" timeline: probes, plans, searches and reflection decisions
-- Session persistence through LangGraph PostgreSQL checkpoints
+- Session persistence through LangGraph PostgreSQL checkpoints; searches a restart cuts off continue on startup
 
 ## Technology stack
 
@@ -361,14 +380,17 @@ Required GitHub repository secrets for deployment:
 | --- | --- | --- |
 | `POST` | `/api/auth/register` | Create an account and receive a token |
 | `POST` | `/api/auth/login` | Authenticate with OAuth2 form credentials |
+| `POST` | `/api/auth/guest` | Start a private demo account with a sample resume (24 hours) |
+| `GET` | `/api/auth/me` | The signed-in user; for a guest, what's left of the demo allowance |
 | `GET` | `/api/profile/status` | Read the current candidate profile summary |
 | `POST` | `/api/resume/upload` | Parse and verify a PDF or Word resume |
 | `POST` | `/api/jobs/chat` | Start a search from a request in plain language, or get a follow-up question |
 | `POST` | `/api/jobs/search` | Start a background job search from structured settings; returns a `session_id` |
-| `POST` | `/api/jobs/resume` | Approve or refine a search paused for review (structured or in plain language) |
+| `POST` | `/api/jobs/resume` | Approve, refine (structured or in plain language) or re-rank with your ratings a search paused for review |
+| `GET` | `/api/jobs/sessions/{session_id}/changes` | What changed between two review rounds, from the checkpoint history |
 | `GET` | `/api/jobs/sessions/{session_id}/events` | Server-sent events: progress, then the result (safe to reconnect) |
 | `GET` | `/api/jobs/sessions/{session_id}/jobs/{job_id}/explanation` | Server-sent events: one job's verified strengths, gaps and verdict, then the whole explanation (cached) |
-| `POST` | `/api/jobs/feedback` | Thumbs up or down on a ranked job, stored with the signals it was ranked on |
+| `POST` | `/api/jobs/feedback` | Thumbs up or down on a ranked job; shapes this user's later rankings |
 | `GET` | `/health` | Service health check |
 
 ## Engineering highlights
@@ -382,7 +404,8 @@ Required GitHub repository secrets for deployment:
 - Search plans cached per request and skill set (degraded plans aren't cached), so repeated searches skip the planner and different candidates never share plans
 - Logging out (or an expired login) clears cached API data and the tab's search results
 - Typed React API clients and query-based server state
-- LangGraph checkpointing for resumable search sessions
+- LangGraph checkpointing for resumable search sessions, with interrupted runs continued on startup
+- Per-node retry policies and timeouts, and partial state updates merged by reducers
 - MCP tool boundary for external job-board integrations
 - Concurrent fan-out with graceful per-source failure handling
 - Deterministic job deduplication to improve cache reuse

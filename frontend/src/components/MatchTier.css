@@ -1,42 +1,50 @@
 .match-tier {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: 76px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
   flex-shrink: 0;
-  line-height: 1.15;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 10px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: default;
 }
 
-.match-tier-label {
-  font-size: 15px;
-  font-weight: 600;
+.match-tier::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .match-tier-sub {
-  font-size: 11px;
+  font-weight: 500;
   opacity: 0.8;
 }
 
 .match-tier--strong {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+  color: var(--success);
+  background: var(--success-soft);
+  border-color: var(--success-border);
 }
 
 .match-tier--good {
-  border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-dim);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
 }
 
 .match-tier--stretch {
-  border-color: var(--warning);
   color: var(--warning);
+  background: var(--warning-soft);
+  border-color: var(--warning-border);
 }
 
 .match-tier--weak {
   color: var(--text-muted);
+  background: var(--surface-hover);
+  border-color: var(--border);
 }

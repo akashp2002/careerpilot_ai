@@ -4,8 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router";
 import { SessionProvider } from "./context/SessionContext";
 import { AuthProvider } from "./context/AuthContext";
-import App from "./App";
+// The design system first, so component styles can build on it
 import "./index.css";
+import App from "./App";
 
 const queryClient = new QueryClient();
 
