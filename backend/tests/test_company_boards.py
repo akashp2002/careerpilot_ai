@@ -100,7 +100,8 @@ class _FakeSession:
 
 def _row(id, title, location, remote=False):
     return SimpleNamespace(id=id, title=title, company="Acme", location=location, is_remote=remote,
-                           description="d", salary_min=None, salary_max=None, salary_currency=None, url=f"https://x/{id}")
+                           description="d", salary_min=None, salary_max=None, salary_currency=None, url=f"https://x/{id}",
+                           posted_at=None)
 
 
 async def test_company_search_checks_title_and_location(monkeypatch):

@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from sqlalchemy import Boolean, Column, Float, String, Text, Integer, DateTime, JSON
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy import ForeignKey
+from sqlalchemy import ForeignKey, UniqueConstraint
 
 from app.core.database import Base
 
@@ -86,4 +86,24 @@ class CompanyBoardSync(Base):
     jobs_listed = Column(Integer, nullable=False, default=0)
     jobs_kept = Column(Integer, nullable=False, default=0)
     last_error = Column(String(300))
+
+
+class MatchFeedback(Base):
+    """A user's thumbs up (1) or down (-1) on a ranked job, with the signals
+    it was ranked on, so the ranking weights can be refitted from it
+    (python -m app.ranking.fit_weights --feedback)."""
+    __tablename__ = "match_feedback"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    session_id = Column(String(100), nullable=False)
+    job_id = Column(String(200), nullable=False)
+    verdict = Column(Integer, nullable=False)
+    tier = Column(String(10))
+    score = Column(Float)
+    signals = Column(JSON)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    __table_args__ = (UniqueConstraint("user_id", "session_id", "job_id", name="uq_match_feedback_job"),)
 

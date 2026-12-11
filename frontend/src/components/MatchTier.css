@@ -1,0 +1,42 @@
+.match-tier {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 76px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  flex-shrink: 0;
+  line-height: 1.15;
+}
+
+.match-tier-label {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.match-tier-sub {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.match-tier--strong {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.match-tier--good {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.match-tier--stretch {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+
+.match-tier--weak {
+  color: var(--text-muted);
+}

@@ -195,6 +195,8 @@ async def search_jobs(role: str, location: str, results_limit: int = 10, page: i
             "salary_max": job.get("salary_max"),
             "salary_currency": currency,
             "redirect_url": job.get("redirect_url"),
+            "posted_at": job.get("created"),
+            "remote": False,
         }
         for job in data.get("results", [])
         if job.get("id")
@@ -251,6 +253,8 @@ async def search_remoteok_jobs(role: str, results_limit: int = 10) -> list[dict]
             "salary_max": job.get("salary_max") or None,
             "salary_currency": REMOTEOK_CURRENCY,
             "redirect_url": job.get("url") or job.get("apply_url", ""),
+            "posted_at": job.get("date"),
+            "remote": True,
         })
         if len(matched) >= results_limit:
             break
@@ -307,6 +311,8 @@ async def search_company_jobs(role: str, location: str, results_limit: int = 10,
             "salary_max": row.salary_max,
             "salary_currency": row.salary_currency,
             "redirect_url": row.url,
+            "posted_at": row.posted_at.isoformat() if row.posted_at else None,
+            "remote": row.is_remote,
         }
         for row in matched[start:start + results_limit]
     ]

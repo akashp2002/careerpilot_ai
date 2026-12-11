@@ -543,7 +543,7 @@ async def broaden_node(state: GraphState) -> GraphState:
         "strong_matches": last_reflect.get("strong_matches"),
         "strong_matches_needed": last_reflect.get("needed"),
         "top_results": [
-            {"title": j.get("title"), "score": j.get("match_score")}
+            {"title": j.get("title"), "score": j.get("match_score"), "tier": j.get("match_tier")}
             for j in (state.get("ranked_jobs") or [])[:5]
         ],
     }

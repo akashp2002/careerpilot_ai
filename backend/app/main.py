@@ -37,7 +37,7 @@ from app.core.logging_config import configure_logging
 from app.core.database import get_db
 from app.core.guardrails import validate_pdf_size, validate_search_inputs
 from app.core.job_cache import close_cache
-from app.core.matcher import get_model
+from app.core.matcher import warm_up as warm_up_ranking_models
 from app.core.parser import PARSER_VERSION
 from app.core.rate_limit import limiter
 from app.core.security import get_current_user
@@ -50,7 +50,7 @@ from app.core.search_intent import (
     interpret_refinement,
 )
 from app.mcp_servers.job_board_server import close_http_client
-from app.models.db_models import CandidateProfile, User
+from app.models.db_models import CandidateProfile, MatchFeedback, User
 from app.models.resume import JobSearchRequest, ParsedResume, VerificationFlag, VerifiedResume
 
 load_dotenv()
@@ -68,10 +68,10 @@ SSE_HEARTBEAT_SECONDS = 15
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Load the embedding model in the background: startup (and /health)
-    # isn't held up, and the first search no longer pays the load time
-    # unless it arrives within the first few seconds.
-    model_warmup = asyncio.create_task(asyncio.to_thread(get_model))
+    # Load the embedding and re-ranking models in the background: startup
+    # (and /health) isn't held up, and the first search no longer pays the
+    # load time unless it arrives within the first few seconds.
+    model_warmup = asyncio.create_task(asyncio.to_thread(warm_up_ranking_models))
 
     # A connection pool instead of one shared connection: concurrent
     # searches don't queue on a single connection, and a dropped
@@ -301,6 +301,13 @@ class ResumeStarted(BaseModel):
     reply: Optional[str] = None
 
 
+class MatchFeedbackRequest(BaseModel):
+    session_id: str
+    job_id: str = Field(max_length=200)
+    # 1 thumbs up, -1 thumbs down, 0 takes the vote back
+    verdict: Literal[-1, 0, 1]
+
+
 class ChatTurn(BaseModel):
     role: Literal["user", "assistant"]
     content: str = Field(max_length=MAX_MESSAGE_CHARS * 2)
@@ -495,6 +502,40 @@ async def resume_job_search(
 
     _start_run(payload.session_id, Command(resume=resume_payload))
     return {"session_id": payload.session_id, "reply": reply}
+
+
+@app.post("/api/jobs/feedback", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("60/minute")
+async def rate_match(
+    request: Request,
+    payload: MatchFeedbackRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Thumbs up or down on a ranked job. Stored with the signals the job was
+    ranked on (taken from the search, not from the client), so the ranking
+    weights can be refitted from real judgements."""
+    _require_own_session(payload.session_id, current_user)
+    snapshot = await app.state.graph.aget_state(graph_config(payload.session_id))
+    ranked = (snapshot.values.get("ranked_jobs") if snapshot else None) or []
+    job = next((j for j in ranked if j.get("id") == payload.job_id), None)
+    if job is None:
+        raise HTTPException(status_code=404, detail="That job isn't in this search's results.")
+
+    existing = await db.scalar(select(MatchFeedback).where(
+        MatchFeedback.user_id == current_user.id,
+        MatchFeedback.session_id == payload.session_id,
+        MatchFeedback.job_id == payload.job_id,
+    ))
+    if existing is None:
+        db.add(MatchFeedback(
+            user_id=current_user.id, session_id=payload.session_id, job_id=payload.job_id,
+            verdict=payload.verdict, tier=job.get("match_tier"), score=job.get("match_score"),
+            signals=job.get("ranking_signals"),
+        ))
+    else:
+        existing.verdict = payload.verdict
+    await db.commit()
 
 
 @app.get("/api/jobs/sessions/{session_id}/events")

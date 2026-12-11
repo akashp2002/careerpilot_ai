@@ -19,7 +19,7 @@ CACHE_TIMEOUT_SECONDS = 5
 # these are always taken fresh from the job board, never from the cache.
 _LISTING_FIELDS = (
     "id", "source", "title", "company", "location", "redirect_url",
-    "salary_min", "salary_max", "salary_currency",
+    "salary_min", "salary_max", "salary_currency", "posted_at", "remote",
 )
 
 # Async Upstash client: cache lookups are network calls (REST), so a sync
@@ -31,7 +31,7 @@ redis_client: Redis | None = Redis(url=_url, token=_token) if _url and _token el
 
 # Bumped whenever analysis changes, so improved analyses aren't masked by
 # cached old ones for a day
-ANALYSIS_VERSION = "v2"
+ANALYSIS_VERSION = "v3"  # v3: listings carry posted_at and remote
 
 
 def _get_cache_key(job_id: str, source: str) -> str:

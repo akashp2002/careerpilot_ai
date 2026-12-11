@@ -79,6 +79,7 @@ async def test_adzuna_tool_maps_listings_through_mcp(monkeypatch):
         "id": "adzuna-42", "source": "adzuna", "title": "Backend Engineer", "company": "Acme",
         "location": "Pune", "description": "Build APIs & services", "salary_min": 512345.67,
         "salary_max": None, "salary_currency": "INR", "redirect_url": "https://adzuna/42",
+        "posted_at": None, "remote": False,
     }]
     assert http.calls[0][1]["where"] == "Pune"
     assert http.calls[0][1]["results_per_page"] == 5

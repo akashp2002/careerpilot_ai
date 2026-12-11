@@ -106,8 +106,8 @@ function describe(entry: SearchLogEntry) {
       }[entry.decision];
       return (
         <p className="trace-title">
-          {entry.strong_matches} strong match{entry.strong_matches === 1 ? "" : "es"} (score {entry.threshold}+) out
-          of {entry.ranked}: {outcome}
+          {entry.strong_matches} good or strong match{entry.strong_matches === 1 ? "" : "es"} out of{" "}
+          {entry.ranked}: {outcome}
         </p>
       );
     }

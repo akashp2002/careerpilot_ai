@@ -26,3 +26,5 @@ class AnalyzedJob(BaseModel):
     salary_min: Optional[float] = None
     salary_max: Optional[float] = None
     salary_currency: Optional[str] = None
+    posted_at: Optional[str] = None     # ISO date, when the source gives one
+    remote: bool = False

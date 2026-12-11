@@ -34,6 +34,10 @@ def test_experience_requirement(text, expected):
     ("Junior Data Analyst", "entry"),
     ("Data Scientist III", None),
     ("Internal Tools Engineer", None),
+    ("Product Manager I", None),
+    ("Assistant Manager - Internal Audit", None),
+    ("Engineering Manager - Backend", "lead"),
+    ("Group Product Manager", "lead"),
 ])
 def test_seniority_from_title(title, expected):
     assert seniority_from_title(title) == expected

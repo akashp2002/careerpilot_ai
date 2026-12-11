@@ -1,0 +1,1683 @@
+[
+ {
+  "candidate": "A",
+  "job": "lever-meesho-cb16706c-296f-4567-a41f-86206a54ee29",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "ashby-sarvam-6e8354d0-8e75-4e31-a361-21dfd91bfdfa",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "greenhouse-inmobi-6898755",
+  "grade": 1,
+  "why": "Python backend side of an ML role"
+ },
+ {
+  "candidate": "A",
+  "job": "greenhouse-highradius-7490280003",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "greenhouse-highradius-8033180003",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "ashby-sarvam-10a352d0-a65b-4599-8998-e09deef34349",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "ashby-atlan-dbb8cec5-f9b8-46af-bbbe-9638c5646638",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "greenhouse-sigmoid-8047928002",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "lever-meesho-1969c4c1-fbcc-455a-850b-092d1d83eb2b",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "lever-meesho-97ce9e5a-a8bb-446d-a8db-9078603b106f",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "lever-hevodata-ac91f4b5-76a8-45a3-bed2-41859dc64d17",
+  "grade": 1,
+  "why": "data engineering: SQL and pipelines, adjacent"
+ },
+ {
+  "candidate": "A",
+  "job": "greenhouse-sigmoid-8675405002",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "lever-meesho-489fe662-5d28-4305-953e-91ee21e8538c",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "lever-meesho-9c642a77-5b07-40a2-a7f0-0c396b2b97c5",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "lever-meesho-9401d014-8199-4861-8f65-42fda8160e0c",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "lever-meesho-b7a70580-e63c-4ea2-a6eb-d3a7053a86a6",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "lever-meesho-c428c9f1-d06c-47a3-aa61-7bd445401816",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "lever-meesho-3a980a2a-6ae4-4738-b06d-9c6483526992",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "lever-meesho-60e0d986-abe8-42ee-b172-0d9aecb307b7",
+  "grade": 1,
+  "why": "DevOps-heavy, 4-7 yrs"
+ },
+ {
+  "candidate": "A",
+  "job": "lever-meesho-9e5eca47-258b-4b3e-83a6-938ae51792fc",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "greenhouse-highradius-7611164003",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "lever-meesho-d7924eb1-301e-4098-ab7b-f3a4c92c210a",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "lever-meesho-1c0052a9-6664-4602-9aad-0e250d9c0980",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "lever-meesho-dea44a88-b138-4ef0-87b0-ed8440b0a331",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "ashby-sarvam-bb8bcab4-3981-4b0b-b03f-100fb3d52c31",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "greenhouse-groww-4970739101",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "greenhouse-groww-5000706101",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "lever-meesho-b7f20190-5e8c-4cbc-901a-44a05bfec9be",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-5998961193",
+  "grade": 3,
+  "why": "Python backend APIs in Bangalore"
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-5059732942",
+  "grade": 3,
+  "why": "Python backend, concurrency, Bangalore"
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-5983248673",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-5978757910",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-5959823180",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-5994907372",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-5451259354",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-1161627885",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-2042125548",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-2177266537",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-5982295794",
+  "grade": 2,
+  "why": "backend in Bangalore, senior title a step up"
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-5968301914",
+  "grade": 1,
+  "why": "backend but asks 5-7 yrs and Node/Go"
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-5995000898",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-5995792767",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-5727146647",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "ashby-supabase-3b5d54ca-741b-45ac-bd3f-31605a0d3541",
+  "grade": 1,
+  "why": "remote Python API work, but LLM-agent focus and senior"
+ },
+ {
+  "candidate": "A",
+  "job": "ashby-supabase-463d8cd7-3092-44eb-b80e-8d21008e569e",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "greenhouse-twilio-8258587",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "greenhouse-twilio-8258597",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "ashby-railway-b8072f95-043f-404d-a313-f0bdf8dd3c81",
+  "grade": 1,
+  "why": "remote distributed systems, infra focus"
+ },
+ {
+  "candidate": "A",
+  "job": "ashby-railway-25d8444a-47dc-4084-ae56-29a0f0b19b74",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "greenhouse-togetherai-5180155007",
+  "grade": 2,
+  "why": "Python backend infra, Bangalore/remote, 3+ yrs"
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-1155089882",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-2500155500",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-5925676148",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-5918525693",
+  "grade": 0
+ },
+ {
+  "candidate": "A",
+  "job": "adzuna-5814494533",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "lever-meesho-cb16706c-296f-4567-a41f-86206a54ee29",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "ashby-sarvam-6e8354d0-8e75-4e31-a361-21dfd91bfdfa",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "greenhouse-inmobi-6898755",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "greenhouse-highradius-7490280003",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "greenhouse-highradius-8033180003",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "ashby-sarvam-10a352d0-a65b-4599-8998-e09deef34349",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "ashby-atlan-dbb8cec5-f9b8-46af-bbbe-9638c5646638",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "greenhouse-sigmoid-8047928002",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "lever-meesho-1969c4c1-fbcc-455a-850b-092d1d83eb2b",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "lever-meesho-97ce9e5a-a8bb-446d-a8db-9078603b106f",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "lever-hevodata-ac91f4b5-76a8-45a3-bed2-41859dc64d17",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "greenhouse-sigmoid-8675405002",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "lever-meesho-489fe662-5d28-4305-953e-91ee21e8538c",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "lever-meesho-9c642a77-5b07-40a2-a7f0-0c396b2b97c5",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "lever-meesho-9401d014-8199-4861-8f65-42fda8160e0c",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "lever-meesho-b7a70580-e63c-4ea2-a6eb-d3a7053a86a6",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "lever-meesho-c428c9f1-d06c-47a3-aa61-7bd445401816",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "lever-meesho-3a980a2a-6ae4-4738-b06d-9c6483526992",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "lever-meesho-60e0d986-abe8-42ee-b172-0d9aecb307b7",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "lever-meesho-9e5eca47-258b-4b3e-83a6-938ae51792fc",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "greenhouse-highradius-7611164003",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "lever-meesho-d7924eb1-301e-4098-ab7b-f3a4c92c210a",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "lever-meesho-1c0052a9-6664-4602-9aad-0e250d9c0980",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "lever-meesho-dea44a88-b138-4ef0-87b0-ed8440b0a331",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "ashby-sarvam-bb8bcab4-3981-4b0b-b03f-100fb3d52c31",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "greenhouse-groww-4970739101",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "greenhouse-groww-5000706101",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "lever-meesho-b7f20190-5e8c-4cbc-901a-44a05bfec9be",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-5998961193",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-5059732942",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-5983248673",
+  "grade": 2,
+  "why": "data analyst in Pune, level unstated"
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-5978757910",
+  "grade": 1,
+  "why": "finance-specific analyst in Pune"
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-5959823180",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-5994907372",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-5451259354",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-1161627885",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-2042125548",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-2177266537",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-5982295794",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-5968301914",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-5995000898",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-5995792767",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-5727146647",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "ashby-supabase-3b5d54ca-741b-45ac-bd3f-31605a0d3541",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "ashby-supabase-463d8cd7-3092-44eb-b80e-8d21008e569e",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "greenhouse-twilio-8258587",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "greenhouse-twilio-8258597",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "ashby-railway-b8072f95-043f-404d-a313-f0bdf8dd3c81",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "ashby-railway-25d8444a-47dc-4084-ae56-29a0f0b19b74",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "greenhouse-togetherai-5180155007",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-1155089882",
+  "grade": 1,
+  "why": "entry level in Pune but mostly data entry"
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-2500155500",
+  "grade": 1,
+  "why": "skills match (SQL, Power BI, Tableau) but asks 3+ yrs"
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-5925676148",
+  "grade": 0
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-5918525693",
+  "grade": 2,
+  "why": "data analyst in Pune, level unstated"
+ },
+ {
+  "candidate": "B",
+  "job": "adzuna-5814494533",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "lever-meesho-cb16706c-296f-4567-a41f-86206a54ee29",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "ashby-sarvam-6e8354d0-8e75-4e31-a361-21dfd91bfdfa",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "greenhouse-inmobi-6898755",
+  "grade": 1,
+  "why": "strong skill match but onsite in Bangalore"
+ },
+ {
+  "candidate": "C",
+  "job": "greenhouse-highradius-7490280003",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "greenhouse-highradius-8033180003",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "ashby-sarvam-10a352d0-a65b-4599-8998-e09deef34349",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "ashby-atlan-dbb8cec5-f9b8-46af-bbbe-9638c5646638",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "greenhouse-sigmoid-8047928002",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "lever-meesho-1969c4c1-fbcc-455a-850b-092d1d83eb2b",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "lever-meesho-97ce9e5a-a8bb-446d-a8db-9078603b106f",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "lever-hevodata-ac91f4b5-76a8-45a3-bed2-41859dc64d17",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "greenhouse-sigmoid-8675405002",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "lever-meesho-489fe662-5d28-4305-953e-91ee21e8538c",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "lever-meesho-9c642a77-5b07-40a2-a7f0-0c396b2b97c5",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "lever-meesho-9401d014-8199-4861-8f65-42fda8160e0c",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "lever-meesho-b7a70580-e63c-4ea2-a6eb-d3a7053a86a6",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "lever-meesho-c428c9f1-d06c-47a3-aa61-7bd445401816",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "lever-meesho-3a980a2a-6ae4-4738-b06d-9c6483526992",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "lever-meesho-60e0d986-abe8-42ee-b172-0d9aecb307b7",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "lever-meesho-9e5eca47-258b-4b3e-83a6-938ae51792fc",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "greenhouse-highradius-7611164003",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "lever-meesho-d7924eb1-301e-4098-ab7b-f3a4c92c210a",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "lever-meesho-1c0052a9-6664-4602-9aad-0e250d9c0980",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "lever-meesho-dea44a88-b138-4ef0-87b0-ed8440b0a331",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "ashby-sarvam-bb8bcab4-3981-4b0b-b03f-100fb3d52c31",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "greenhouse-groww-4970739101",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "greenhouse-groww-5000706101",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "lever-meesho-b7f20190-5e8c-4cbc-901a-44a05bfec9be",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-5998961193",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-5059732942",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-5983248673",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-5978757910",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-5959823180",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-5994907372",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-5451259354",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-1161627885",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-2042125548",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-2177266537",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-5982295794",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-5968301914",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-5995000898",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-5995792767",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-5727146647",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "ashby-supabase-3b5d54ca-741b-45ac-bd3f-31605a0d3541",
+  "grade": 2,
+  "why": "remote AI platform, Python, LLM systems"
+ },
+ {
+  "candidate": "C",
+  "job": "ashby-supabase-463d8cd7-3092-44eb-b80e-8d21008e569e",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "greenhouse-twilio-8258587",
+  "grade": 3,
+  "why": "remote ML engineer in India, Python/AWS, 5+ yrs"
+ },
+ {
+  "candidate": "C",
+  "job": "greenhouse-twilio-8258597",
+  "grade": 1,
+  "why": "remote ML but principal, 10+ yrs"
+ },
+ {
+  "candidate": "C",
+  "job": "ashby-railway-b8072f95-043f-404d-a313-f0bdf8dd3c81",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "ashby-railway-25d8444a-47dc-4084-ae56-29a0f0b19b74",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "greenhouse-togetherai-5180155007",
+  "grade": 1,
+  "why": "remote-friendly AI infrastructure, adjacent"
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-1155089882",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-2500155500",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-5925676148",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-5918525693",
+  "grade": 0
+ },
+ {
+  "candidate": "C",
+  "job": "adzuna-5814494533",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "lever-meesho-cb16706c-296f-4567-a41f-86206a54ee29",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "ashby-sarvam-6e8354d0-8e75-4e31-a361-21dfd91bfdfa",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "greenhouse-inmobi-6898755",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "greenhouse-highradius-7490280003",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "greenhouse-highradius-8033180003",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "ashby-sarvam-10a352d0-a65b-4599-8998-e09deef34349",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "ashby-atlan-dbb8cec5-f9b8-46af-bbbe-9638c5646638",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "greenhouse-sigmoid-8047928002",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "lever-meesho-1969c4c1-fbcc-455a-850b-092d1d83eb2b",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "lever-meesho-97ce9e5a-a8bb-446d-a8db-9078603b106f",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "lever-hevodata-ac91f4b5-76a8-45a3-bed2-41859dc64d17",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "greenhouse-sigmoid-8675405002",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "lever-meesho-489fe662-5d28-4305-953e-91ee21e8538c",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "lever-meesho-9c642a77-5b07-40a2-a7f0-0c396b2b97c5",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "lever-meesho-9401d014-8199-4861-8f65-42fda8160e0c",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "lever-meesho-b7a70580-e63c-4ea2-a6eb-d3a7053a86a6",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "lever-meesho-c428c9f1-d06c-47a3-aa61-7bd445401816",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "lever-meesho-3a980a2a-6ae4-4738-b06d-9c6483526992",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "lever-meesho-60e0d986-abe8-42ee-b172-0d9aecb307b7",
+  "grade": 1,
+  "why": "DevOps match, but Bangalore and 4-7 yrs"
+ },
+ {
+  "candidate": "D",
+  "job": "lever-meesho-9e5eca47-258b-4b3e-83a6-938ae51792fc",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "greenhouse-highradius-7611164003",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "lever-meesho-d7924eb1-301e-4098-ab7b-f3a4c92c210a",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "lever-meesho-1c0052a9-6664-4602-9aad-0e250d9c0980",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "lever-meesho-dea44a88-b138-4ef0-87b0-ed8440b0a331",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "ashby-sarvam-bb8bcab4-3981-4b0b-b03f-100fb3d52c31",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "greenhouse-groww-4970739101",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "greenhouse-groww-5000706101",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "lever-meesho-b7f20190-5e8c-4cbc-901a-44a05bfec9be",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-5998961193",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-5059732942",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-5983248673",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-5978757910",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-5959823180",
+  "grade": 1,
+  "why": "DevOps in Hyderabad but asks 4-5 yrs"
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-5994907372",
+  "grade": 3,
+  "why": "DevOps in Hyderabad: AWS, CI/CD, Terraform"
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-5451259354",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-1161627885",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-2042125548",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-2177266537",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-5982295794",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-5968301914",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-5995000898",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-5995792767",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-5727146647",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "ashby-supabase-3b5d54ca-741b-45ac-bd3f-31605a0d3541",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "ashby-supabase-463d8cd7-3092-44eb-b80e-8d21008e569e",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "greenhouse-twilio-8258587",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "greenhouse-twilio-8258597",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "ashby-railway-b8072f95-043f-404d-a313-f0bdf8dd3c81",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "ashby-railway-25d8444a-47dc-4084-ae56-29a0f0b19b74",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "greenhouse-togetherai-5180155007",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-1155089882",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-2500155500",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-5925676148",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-5918525693",
+  "grade": 0
+ },
+ {
+  "candidate": "D",
+  "job": "adzuna-5814494533",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "lever-meesho-cb16706c-296f-4567-a41f-86206a54ee29",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "ashby-sarvam-6e8354d0-8e75-4e31-a361-21dfd91bfdfa",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "greenhouse-inmobi-6898755",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "greenhouse-highradius-7490280003",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "greenhouse-highradius-8033180003",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "ashby-sarvam-10a352d0-a65b-4599-8998-e09deef34349",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "ashby-atlan-dbb8cec5-f9b8-46af-bbbe-9638c5646638",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "greenhouse-sigmoid-8047928002",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "lever-meesho-1969c4c1-fbcc-455a-850b-092d1d83eb2b",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "lever-meesho-97ce9e5a-a8bb-446d-a8db-9078603b106f",
+  "grade": 1,
+  "why": "senior PM, 7+ yrs"
+ },
+ {
+  "candidate": "E",
+  "job": "lever-hevodata-ac91f4b5-76a8-45a3-bed2-41859dc64d17",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "greenhouse-sigmoid-8675405002",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "lever-meesho-489fe662-5d28-4305-953e-91ee21e8538c",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "lever-meesho-9c642a77-5b07-40a2-a7f0-0c396b2b97c5",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "lever-meesho-9401d014-8199-4861-8f65-42fda8160e0c",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "lever-meesho-b7a70580-e63c-4ea2-a6eb-d3a7053a86a6",
+  "grade": 2,
+  "why": "PM in Bangalore, Voice AI domain is new"
+ },
+ {
+  "candidate": "E",
+  "job": "lever-meesho-c428c9f1-d06c-47a3-aa61-7bd445401816",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "lever-meesho-3a980a2a-6ae4-4738-b06d-9c6483526992",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "lever-meesho-60e0d986-abe8-42ee-b172-0d9aecb307b7",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "lever-meesho-9e5eca47-258b-4b3e-83a6-938ae51792fc",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "greenhouse-highradius-7611164003",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "lever-meesho-d7924eb1-301e-4098-ab7b-f3a4c92c210a",
+  "grade": 1,
+  "why": "group PM, 8+ yrs"
+ },
+ {
+  "candidate": "E",
+  "job": "lever-meesho-1c0052a9-6664-4602-9aad-0e250d9c0980",
+  "grade": 3,
+  "why": "PM role in Bangalore, 3+ yrs"
+ },
+ {
+  "candidate": "E",
+  "job": "lever-meesho-dea44a88-b138-4ef0-87b0-ed8440b0a331",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "ashby-sarvam-bb8bcab4-3981-4b0b-b03f-100fb3d52c31",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "greenhouse-groww-4970739101",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "greenhouse-groww-5000706101",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "lever-meesho-b7f20190-5e8c-4cbc-901a-44a05bfec9be",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-5998961193",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-5059732942",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-5983248673",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-5978757910",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-5959823180",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-5994907372",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-5451259354",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-1161627885",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-2042125548",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-2177266537",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-5982295794",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-5968301914",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-5995000898",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-5995792767",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-5727146647",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "ashby-supabase-3b5d54ca-741b-45ac-bd3f-31605a0d3541",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "ashby-supabase-463d8cd7-3092-44eb-b80e-8d21008e569e",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "greenhouse-twilio-8258587",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "greenhouse-twilio-8258597",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "ashby-railway-b8072f95-043f-404d-a313-f0bdf8dd3c81",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "ashby-railway-25d8444a-47dc-4084-ae56-29a0f0b19b74",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "greenhouse-togetherai-5180155007",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-1155089882",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-2500155500",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-5925676148",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-5918525693",
+  "grade": 0
+ },
+ {
+  "candidate": "E",
+  "job": "adzuna-5814494533",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "lever-meesho-cb16706c-296f-4567-a41f-86206a54ee29",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "ashby-sarvam-6e8354d0-8e75-4e31-a361-21dfd91bfdfa",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "greenhouse-inmobi-6898755",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "greenhouse-highradius-7490280003",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "greenhouse-highradius-8033180003",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "ashby-sarvam-10a352d0-a65b-4599-8998-e09deef34349",
+  "grade": 1,
+  "why": "frontend, but Delhi onsite and 3-6 yrs"
+ },
+ {
+  "candidate": "F",
+  "job": "ashby-atlan-dbb8cec5-f9b8-46af-bbbe-9638c5646638",
+  "grade": 2,
+  "why": "remote frontend in India, TypeScript; Vue instead of React"
+ },
+ {
+  "candidate": "F",
+  "job": "greenhouse-sigmoid-8047928002",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "lever-meesho-1969c4c1-fbcc-455a-850b-092d1d83eb2b",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "lever-meesho-97ce9e5a-a8bb-446d-a8db-9078603b106f",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "lever-hevodata-ac91f4b5-76a8-45a3-bed2-41859dc64d17",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "greenhouse-sigmoid-8675405002",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "lever-meesho-489fe662-5d28-4305-953e-91ee21e8538c",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "lever-meesho-9c642a77-5b07-40a2-a7f0-0c396b2b97c5",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "lever-meesho-9401d014-8199-4861-8f65-42fda8160e0c",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "lever-meesho-b7a70580-e63c-4ea2-a6eb-d3a7053a86a6",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "lever-meesho-c428c9f1-d06c-47a3-aa61-7bd445401816",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "lever-meesho-3a980a2a-6ae4-4738-b06d-9c6483526992",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "lever-meesho-60e0d986-abe8-42ee-b172-0d9aecb307b7",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "lever-meesho-9e5eca47-258b-4b3e-83a6-938ae51792fc",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "greenhouse-highradius-7611164003",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "lever-meesho-d7924eb1-301e-4098-ab7b-f3a4c92c210a",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "lever-meesho-1c0052a9-6664-4602-9aad-0e250d9c0980",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "lever-meesho-dea44a88-b138-4ef0-87b0-ed8440b0a331",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "ashby-sarvam-bb8bcab4-3981-4b0b-b03f-100fb3d52c31",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "greenhouse-groww-4970739101",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "greenhouse-groww-5000706101",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "lever-meesho-b7f20190-5e8c-4cbc-901a-44a05bfec9be",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-5998961193",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-5059732942",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-5983248673",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-5978757910",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-5959823180",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-5994907372",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-5451259354",
+  "grade": 2,
+  "why": "React in Bangalore, few details"
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-1161627885",
+  "grade": 3,
+  "why": "React, TypeScript, Redux in Bangalore, 2+ yrs"
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-2042125548",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-2177266537",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-5982295794",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-5968301914",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-5995000898",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-5995792767",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-5727146647",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "ashby-supabase-3b5d54ca-741b-45ac-bd3f-31605a0d3541",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "ashby-supabase-463d8cd7-3092-44eb-b80e-8d21008e569e",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "greenhouse-twilio-8258587",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "greenhouse-twilio-8258597",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "ashby-railway-b8072f95-043f-404d-a313-f0bdf8dd3c81",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "ashby-railway-25d8444a-47dc-4084-ae56-29a0f0b19b74",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "greenhouse-togetherai-5180155007",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-1155089882",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-2500155500",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-5925676148",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-5918525693",
+  "grade": 0
+ },
+ {
+  "candidate": "F",
+  "job": "adzuna-5814494533",
+  "grade": 0
+ }
+]

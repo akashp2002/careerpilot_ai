@@ -1,0 +1,358 @@
+[
+ {
+  "id": "A",
+  "about": "Backend Python developer, 3 years, Bangalore, open to remote",
+  "preferences": {
+   "role": "Backend Engineer",
+   "locations": [
+    "Bangalore"
+   ],
+   "remote_ok": true,
+   "seniority": "any"
+  },
+  "profile": {
+   "basics": {
+    "location": "Bangalore"
+   },
+   "skills": [
+    "Python",
+    "Django",
+    "FastAPI",
+    "PostgreSQL",
+    "Redis",
+    "Celery",
+    "Docker",
+    "AWS",
+    "REST APIs",
+    "SQL",
+    "Git",
+    "Linux"
+   ],
+   "experience": [
+    {
+     "company": "Fintech startup",
+     "title": "Software Engineer",
+     "start_date": "Nov 2023",
+     "end_date": "Present",
+     "bullets": [
+      "Built REST APIs in Django and FastAPI serving 2M requests a day",
+      "Designed PostgreSQL schemas and cut slow queries by 60% with indexing",
+      "Moved background jobs to Celery with Redis, deployed with Docker on AWS ECS"
+     ]
+    },
+    {
+     "company": "SaaS company",
+     "title": "Backend Developer Intern",
+     "start_date": "Jan 2023",
+     "end_date": "Oct 2023",
+     "bullets": [
+      "Wrote Python services for invoice processing",
+      "Added unit tests with pytest"
+     ]
+    }
+   ],
+   "projects": [
+    {
+     "name": "Rate limiter",
+     "description": "Distributed rate limiting service",
+     "technologies": [
+      "Python",
+      "Redis",
+      "asyncio"
+     ],
+     "bullets": []
+    }
+   ],
+   "education": []
+  }
+ },
+ {
+  "id": "B",
+  "about": "Fresher data analyst, Pune",
+  "preferences": {
+   "role": "Data Analyst",
+   "locations": [
+    "Pune"
+   ],
+   "remote_ok": null,
+   "seniority": "entry"
+  },
+  "profile": {
+   "basics": {
+    "location": "Pune"
+   },
+   "skills": [
+    "SQL",
+    "Excel",
+    "Python",
+    "pandas",
+    "Tableau",
+    "Power BI",
+    "Statistics",
+    "Data Visualization"
+   ],
+   "experience": [
+    {
+     "company": "Retail company",
+     "title": "Data Analyst Intern",
+     "start_date": "Jan 2026",
+     "end_date": "Jun 2026",
+     "bullets": [
+      "Built weekly sales dashboards in Power BI for 40 stores",
+      "Wrote SQL queries to clean and join sales and inventory data"
+     ]
+    }
+   ],
+   "projects": [
+    {
+     "name": "Churn analysis",
+     "description": "Analyzed telecom churn with pandas and logistic regression",
+     "technologies": [
+      "Python",
+      "pandas",
+      "scikit-learn"
+     ],
+     "bullets": []
+    },
+    {
+     "name": "Sales dashboard",
+     "description": "Interactive Tableau dashboard of e-commerce sales",
+     "technologies": [
+      "Tableau",
+      "Excel"
+     ],
+     "bullets": []
+    }
+   ],
+   "education": []
+  }
+ },
+ {
+  "id": "C",
+  "about": "Machine learning engineer, 5 years, remote only",
+  "preferences": {
+   "role": "Machine Learning Engineer",
+   "locations": [
+    "Remote"
+   ],
+   "remote_ok": true,
+   "seniority": "any"
+  },
+  "profile": {
+   "basics": {
+    "location": "Chennai"
+   },
+   "skills": [
+    "Python",
+    "PyTorch",
+    "TensorFlow",
+    "scikit-learn",
+    "NLP",
+    "Transformers",
+    "Docker",
+    "Kubernetes",
+    "AWS",
+    "SageMaker",
+    "MLflow",
+    "Apache Spark",
+    "SQL"
+   ],
+   "experience": [
+    {
+     "company": "AI startup",
+     "title": "Senior Machine Learning Engineer",
+     "start_date": "Mar 2023",
+     "end_date": "Present",
+     "bullets": [
+      "Trained and deployed transformer models for document classification with PyTorch",
+      "Built model serving on Kubernetes with autoscaling; p95 latency under 80 ms",
+      "Set up MLflow experiment tracking and SageMaker training pipelines"
+     ]
+    },
+    {
+     "company": "Analytics firm",
+     "title": "Machine Learning Engineer",
+     "start_date": "Jun 2021",
+     "end_date": "Feb 2023",
+     "bullets": [
+      "Built recommendation models with scikit-learn and Spark on 50M events",
+      "Productionized forecasting models as Docker services on AWS"
+     ]
+    }
+   ],
+   "projects": [
+    {
+     "name": "RAG assistant",
+     "description": "Retrieval-augmented QA over internal docs",
+     "technologies": [
+      "Python",
+      "Transformers",
+      "FAISS"
+     ],
+     "bullets": []
+    }
+   ],
+   "education": []
+  }
+ },
+ {
+  "id": "D",
+  "about": "DevOps engineer, 2 years, Hyderabad, no remote",
+  "preferences": {
+   "role": "DevOps Engineer",
+   "locations": [
+    "Hyderabad"
+   ],
+   "remote_ok": false,
+   "seniority": "any"
+  },
+  "profile": {
+   "basics": {
+    "location": "Hyderabad"
+   },
+   "skills": [
+    "AWS",
+    "Terraform",
+    "Kubernetes",
+    "Docker",
+    "Jenkins",
+    "GitHub Actions",
+    "Linux",
+    "Bash",
+    "Prometheus",
+    "Grafana",
+    "Python",
+    "Ansible"
+   ],
+   "experience": [
+    {
+     "company": "IT services company",
+     "title": "DevOps Engineer",
+     "start_date": "Oct 2024",
+     "end_date": "Present",
+     "bullets": [
+      "Provisioned AWS infrastructure with Terraform modules for 12 services",
+      "Ran EKS clusters and Helm releases; cut deploy time from 40 to 8 minutes with GitHub Actions",
+      "Set up Prometheus and Grafana alerting"
+     ]
+    }
+   ],
+   "projects": [
+    {
+     "name": "Homelab cluster",
+     "description": "k3s cluster with Ansible provisioning",
+     "technologies": [
+      "Kubernetes",
+      "Ansible",
+      "Linux"
+     ],
+     "bullets": []
+    }
+   ],
+   "education": []
+  }
+ },
+ {
+  "id": "E",
+  "about": "Product manager, 4 years, Bangalore",
+  "preferences": {
+   "role": "Product Manager",
+   "locations": [
+    "Bangalore"
+   ],
+   "remote_ok": null,
+   "seniority": "any"
+  },
+  "profile": {
+   "basics": {
+    "location": "Bangalore"
+   },
+   "skills": [
+    "Product Management",
+    "A/B testing",
+    "SQL",
+    "Product Roadmapping",
+    "User Research",
+    "Jira",
+    "Mixpanel",
+    "PRDs"
+   ],
+   "experience": [
+    {
+     "company": "E-commerce company",
+     "title": "Product Manager",
+     "start_date": "Aug 2023",
+     "end_date": "Present",
+     "bullets": [
+      "Owned the checkout roadmap; A/B tests lifted conversion by 6%",
+      "Wrote PRDs and ran discovery with 30 customer interviews a quarter"
+     ]
+    },
+    {
+     "company": "Consumer app",
+     "title": "Associate Product Manager",
+     "start_date": "Jul 2022",
+     "end_date": "Jul 2023",
+     "bullets": [
+      "Shipped onboarding experiments; defined funnel metrics in Mixpanel and SQL"
+     ]
+    }
+   ],
+   "projects": [],
+   "education": []
+  }
+ },
+ {
+  "id": "F",
+  "about": "React frontend developer, 2 years, Bangalore, open to remote",
+  "preferences": {
+   "role": "Frontend Developer",
+   "locations": [
+    "Bangalore"
+   ],
+   "remote_ok": true,
+   "seniority": "any"
+  },
+  "profile": {
+   "basics": {
+    "location": "Bangalore"
+   },
+   "skills": [
+    "React",
+    "JavaScript",
+    "TypeScript",
+    "Redux",
+    "HTML",
+    "CSS",
+    "Tailwind CSS",
+    "Next.js",
+    "Jest",
+    "REST APIs"
+   ],
+   "experience": [
+    {
+     "company": "SaaS startup",
+     "title": "Frontend Developer",
+     "start_date": "Nov 2024",
+     "end_date": "Present",
+     "bullets": [
+      "Built a React and TypeScript dashboard used by 5,000 businesses",
+      "Moved state to Redux Toolkit and added Jest tests; cut bundle size by 30%"
+     ]
+    }
+   ],
+   "projects": [
+    {
+     "name": "Portfolio site",
+     "description": "Next.js site with Tailwind CSS",
+     "technologies": [
+      "Next.js",
+      "Tailwind CSS"
+     ],
+     "bullets": []
+    }
+   ],
+   "education": []
+  }
+ }
+]

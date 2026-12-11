@@ -1,6 +1,7 @@
 import { useState } from "react";
-import type { RankedJob } from "../api/types";
-import MatchScoreRing from "./MatchScoreRing";
+import { rateMatch } from "../api/jobsApi";
+import type { MatchTier as Tier, MatchVerdict, RankedJob } from "../api/types";
+import MatchTier from "./MatchTier";
 import "./JobCard.css";
 
 function formatAmount(amount: number, currency: string | null): string {
@@ -29,6 +30,32 @@ function formatSalaryRange(min: number | null, max: number | null, currency: str
 interface JobCardProps {
   job: RankedJob;
   explanation?: string;
+  /** The search the job came from; thumbs feedback needs it */
+  sessionId?: string | null;
+}
+
+/** Older saved results have only a score: the same cut-offs the ranker uses for display */
+function tierOf(job: RankedJob): Tier {
+  if (job.match_tier) return job.match_tier;
+  const score = job.match_score;
+  return score >= 80 ? "strong" : score >= 60 ? "good" : score >= 40 ? "stretch" : "weak";
+}
+
+/** "Posted 3 days ago", when the source gave a date */
+function postedAgo(postedAt?: string | null): string | null {
+  if (!postedAt) return null;
+  const time = Date.parse(postedAt);
+  if (Number.isNaN(time)) return null;
+  const days = Math.floor((Date.now() - time) / 86_400_000);
+  if (days < 1) return "Posted today";
+  if (days === 1) return "Posted yesterday";
+  if (days < 30) return `Posted ${days} days ago`;
+  if (days < 365) {
+    const months = Math.floor(days / 30);
+    return `Posted ${months} month${months === 1 ? "" : "s"} ago`;
+  }
+  const years = Math.floor(days / 365);
+  return `Posted over ${years} year${years === 1 ? "" : "s"} ago`;
 }
 
 /** "3–5 yrs · Full-time": what the posting asks for, when it says. */
@@ -49,10 +76,27 @@ const SOURCE_LABELS: Record<string, string> = {
   remoteok: "RemoteOK",
 };
 
-export default function JobCard({ job, explanation }: JobCardProps) {
+export default function JobCard({ job, explanation, sessionId }: JobCardProps) {
   const { score_breakdown } = job;
   const [expanded, setExpanded] = useState(false);
+  const [verdict, setVerdict] = useState<MatchVerdict>(0);
+  const [feedbackError, setFeedbackError] = useState(false);
   const salary = formatSalaryRange(job.salary_min, job.salary_max, job.salary_currency);
+  const requirements = [requirementSummary(job), postedAgo(job.posted_at)].filter(Boolean).join(" · ");
+
+  async function vote(next: MatchVerdict) {
+    if (!sessionId) return;
+    const value: MatchVerdict = verdict === next ? 0 : next; // pressing it again takes the vote back
+    const previous = verdict;
+    setVerdict(value);
+    setFeedbackError(false);
+    try {
+      await rateMatch(sessionId, job.id, value);
+    } catch {
+      setVerdict(previous);
+      setFeedbackError(true);
+    }
+  }
 
   return (
     <div className="job-card">
@@ -65,9 +109,9 @@ export default function JobCard({ job, explanation }: JobCardProps) {
               <span className="job-source">{SOURCE_LABELS[job.source ?? ""]}</span>
             )}
           </p>
-          {requirementSummary(job) && <p className="job-meta job-requirements">{requirementSummary(job)}</p>}
+          {requirements && <p className="job-meta job-requirements">{requirements}</p>}
         </div>
-        <MatchScoreRing score={job.match_score} />
+        <MatchTier tier={tierOf(job)} />
       </div>
 
       {explanation && (
@@ -103,6 +147,31 @@ export default function JobCard({ job, explanation }: JobCardProps) {
 
       <div className="job-card-footer">
         {salary && <span className="salary mono">{salary}</span>}
+        {sessionId && (
+          <span className="match-feedback" role="group" aria-label="Is this a good match?">
+            <button
+              type="button"
+              className={`feedback-btn ${verdict === 1 ? "feedback-btn--on" : ""}`}
+              aria-pressed={verdict === 1}
+              aria-label="Good match"
+              title="Good match"
+              onClick={() => vote(1)}
+            >
+              👍
+            </button>
+            <button
+              type="button"
+              className={`feedback-btn ${verdict === -1 ? "feedback-btn--on" : ""}`}
+              aria-pressed={verdict === -1}
+              aria-label="Not a good match"
+              title="Not a good match"
+              onClick={() => vote(-1)}
+            >
+              👎
+            </button>
+            {feedbackError && <span className="feedback-error">Couldn't save that</span>}
+          </span>
+        )}
         <a href={job.redirect_url} target="_blank" rel="noopener noreferrer" className="view-link">
           View posting →
         </a>

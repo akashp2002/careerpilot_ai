@@ -1,7 +1,9 @@
 """
 Reflection: after ranking, decide whether the results are good enough.
 
-If fewer than MIN_STRONG_MATCHES jobs score at least STRONG_MATCH_SCORE,
+If fewer than MIN_STRONG_MATCHES jobs are a good match or better (a shown
+score of STRONG_MATCH_SCORE: the matcher maps scores so the "good" tier
+starts at 60),
 the graph loops back to the planner to broaden the search (more titles,
 deeper pages, nearby cities, remote), at most MAX_BROADEN_ROUNDS times.
 The decision is recorded in the search log, so the user can see why the
@@ -12,9 +14,7 @@ import os
 
 from app.agents.state import GraphState
 
-# Calibrated on live searches: good fits typically score 50-85, and
-# results with fewer than 4 of them looked thin.
-STRONG_MATCH_SCORE = float(os.getenv("STRONG_MATCH_SCORE", "50"))
+STRONG_MATCH_SCORE = float(os.getenv("STRONG_MATCH_SCORE", "60"))
 MIN_STRONG_MATCHES = int(os.getenv("MIN_STRONG_MATCHES", "4"))
 MAX_BROADEN_ROUNDS = 2
 

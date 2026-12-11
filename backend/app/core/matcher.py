@@ -1,220 +1,509 @@
+"""
+Ranking: how well each job fits the candidate.
+
+Every job gets signals, each between 0 and 1:
+
+  skills       required skills the candidate has: by name or alias, mentioned
+               in their experience or projects, then by embedding
+  preferred    nice-to-have skills the candidate has
+  detail       each requirement and duty against the candidate's single best
+               matching experience or project (not one blob of the resume)
+  profile      the whole profile against the whole job
+  title        job title against the role searched for and recent job titles
+  experience   years asked for against the candidate's years
+  seniority    the job's level against the candidate's years
+  employment   internship, contract or full-time against what they want
+  location     city, and the remote preference
+  completeness how much the posting said
+
+Stage 1 scores every job from these. Stage 2 has a cross-encoder read the
+candidate and each of the top RERANK_TOP_K jobs together, adds that as one
+more signal and re-orders them. The weights come from
+app/data/ranking_weights.json, fitted on labelled candidate-job pairs and
+thumbs-up/down feedback (python -m app.ranking.fit_weights); recency is a
+small fixed tie-breaker. The score maps to a tier: strong, good, stretch or
+weak.
+"""
+
+import json
+import logging
+import math
 import os
 import re
 import threading
-from sentence_transformers import SentenceTransformer
-from sentence_transformers.util import cos_sim
-from rapidfuzz import fuzz
+from collections import OrderedDict
+from datetime import datetime, timezone
+from pathlib import Path
 
-from app.core.job_locations import location_matches
 import torch
+from sentence_transformers import CrossEncoder, SentenceTransformer
+from sentence_transformers.util import cos_sim
 
 from app.core.currency import preference_currency
 from app.core.experience import estimate_experience_years
+from app.core.jd_signals import seniority_from_title
+from app.core.job_locations import is_remote_text, location_matches, remote_open_to_market
+from app.core.skills import aliases_for, is_known, normalize_skill
+from app.mcp_servers.job_board_server import role_matches_title
+
+logger = logging.getLogger(__name__)
+
+WEIGHTS_FILE = Path(__file__).resolve().parent.parent / "data" / "ranking_weights.json"
+
+# Per model: how close two skill names must be to count as the same skill
+# when name, alias and resume text all failed. Models differ a lot: bge-small
+# puts "Java" and "JavaScript" at 0.83, MiniLM at 0.40.
+EMBEDDING_MODELS = {
+    "all-MiniLM-L6-v2": {"skill_threshold": 0.75, "prefix": ""},
+    "BAAI/bge-small-en-v1.5": {"skill_threshold": 0.88, "prefix": ""},
+    "intfloat/e5-small-v2": {"skill_threshold": 0.93, "prefix": "query: "},
+}
+DEFAULT_EMBEDDING_MODEL = "all-MiniLM-L6-v2"
+DEFAULT_RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+RERANK_TOP_K = int(os.getenv("RERANK_TOP_K", "20"))
+# Labels judge fit, not freshness, so recency can't be fitted; it only
+# breaks near-ties
+RECENCY_WEIGHT = 0.04
+
+FEATURES = ["skills", "preferred", "detail", "profile", "title", "experience", "seniority",
+            "employment", "location", "completeness"]
+RERANK_FEATURE = "rerank"
+# Raw similarities are mapped onto 0-1 with these ranges (per model, fitted)
+SCALED_FEATURES = ["detail", "profile", "title"]
+NEUTRAL = 0.5  # a signal the posting gives no information for
+
+# Used when no fitted weights exist: a hand-set starting point
+DEFAULT_WEIGHTS = {
+    "embedding_model": DEFAULT_EMBEDDING_MODEL,
+    "reranker_model": None,
+    "scales": {"detail": [0.15, 0.65], "profile": [0.2, 0.7], "title": [0.2, 0.8]},
+    "stage1": {"bias": 0.0, "weights": {
+        "skills": 0.25, "preferred": 0.02, "detail": 0.15, "profile": 0.10, "title": 0.15, "experience": 0.08,
+        "seniority": 0.07, "employment": 0.04, "location": 0.12, "completeness": 0.02}},
+    "stage2": None,
+    "use_reranker": False,
+    "tiers": {"strong": 0.70, "good": 0.55, "stretch": 0.40},
+}
+
+TIER_LABELS = {"strong": "Strong match", "good": "Good match", "stretch": "Stretch", "weak": "Weak match"}
 
 
+# ── Models and weights ────────────────────────────────────────────────────────
+
+_weights: dict | None = None
 _model = None
+_model_name = None
+_reranker = None
 _model_lock = threading.Lock()
-
-DEBUG_SKILL_MATCHING = os.getenv("DEBUG_SKILL_MATCHING", "false").lower() == "true"
-
-_ALTERNATIVES = re.compile(r"\s+or\s+", re.IGNORECASE)
-
-SKILL_MATCH_THRESHOLD = 0.55  # cosine similarity threshold for semantic skill matching
-# NOTE: this threshold is a starting guess, not calibrated. Set
-# DEBUG_SKILL_MATCHING=true and check real req_skill vs candidate_skill
-# scores against cases you know should/shouldn't match, then adjust.
+_reranker_lock = threading.Lock()
 
 
-def get_model():
-    """Load the model once, reused across calls.
+def load_weights() -> dict:
+    global _weights
+    if _weights is None:
+        try:
+            _weights = {**DEFAULT_WEIGHTS, **json.loads(WEIGHTS_FILE.read_text(encoding="utf-8"))}
+        except (OSError, ValueError) as e:
+            logger.warning("No ranking weights (%s); using the defaults", e)
+            _weights = dict(DEFAULT_WEIGHTS)
+    return _weights
 
-    Called from worker threads (startup warm-up and the matching node), so
-    the lock makes sure only one of them loads it.
-    """
-    global _model
+
+def embedding_model_name() -> str:
+    return os.getenv("EMBEDDING_MODEL") or load_weights().get("embedding_model") or DEFAULT_EMBEDDING_MODEL
+
+
+def reranker_model_name() -> str | None:
+    """The cross-encoder for the second pass. By default it runs only when
+    the fit found it helped; RERANKER_MODEL=off or =<model name> overrides."""
+    weights = load_weights()
+    if not weights.get("stage2"):
+        return None
+    setting = os.getenv("RERANKER_MODEL")
+    if setting is not None:
+        return None if setting.lower() in ("", "off", "none", "0") else setting
+    return weights.get("reranker_model") if weights.get("use_reranker") else None
+
+
+def get_model() -> SentenceTransformer:
+    """The embedding model, loaded once (from worker threads, hence the lock)."""
+    global _model, _model_name
     if _model is None:
         with _model_lock:
             if _model is None:
-                _model = SentenceTransformer("all-MiniLM-L6-v2", device="cpu")
+                _model_name = embedding_model_name()
+                _model = SentenceTransformer(_model_name, device="cpu")
     return _model
 
 
-def build_candidate_text(candidate_profile: dict) -> str:
-    """Flattens the candidate profile into a single text blob for embedding."""
-    parts = []
+def get_reranker() -> CrossEncoder | None:
+    global _reranker
+    name = reranker_model_name()
+    if not name:
+        return None
+    if _reranker is None:
+        with _reranker_lock:
+            if _reranker is None:
+                _reranker = CrossEncoder(name, device="cpu", max_length=384)
+    return _reranker
 
+
+def warm_up() -> None:
+    get_model()
+    get_reranker()
+
+
+class Embeddings:
+    """Encodes each distinct text once; keeps recent ones across searches
+    (refinements and broadened rounds re-rank mostly the same jobs)."""
+
+    MAX_CACHED = 6000
+    _shared: "OrderedDict[tuple[str, str], torch.Tensor]" = OrderedDict()
+    _shared_lock = threading.Lock()
+
+    def __init__(self, model, model_name: str):
+        self.model = model
+        self.name = model_name
+        self.prefix = EMBEDDING_MODELS.get(model_name, {}).get("prefix", "")
+        self.vectors: dict[str, torch.Tensor] = {}
+
+    def add(self, texts) -> None:
+        missing = []
+        with self._shared_lock:
+            for text in dict.fromkeys(t for t in texts if t):
+                if text in self.vectors:
+                    continue
+                cached = self._shared.get((self.name, text))
+                if cached is not None:
+                    self.vectors[text] = cached
+                else:
+                    missing.append(text)
+        if not missing:
+            return
+        encoded = self.model.encode([self.prefix + t for t in missing], convert_to_tensor=True,
+                                    normalize_embeddings=True, batch_size=64, show_progress_bar=False)
+        with self._shared_lock:
+            for text, vector in zip(missing, encoded):
+                self.vectors[text] = vector
+                self._shared[(self.name, text)] = vector
+            while len(self._shared) > self.MAX_CACHED:
+                self._shared.popitem(last=False)
+
+    def similarity(self, texts_a: list[str], texts_b: list[str]) -> torch.Tensor:
+        a = torch.stack([self.vectors[t] for t in texts_a])
+        b = torch.stack([self.vectors[t] for t in texts_b])
+        return cos_sim(a, b)
+
+
+# ── The candidate ─────────────────────────────────────────────────────────────
+
+def build_candidate_text(candidate_profile: dict) -> str:
+    """The whole profile as one text."""
+    parts = []
     skills = candidate_profile.get("skills", [])
     if skills:
         parts.append("Skills: " + ", ".join(skills))
-
     for exp in candidate_profile.get("experience", []):
-        title = exp.get("title", "")
-        bullets = " ".join(exp.get("bullets", []))
-        parts.append(f"{title}: {bullets}")
-
+        parts.append(f"{exp.get('title', '')}: {' '.join(exp.get('bullets', []))}")
     for proj in candidate_profile.get("projects", []):
-        name = proj.get("name", "")
-        desc = proj.get("description", "") or ""
         techs = ", ".join(proj.get("technologies", []))
-        parts.append(f"Project {name}: {desc} ({techs})")
-
+        parts.append(f"Project {proj.get('name', '')}: {proj.get('description', '') or ''} ({techs})")
     return " | ".join(parts)
 
 
-def build_job_text(job: dict) -> str:
-    """Flattens an analyzed job into a single text blob for embedding."""
-    parts = [job.get("title", "")]
+def _candidate_units(profile: dict) -> list[str]:
+    """Each experience and each project on its own, so a requirement is
+    matched against the one piece of work that shows it."""
+    units = []
+    for exp in profile.get("experience") or []:
+        head = " at ".join(x for x in (exp.get("title"), exp.get("company")) if x)
+        units.append(f"{head}: {' '.join(exp.get('bullets') or [])}"[:600])
+    for proj in profile.get("projects") or []:
+        techs = ", ".join(proj.get("technologies") or [])
+        text = f"{proj.get('name', '')}: {proj.get('description') or ''} {' '.join(proj.get('bullets') or [])} ({techs})"
+        units.append(text[:600])
+    if not units and profile.get("skills"):
+        units.append("Skills: " + ", ".join(profile["skills"]))
+    return units
 
+
+def candidate_summary(profile: dict, preferences: dict, years: float) -> str:
+    """What the cross-encoder reads about the candidate."""
+    titles = [e.get("title") for e in profile.get("experience") or [] if e.get("title")][:2]
+    lines = [f"Looking for: {preferences.get('role') or ', '.join(titles) or 'a role'}",
+             f"Experience: {years:.0f} years" + (f" as {', '.join(titles)}" if titles else ""),
+             "Skills: " + ", ".join((profile.get("skills") or [])[:20])]
+    for exp in (profile.get("experience") or [])[:2]:
+        lines.append(" ".join((exp.get("bullets") or [])[:2]))
+    return "\n".join(lines)[:1200]
+
+
+class Candidate:
+    def __init__(self, profile: dict, preferences: dict):
+        self.profile = profile
+        self.preferences = preferences or {}
+        self.years = estimate_experience_years(profile.get("experience", []), profile.get("projects", []))
+        self.skills = [s for s in profile.get("skills") or [] if isinstance(s, str) and s.strip()]
+        self.skill_keys = set()
+        for skill in self.skills:
+            canonical = normalize_skill(skill) or skill
+            self.skill_keys.add(canonical.lower())
+            self.skill_keys.update(aliases_for(canonical))
+        self.units = _candidate_units(profile)
+        self.text = build_candidate_text(profile)
+        self.full_text = " ".join([self.text, *self.units]).lower()
+        self.role = (self.preferences.get("role") or "").strip()
+        self.recent_titles = [e.get("title") for e in profile.get("experience") or [] if e.get("title")][:2]
+        self.summary = candidate_summary(profile, self.preferences, self.years)
+        self.is_fresher = not profile.get("experience")
+
+
+# ── Signals ───────────────────────────────────────────────────────────────────
+
+_ALTERNATIVES = re.compile(r"\s+or\s+", re.IGNORECASE)
+_STOP = {"and", "of", "the", "with", "for", "in", "on", "to", "a", "an", "skills", "experience", "knowledge"}
+
+
+def alternatives(skill: str) -> list[str]:
+    return [part.strip() for part in _ALTERNATIVES.split(skill or "") if part.strip()] or [skill]
+
+
+def _token_found(name: str, text: str) -> bool:
+    return bool(re.search(r"(?<![a-z0-9+#.])" + re.escape(name) + r"(?![a-z0-9+#]|\.[a-z0-9])", text))
+
+
+def _in_resume(skill: str, candidate: Candidate) -> bool:
+    """The candidate lists the skill, or their experience or projects mention it."""
+    canonical = normalize_skill(skill) or skill
+    names = {canonical.lower(), skill.lower(), *aliases_for(canonical)}
+    if names & candidate.skill_keys:
+        return True
+    if any(_token_found(name, candidate.full_text) for name in names if len(name) > 1):
+        return True
+    if is_known(canonical):
+        return False
+    # An unlisted phrase ("API design"): every word in the resume text
+    words = [w for w in re.findall(r"[a-z0-9+#.]+", skill.lower()) if w not in _STOP]
+    return bool(words) and len(words) <= 3 and all((w[:5] if len(w) > 5 else w) in candidate.full_text for w in words)
+
+
+def skill_coverage(skills: list[str], candidate: Candidate, emb: Embeddings, threshold: float):
+    """(share matched or None when there are none, matched, missing)."""
+    if not skills:
+        return None, [], []
+    matched, missing = [], []
+    for skill in skills:
+        parts = alternatives(skill)
+        ok = any(_in_resume(part, candidate) for part in parts)
+        if not ok and candidate.skills:
+            best = float(torch.max(emb.similarity(parts, candidate.skills)))
+            ok = best >= threshold
+        (matched if ok else missing).append(skill)
+    return len(matched) / len(skills), matched, missing
+
+
+def experience_fit(years: float, min_years, max_years, title: str, description_length: int) -> float:
+    if min_years is not None:
+        if min_years <= 0 or years >= min_years:
+            fit = 1.0
+        elif min_years <= 2:
+            fit = max(0.4, years / min_years)
+        else:
+            fit = max(0.0, years / min_years)
+        if max_years is not None and years > max_years + 3:
+            fit = min(fit, 0.6)  # well past what the role is for
+        return fit
+    level = seniority_from_title(title)
+    if level in ("senior", "lead") and years < 2:
+        return 0.25
+    if level == "entry":
+        return 1.0 if years <= 3 else 0.6
+    return NEUTRAL if description_length >= 500 else 0.8
+
+
+def seniority_fit(level: str | None, years: float) -> float:
+    """The job's level against the candidate's years: 1 is right on."""
+    if level == "entry":
+        return 1.0 if years <= 2 else (0.7 if years <= 4 else 0.4)
+    if level == "mid":
+        return 1.0 if 1 <= years <= 7 else (0.5 if years < 1 else 0.8)
+    if level == "senior":
+        return 1.0 if years >= 4 else (0.6 if years >= 2 else 0.15)
+    if level == "lead":
+        return 1.0 if years >= 7 else (0.5 if years >= 4 else 0.1)
+    return 0.7
+
+
+def employment_fit(job_type: str | None, preferences: dict, years: float) -> float:
+    wants_internship = preferences.get("seniority") == "internship"
+    if job_type == "internship":
+        return 1.0 if wants_internship or years < 1 else 0.1
+    if wants_internship:
+        return 0.6
+    if job_type == "contract":
+        return 0.7
+    if job_type == "part-time":
+        return 0.6
+    return 1.0
+
+
+def location_fit(job: dict, preferences: dict, candidate_location: str | None) -> float:
+    """City and remote preference. remote_ok: True, False, or None (not said)."""
+    location = job.get("location") or ""
+    is_remote = bool(job.get("remote")) or is_remote_text(location)
+    remote_ok = preferences.get("remote_ok")
+    cities = [c for c in preferences.get("locations") or [] if c.strip().lower() not in ("remote", "anywhere")]
+    in_city = any(location_matches(location, False, city) for city in cities)
+    if not cities and candidate_location:
+        in_city = location_matches(location, False, candidate_location)
+
+    if is_remote and remote_open_to_market(location) or (is_remote and in_city):
+        if in_city:
+            return 1.0
+        return {True: 1.0, None: 0.8, False: 0.3}[remote_ok if remote_ok in (True, False) else None]
+    if not cities and remote_ok:
+        return 0.1  # remote only, and this job is in an office
+    if in_city:
+        return 1.0
+    if not location:
+        return NEUTRAL
+    return 0.2
+
+
+def recency(posted_at) -> float:
+    if not posted_at:
+        return NEUTRAL
+    try:
+        when = datetime.fromisoformat(str(posted_at).replace("Z", "+00:00"))
+    except ValueError:
+        return NEUTRAL
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    days = (datetime.now(timezone.utc) - when).days
+    if days <= 7:
+        return 1.0
+    return max(0.2, 1.0 - (days - 7) / 75)
+
+
+def compute_data_completeness(job: dict) -> float:
+    """Share of key structured fields the posting gave."""
+    present = sum([bool(job.get("required_skills")), job.get("min_experience_years") is not None,
+                   bool(job.get("seniority_level"))])
+    return present / 3
+
+
+def build_job_text(job: dict) -> str:
+    parts = [job.get("title", "")]
     if job.get("required_skills"):
         parts.append("Required: " + ", ".join(job["required_skills"]))
     if job.get("preferred_skills"):
         parts.append("Preferred: " + ", ".join(job["preferred_skills"]))
     if job.get("key_responsibilities"):
         parts.append(" ".join(job["key_responsibilities"]))
-
     return " | ".join(parts)
 
 
-def compute_skill_overlap(
-    candidate_skills: list[str],
-    required_skills: list[str],
-    description_length: int = 0,
-    candidate_skill_embeddings=None,
-) -> tuple[float, list[str], list[str]]:
-    """
-    Returns (overlap_ratio, matched_skills, missing_skills).
-    Uses semantic embedding similarity, not string matching - so
-    "LangGraph" correctly matches against a required skill phrased as
-    "AI agent orchestration framework" even though they share no
-    common substring.
-    """
-    if not required_skills:
-        ratio = 0.5 if description_length >= 500 else 1.0
-        return ratio, [], []
-
-    if not candidate_skills or candidate_skill_embeddings is None:
-        return 0.0, [], required_skills
-
-    model = get_model()
-    # "Django or Flask": the job takes either, so the best alternative counts
-    alternatives = [[part for part in _ALTERNATIVES.split(skill) if part.strip()] or [skill] for skill in required_skills]
-    flat = [part for parts in alternatives for part in parts]
-    flat_similarity = cos_sim(model.encode(flat, convert_to_tensor=True), candidate_skill_embeddings)
-    rows, start = [], 0
-    for parts in alternatives:
-        rows.append(torch.max(flat_similarity[start:start + len(parts)], dim=0).values)
-        start += len(parts)
-    similarity_matrix = torch.stack(rows)
-    matched, missing = [], []
-    for i, req_skill in enumerate(required_skills):
-        best_score = float(torch.max(similarity_matrix[i]))
-
-        if DEBUG_SKILL_MATCHING:
-            best_idx = int(torch.argmax(similarity_matrix[i]))
-            best_candidate_skill = candidate_skills[best_idx]
-            print(
-                f"[skill-match] required={req_skill!r} "
-                f"best_candidate={best_candidate_skill!r} "
-                f"score={best_score:.3f} "
-                f"{'MATCH' if best_score >= SKILL_MATCH_THRESHOLD else 'no match'}"
-            )
-
-        if best_score >= SKILL_MATCH_THRESHOLD:
-            matched.append(req_skill)
-        else:
-            missing.append(req_skill)
-
-    ratio = len(matched) / len(required_skills)
-    return ratio, matched, missing
+def _requirements(job: dict) -> list[str]:
+    return [*(job.get("required_skills") or [])[:12], *(job.get("key_responsibilities") or [])[:5]]
 
 
-def estimate_candidate_experience_years(experience: list[dict], projects: list[dict] = None) -> float:
-    """Years of work experience from the resume's job dates (see experience.py).
+def raw_signals(candidate: Candidate, jobs: list[dict], emb: Embeddings) -> list[dict]:
+    """Signals before similarity scaling, plus the matched and missing skills."""
+    threshold = EMBEDDING_MODELS.get(emb.name, {}).get("skill_threshold", 0.85)
+    role_texts = [t for t in [candidate.role, *candidate.recent_titles] if t]
 
-    Previously this was the NUMBER of jobs, so two 3-month internships
-    counted as two years.
-    """
-    return estimate_experience_years(experience, projects)
+    texts = [candidate.text, *candidate.units, *candidate.skills, *role_texts]
+    for job in jobs:
+        texts += [job.get("title") or "", build_job_text(job), *_requirements(job)]
+        texts += [p for s in (job.get("required_skills") or []) + (job.get("preferred_skills") or []) for p in alternatives(s)]
+    emb.add(texts)
 
+    out = []
+    for job in jobs:
+        title = job.get("title") or ""
+        skills, matched, missing = skill_coverage(job.get("required_skills") or [], candidate, emb, threshold)
+        preferred, matched_pref, _ = skill_coverage(job.get("preferred_skills") or [], candidate, emb, threshold)
 
-SENIOR_KEYWORDS = ["senior", "sr.", "sr ", "lead", "principal", "staff", "architect"]
-ENTRY_KEYWORDS = ["junior", "jr.", "entry", "graduate", "intern", "trainee", "fresher"]
+        requirements = _requirements(job)
+        detail = (float(emb.similarity(requirements, candidate.units).max(dim=1).values.mean())
+                  if requirements and candidate.units else None)
+        profile = float(emb.similarity([candidate.text], [build_job_text(job)])[0, 0]) if candidate.text else None
 
+        title_sim = None
+        if title and role_texts:
+            sims = emb.similarity([title], role_texts)[0]
+            # The role searched for counts fully; past titles slightly less
+            title_sim = max(float(sims[i]) * (1.0 if i == 0 and candidate.role else 0.9) for i in range(len(role_texts)))
+        title_exact = bool(candidate.role) and role_matches_title(candidate.role, title)
 
-def infer_seniority_from_title(title: str) -> str | None:
-    """Fallback signal when structured extraction has no seniority_level/min_experience_years."""
-    title_lower = title.lower()
-    if any(kw in title_lower for kw in SENIOR_KEYWORDS):
-        return "senior"
-    if any(kw in title_lower for kw in ENTRY_KEYWORDS):
-        return "entry"
-    return None
-
-
-def check_experience_match(candidate_years: float, min_required: int | None, job_title: str = "", description_length: int = 0) -> float:
-    if min_required is not None:
-        if min_required <= 0:
-            return 1.0
-        if candidate_years >= min_required:
-            return 1.0
-        if min_required <= 2:
-            return max(0.4, candidate_years / min_required)
-        return max(0.0, candidate_years / min_required)
-
-    # min_required is unknown - don't default to a free pass.
-    # Fall back to title-based seniority as a cheap signal, especially
-    # useful when the description was truncated before reaching the
-    # experience requirement line.
-    inferred = infer_seniority_from_title(job_title)
-
-    if inferred == "senior" and candidate_years < 2:
-        return 0.25  # explicit senior title + fresher-level experience: real mismatch
-    if inferred == "entry":
-        return 1.0
-
-    # No title signal either - genuinely unknown, stay neutral rather than perfect
-    if description_length >= 500:
-        return 0.5  # likely truncated
-    else:
-        return 0.8  # probably complete but just doesn't mention experience
+        out.append({
+            "skills": NEUTRAL if skills is None else skills,
+            "preferred": NEUTRAL if preferred is None else preferred,
+            "detail_sim": detail,
+            "profile_sim": profile,
+            "title_sim": title_sim,
+            "title_exact": title_exact,
+            "experience": experience_fit(candidate.years, job.get("min_experience_years"),
+                                         job.get("max_experience_years"), title, job.get("description_length", 0)),
+            "seniority": seniority_fit(job.get("seniority_level") or seniority_from_title(title), candidate.years),
+            "employment": employment_fit(job.get("employment_type"), candidate.preferences, candidate.years),
+            "location": location_fit(job, candidate.preferences, (candidate.profile.get("basics") or {}).get("location")),
+            "completeness": compute_data_completeness(job),
+            "recency": recency(job.get("posted_at")),
+            "_matched": matched, "_missing": missing, "_matched_preferred": matched_pref,
+        })
+    return out
 
 
-def check_location_match(candidate_location: str, job_location: str, preferences: dict) -> float:
-    pref_locations = [loc.lower() for loc in (preferences.get("locations") or [])]
-    job_loc = (job_location or "").lower()
-
-    if preferences.get("remote_ok") and "remote" in job_loc:
-        return 1.0
-    if not pref_locations or not job_loc:
-        return 0.5  # unknown, neutral
-
-    # Best match across all acceptable locations - job only needs to
-    # satisfy ONE of the candidate's preferred locations, not all
-    best_score = 0.0
-    for pref in pref_locations:
-        # location_matches knows other spellings (Bangalore/Bengaluru)
-        if pref in job_loc or (pref != "remote" and location_matches(job_loc, False, pref)):
-            return 1.0
-        score = fuzz.partial_ratio(pref, job_loc) / 100
-        best_score = max(best_score, score)
-
-    return best_score
+def scale(value: float | None, low: float, high: float) -> float:
+    if value is None:
+        return NEUTRAL
+    return min(1.0, max(0.0, (value - low) / (high - low))) if high > low else NEUTRAL
 
 
-def compute_data_completeness(job: dict) -> float:
-    """Fraction of key structured fields that were actually extracted."""
-    fields_present = 0
-    total_fields = 3
+def features_from_raw(raw: dict, scales: dict) -> dict:
+    """The signals the weights apply to, all 0-1."""
+    features = {k: raw[k] for k in ("skills", "preferred", "experience", "seniority", "employment", "location", "completeness")}
+    features["detail"] = scale(raw.get("detail_sim"), *scales["detail"])
+    features["profile"] = scale(raw.get("profile_sim"), *scales["profile"])
+    features["title"] = 1.0 if raw.get("title_exact") else scale(raw.get("title_sim"), *scales["title"])
+    if raw.get("rerank_logit") is not None:
+        features[RERANK_FEATURE] = 1 / (1 + math.exp(-raw["rerank_logit"]))
+    return features
 
-    if job.get("required_skills"):
-        fields_present += 1
-    if job.get("min_experience_years") is not None:
-        fields_present += 1
-    if job.get("seniority_level"):
-        fields_present += 1
 
-    return fields_present / total_fields
+def linear_score(features: dict, model: dict) -> float:
+    total = model.get("bias", 0.0) + sum(w * features.get(name, NEUTRAL) for name, w in model["weights"].items())
+    return min(1.0, max(0.0, total))
 
+
+# Shown scores are mapped so each tier starts at the same number whatever
+# the fitted cut-offs: stretch 40, good 60, strong 80
+TIER_DISPLAY = {"stretch": 40, "good": 60, "strong": 80}
+
+
+def display_score(score: float, tiers: dict) -> float:
+    points = [(0.0, 0.0), (tiers["stretch"], 40.0), (tiers["good"], 60.0), (tiers["strong"], 80.0), (1.0, 100.0)]
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        if score <= x1:
+            return y0 + (y1 - y0) * ((score - x0) / (x1 - x0) if x1 > x0 else 1.0)
+    return 100.0
+
+
+def tier_for(score: float, tiers: dict) -> str:
+    for name in ("strong", "good", "stretch"):
+        if score >= tiers[name]:
+            return name
+    return "weak"
+
+
+def rerank_logits(reranker: CrossEncoder, candidate: Candidate, jobs: list[dict]) -> list[float]:
+    passages = [build_job_text(job)[:1500] for job in jobs]
+    scores = reranker.predict([(candidate.summary, p) for p in passages], batch_size=16, show_progress_bar=False)
+    return [float(s) for s in scores]
+
+
+# ── Ranking ───────────────────────────────────────────────────────────────────
 
 def meets_salary_requirement(job: dict, preferences: dict) -> bool:
     """
@@ -226,7 +515,7 @@ def meets_salary_requirement(job: dict, preferences: dict) -> bool:
     """
     pref_min = preferences.get("salary_min")
     if not pref_min:
-        return True  # no preference set, nothing to filter on
+        return True
 
     pref_currency = preferences.get("salary_currency") or preference_currency()
     job_currency = job.get("salary_currency")
@@ -235,103 +524,82 @@ def meets_salary_requirement(job: dict, preferences: dict) -> bool:
 
     job_max = job.get("salary_max")
     job_min = job.get("salary_min")
-
-    # If the job discloses a max and it's below what the candidate wants, exclude
     if job_max is not None and job_max < pref_min:
         return False
-    # If only a min is disclosed and it's well below preference, exclude
     if job_max is None and job_min is not None and job_min < pref_min:
         return False
-
     return True
 
 
 def score_jobs(candidate_profile: dict, analyzed_jobs: list[dict], preferences: dict = None) -> list[dict]:
     if not analyzed_jobs:
         return []
-
     preferences = preferences or {}
+    jobs = [job for job in analyzed_jobs if meets_salary_requirement(job, preferences)]
+    if not jobs:
+        return []
 
-    # Hard-filter out jobs that clearly don't meet salary requirements
-    eligible_jobs = [job for job in analyzed_jobs if meets_salary_requirement(job, preferences)]
-
-    if not eligible_jobs:
-        return []  # nothing meets the bar - real, honest empty result
-
+    weights = load_weights()
     model = get_model()
+    emb = Embeddings(model, _model_name or embedding_model_name())
+    candidate = Candidate(candidate_profile, preferences)
+    raws = raw_signals(candidate, jobs, emb)
 
-    candidate_skills = candidate_profile.get("skills", [])
-    candidate_skill_embeddings = model.encode(candidate_skills, convert_to_tensor=True) if candidate_skills else None
+    scored = []
+    for job, raw in zip(jobs, raws):
+        features = features_from_raw(raw, weights["scales"])
+        stage1 = linear_score(features, weights["stage1"])
+        scored.append({"job": job, "raw": raw, "features": features, "score": stage1})
+    scored.sort(key=lambda s: s["score"], reverse=True)
 
-    candidate_text = build_candidate_text(candidate_profile)
-    job_texts = [build_job_text(job) for job in eligible_jobs]
+    # Stage 2: the cross-encoder reads candidate and job together, for the top jobs only
+    reranker = get_reranker()
+    if reranker and len(scored) > 1:
+        top = scored[:RERANK_TOP_K]
+        for item, logit in zip(top, rerank_logits(reranker, candidate, [s["job"] for s in top])):
+            item["raw"]["rerank_logit"] = logit
+            item["features"] = features_from_raw(item["raw"], weights["scales"])
+            item["score"] = linear_score(item["features"], weights["stage2"])
+        top.sort(key=lambda s: s["score"], reverse=True)
+        # The rest stay below the re-ranked jobs, so the order and the scores agree
+        floor = min(s["score"] for s in top)
+        for item in scored[RERANK_TOP_K:]:
+            item["score"] = min(item["score"], floor)
+        scored = top + scored[RERANK_TOP_K:]
 
-    candidate_embedding = model.encode(candidate_text, convert_to_tensor=True)
-    job_embeddings = model.encode(job_texts, convert_to_tensor=True)
-    semantic_scores = cos_sim(candidate_embedding, job_embeddings)[0]
+    for item in scored:
+        item["score"] = min(1.0, max(0.0, item["score"] + RECENCY_WEIGHT * (item["raw"]["recency"] - NEUTRAL)))
+    scored.sort(key=lambda s: s["score"], reverse=True)
 
-    candidate_years = estimate_candidate_experience_years(
-        candidate_profile.get("experience", []),
-        candidate_profile.get("projects", []),
-    )
-    candidate_location = candidate_profile.get("basics", {}).get("location", "")
-    candidate_is_fresher = not candidate_profile.get("experience")
-
-    scored_jobs = []
-    # FIX: iterate eligible_jobs (what semantic_scores was actually computed
-    # against), not analyzed_jobs - previously these could be different
-    # lengths whenever any job got salary-filtered, silently pairing jobs
-    # with the wrong semantic score.
-    for job, sem_score in zip(eligible_jobs, semantic_scores):
-        semantic = float(sem_score)
-        description_length = job.get("description_length", 0)
-
-        skill_overlap, matched_skills, missing_skills = compute_skill_overlap(
-            candidate_skills,
-            job.get("required_skills", []),
-            description_length,
-            candidate_skill_embeddings,
-        )
-
-        experience = check_experience_match(
-            candidate_years, job.get("min_experience_years"), job.get("title", ""), description_length
-        )
-        location = check_location_match(candidate_location, job.get("location", ""), preferences)
-
-        composite = (
-            semantic * 0.50 +
-            skill_overlap * 0.30 +
-            experience * 0.10 +
-            location * 0.10
-        )
-
-        # Dampen by data completeness: a listing missing most structured
-        # fields shouldn't compete on equal footing with a fully-analyzed one
-        completeness = compute_data_completeness(job)
-        composite *= (0.7 + 0.3 * completeness)  # ranges 0.7x (nothing extracted) to 1.0x (fully extracted)
-
-        # Hard penalty for a clear, title-visible seniority mismatch -
-        # title text is always available (never truncated), so this signal
-        # is trustworthy even when everything else about the listing is thin
-        inferred_seniority = infer_seniority_from_title(job.get("title", ""))
-        if inferred_seniority == "senior" and candidate_is_fresher:
-            composite *= 0.5  # direct cut, not diluted into a 10%-weighted average
-
-        job_with_score = {
+    ranked = []
+    for item in scored:
+        job, raw, features, score = item["job"], item["raw"], item["features"], item["score"]
+        tier = tier_for(score, weights["tiers"])
+        seniority_gap = features["seniority"] < 0.3
+        ranked.append({
             **job,
-            "match_score": round(composite * 100, 2),
+            "match_score": round(display_score(score, weights["tiers"]), 1),
+            "match_tier": tier,
             "score_breakdown": {
-                "semantic_similarity": round(semantic * 100, 2),
-                "skill_overlap": round(skill_overlap * 100, 2),
-                "matched_skills": matched_skills,
-                "missing_skills": missing_skills,
-                "experience_match": round(experience * 100, 2),
-                "location_match": round(location * 100, 2),
-                "data_completeness": round(completeness * 100, 2),
-                "seniority_penalty_applied": inferred_seniority == "senior" and candidate_is_fresher,
+                "tier": tier,
+                "tier_label": TIER_LABELS[tier],
+                "semantic_similarity": round(features["profile"] * 100, 1),
+                "skill_overlap": round(features["skills"] * 100, 1),
+                "matched_skills": raw["_matched"],
+                "missing_skills": raw["_missing"],
+                "matched_preferred_skills": raw["_matched_preferred"],
+                "detail_match": round(features["detail"] * 100, 1),
+                "title_match": round(features["title"] * 100, 1),
+                "experience_match": round(features["experience"] * 100, 1),
+                "seniority_match": round(features["seniority"] * 100, 1),
+                "employment_match": round(features["employment"] * 100, 1),
+                "location_match": round(features["location"] * 100, 1),
+                "data_completeness": round(features["completeness"] * 100, 1),
+                "recency": round(raw["recency"] * 100, 1),
+                "reranked": RERANK_FEATURE in features,
+                "seniority_penalty_applied": seniority_gap,
             },
-        }
-        scored_jobs.append(job_with_score)
-
-    scored_jobs.sort(key=lambda j: j["match_score"], reverse=True)
-    return scored_jobs
+            # Kept for thumbs feedback: what the job scored on, before scaling
+            "ranking_signals": {k: v for k, v in raw.items() if not k.startswith("_")},
+        })
+    return ranked

@@ -90,7 +90,11 @@ SENIORITY_LEVELS = ["entry", "mid", "senior", "lead"]
 # Checked in order: "Associate Director" is a lead role, "Senior Intern" an internship
 _TITLE_LEVELS = [
     (re.compile(r"\b(?:intern|internship|trainee|apprentice)\b", re.IGNORECASE), "entry"),
-    (re.compile(r"\b(?:staff|principal|lead|head|director|manager|architect|vp)\b", re.IGNORECASE), "lead"),
+    # "Manager" alone is a job family (product, account, assistant manager),
+    # not a people-lead level; these kinds of manager are
+    (re.compile(r"\b(?:staff|principal|lead|head|director|architect|vp)\b|"
+                r"\b(?:engineering|senior|general|group|delivery|development|team|program)\s+(?:product\s+)?manager\b",
+                re.IGNORECASE), "lead"),
     (re.compile(r"\b(?:senior|sr)\b", re.IGNORECASE), "senior"),
     (re.compile(r"\b(?:junior|jr|graduate|fresher|entry[- ]level|associate)\b", re.IGNORECASE), "entry"),
 ]

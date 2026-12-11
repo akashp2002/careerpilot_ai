@@ -89,7 +89,7 @@ flowchart LR
 
 **Planner agent.** A Groq tool-calling loop with two tools: `probe_search(title, location)` fetches page 1 of live listings so the agent can see what a title really brings back, and `submit_plan(...)` commits to search terms, extra locations, remote, title words to exclude and result depth. Probes go through the same cached MCP client as the search, so they cost no extra API calls. Code then enforces the rules a plan must follow: the requested role and the user's locations are always searched, remote only when allowed, and an exclusion needs evidence (a word the agent saw in a probed title). If tool calling fails, the plan comes from one structured call (Groq, then Gemini), then from fixed rules; the trace records which.
 
-**Reflection.** After ranking, if fewer than 4 jobs score 50 or more, the graph loops back: the planner sees the previous plan and what it found (strong matches, off-target titles, top results) and broadens with new titles, deeper pages, places a commute away or remote. Only listings not seen before are analyzed, and after 2 rounds it stops and shows the best available.
+**Reflection.** After ranking, if fewer than 4 jobs are a good or strong match, the graph loops back: the planner sees the previous plan and what it found (strong matches, off-target titles, top results) and broadens with new titles, deeper pages, places a commute away or remote. Only listings not seen before are analyzed, and after 2 rounds it stops and shows the best available.
 
 **Company job index.** Many companies host their careers page on Greenhouse, Lever or Ashby, each of which has a public API meant for showing those jobs elsewhere. A background job refreshes a verified list of 75 company boards (`app/data/company_boards.json`) once a day into PostgreSQL, keeping only jobs open to someone in India: an Indian city, or remote without being tied to another country ("Remote, Global" yes, "Remote, United Kingdom" no). Searches query the table instead of an API, so they cost nothing, take milliseconds and come with full descriptions and direct apply links; a cross-posted job keeps the company's own posting. A board that fails to fetch keeps its previous jobs, and each board's last sync is recorded. To refresh by hand: `python -m app.ingestion.company_boards`.
 
@@ -131,7 +131,9 @@ flowchart LR
 ### Explainable review
 
 - Job-description analysis checked against the posting, measured on a labelled evaluation set (see Testing)
-- Profile-based ranking
+- Ranking on detail: each past role and project is embedded on its own, and every requirement is matched to the one that shows it best, alongside skill coverage (by name, alias or mention in the resume), title, experience, seniority, employment type, location and remote preference, and how recent the posting is
+- Weights learned from graded candidate-job pairs and refitted from users' thumbs up/down (see Testing)
+- Matches shown as Strong / Good / Stretch / Weak rather than a percentage the model isn't precise enough to give
 - Per-job explanations for why a role matches
 - Human-in-the-loop checkpoint before approval
 - Refinement in plain language: changes to what or where to search re-plan, salary-only changes re-rank existing listings
@@ -215,6 +217,11 @@ MAX_CONCURRENT_SEARCH_RUNS=2
 COMPANY_BOARD_SYNC_HOURS=24
 COMPANY_BOARD_SYNC=on
 
+# Optional: ranking models (defaults come from backend/app/data/ranking_weights.json).
+# Changing EMBEDDING_MODEL needs a refit; RERANKER_MODEL=off, or a cross-encoder name to force the second pass
+EMBEDDING_MODEL=
+RERANKER_MODEL=
+
 # Optional Redis cache
 UPSTASH_REDIS_REST_URL=
 UPSTASH_REDIS_REST_TOKEN=
@@ -284,6 +291,27 @@ It scores the analyzer on 8 hand-labelled postings written to cover the hard cas
 | Seniority | 50% | 88% |
 | Employment type | 62% | 100% |
 
+Ranking evaluation and weight fitting (runs the models locally, no API keys):
+
+```powershell
+cd backend
+python -m app.ranking.fit_weights                 # compare models, fit, write app/data/ranking_weights.json
+python -m app.ranking.fit_weights --feedback      # also learn from users' thumbs up/down (needs the database)
+python -m app.ranking.fit_weights --no-write      # report only
+```
+
+The data is in `backend/evals/ranking`: 55 real postings (analysis only), 6 synthetic candidates (backend, data analyst, ML, DevOps, product, frontend) and a 0-3 grade for each of the 330 pairs. Every signal is a number from 0 to 1 and the score is a weighted average of them. The weights are fitted on pairs of jobs the same candidate graded differently (the better one should score higher), kept non-negative and pulled toward hand-set starting weights, since the data is small. Results are for candidates left out of the fit (leave one candidate out):
+
+| Ranker | NDCG@10 | Pairs in the right order |
+| --- | --- | --- |
+| Previous matcher (one MiniLM embedding of the whole resume, fixed weights) | 0.680 | 89.8% |
+| New signals, MiniLM, starting weights | 0.883 | 97.9% |
+| New signals, e5-small, fitted | 0.876 | 97.8% |
+| New signals, bge-small, fitted (used) | **0.914** | **98.5%** |
+| ... plus cross-encoder re-ranking of the top 20 | 0.893 | 98.3% |
+
+The cross-encoder (ms-marco-MiniLM-L-6-v2) didn't help: it was trained to match search queries to passages, not resumes to jobs. Its pass is fitted and kept, but off by default, which also saves about 90 MB on a small server. The grades are hand-assigned and the set is small, so these numbers compare rankers rather than promise accuracy; thumbs feedback from real searches is how the weights should keep improving. Tier cut-offs are fitted on the held-out scores. With the final weights, none of the 299 pairs graded "not a fit" comes out Good or Strong, and 7 of the 11 jobs rated Good or Strong were graded good or strong (the other 4 a stretch).
+
 Frontend lint and production build:
 
 ```powershell
@@ -338,6 +366,7 @@ Required GitHub repository secrets for deployment:
 | `POST` | `/api/jobs/search` | Start a background job search from structured settings; returns a `session_id` |
 | `POST` | `/api/jobs/resume` | Approve or refine a search paused for review (structured or in plain language) |
 | `GET` | `/api/jobs/sessions/{session_id}/events` | Server-sent events: progress, then the result (safe to reconnect) |
+| `POST` | `/api/jobs/feedback` | Thumbs up or down on a ranked job, stored with the signals it was ranked on |
 | `GET` | `/health` | Service health check |
 
 ## Engineering highlights

@@ -97,9 +97,9 @@ async def test_progress_messages_describe_what_each_step_did():
         "Planned the search after testing 2 searches: Backend Engineer and Backend Developer in Pune and Remote. Searching job boards...",
         "Found 14 new listings (9 from company careers pages, 5 from Adzuna), skipped 5 off-target. "
         "Analyzing job requirements...",
-        "Only 2 strong matches so far. Broadening the search...",
+        "Only 2 good matches so far. Broadening the search...",
         "Broadened the search: Backend Engineer and Node.js Developer in Pune and Remote. Searching job boards...",
-        "6 strong matches. Writing explanations for the top ones...",
+        "6 good matches or better. Writing explanations for the top ones...",
     ]
 
 

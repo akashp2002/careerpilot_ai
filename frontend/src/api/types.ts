@@ -52,16 +52,30 @@ export interface VerifiedResume {
   reused: boolean;
 }
 
+export type MatchTier = "strong" | "good" | "stretch" | "weak";
+
+/** Signals are 0-100. */
 export interface ScoreBreakdown {
+  tier?: MatchTier;
+  tier_label?: string;
   semantic_similarity: number;
   skill_overlap: number;
   matched_skills: string[];
   missing_skills: string[];
+  matched_preferred_skills?: string[];
+  detail_match?: number;
+  title_match?: number;
   experience_match: number;
+  seniority_match?: number;
+  employment_match?: number;
   location_match: number;
   data_completeness: number;
+  recency?: number;
+  reranked?: boolean;
   seniority_penalty_applied: boolean;
 }
+
+export type MatchVerdict = -1 | 0 | 1;
 
 export interface RankedJob {
   id: string;
@@ -80,7 +94,11 @@ export interface RankedJob {
   salary_min: number | null;
   salary_max: number | null;
   salary_currency: string | null;
+  posted_at?: string | null;
+  remote?: boolean;
   match_score: number;
+  /** Missing on results saved before tiers existed */
+  match_tier?: MatchTier;
   score_breakdown: ScoreBreakdown;
 }
 

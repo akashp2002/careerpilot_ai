@@ -69,8 +69,8 @@ def describe_step(node: str, update: dict | None) -> str:
     if node == "reflect" and last.get("step") == "reflect":
         strong = last.get("strong_matches", 0)
         if last.get("decision") == "broaden":
-            return f"Only {strong} strong match{'es' if strong != 1 else ''} so far. Broadening the search..."
-        return f"{strong} strong match{'es' if strong != 1 else ''}. Writing explanations for the top ones..."
+            return f"Only {strong} good match{'es' if strong != 1 else ''} so far. Broadening the search..."
+        return f"{strong} good match{'es' if strong != 1 else ''} or better. Writing explanations for the top ones..."
     return NEXT_STEP_LABELS.get(node, "Working...")
 
 

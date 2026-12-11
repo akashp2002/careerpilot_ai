@@ -1,0 +1,119 @@
+{
+ "fitted_at": "2026-12-11",
+ "embedding_model": "BAAI/bge-small-en-v1.5",
+ "reranker_model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+ "use_reranker": false,
+ "scales": {
+  "detail": [
+   0.5403,
+   0.6581
+  ],
+  "profile": [
+   0.5251,
+   0.7646
+  ],
+  "title": [
+   0.5413,
+   0.9008
+  ]
+ },
+ "stage1": {
+  "bias": 0.0,
+  "weights": {
+   "skills": 0.0813,
+   "preferred": 0.0,
+   "detail": 0.2039,
+   "profile": 0.1827,
+   "title": 0.1534,
+   "experience": 0.0111,
+   "seniority": 0.1514,
+   "employment": 0.0213,
+   "location": 0.1948,
+   "completeness": 0.0
+  },
+  "strength": 0.03
+ },
+ "stage2": {
+  "bias": 0.0,
+  "weights": {
+   "skills": 0.1946,
+   "preferred": 0.0038,
+   "detail": 0.136,
+   "profile": 0.1012,
+   "title": 0.1406,
+   "experience": 0.0585,
+   "seniority": 0.067,
+   "employment": 0.0316,
+   "location": 0.1252,
+   "completeness": 0.0,
+   "rerank": 0.1416
+  },
+  "strength": 3.0
+ },
+ "tiers": {
+  "strong": 0.941,
+  "good": 0.871,
+  "stretch": 0.661,
+  "balanced_accuracy": 0.628
+ },
+ "training": {
+  "pairs": 330,
+  "feedback": 0,
+  "candidates": 6,
+  "jobs": 55
+ },
+ "evaluation": {
+  "baseline old_matcher:score_jobs": {
+   "ndcg@10": 0.68,
+   "pair_accuracy": 0.898
+  },
+  "all-MiniLM-L6-v2 default weights": {
+   "ndcg@10": 0.883,
+   "pair_accuracy": 0.979
+  },
+  "all-MiniLM-L6-v2 default weights + rerank": {
+   "ndcg@10": 0.882,
+   "pair_accuracy": 0.979
+  },
+  "all-MiniLM-L6-v2 fitted": {
+   "ndcg@10": 0.887,
+   "pair_accuracy": 0.983
+  },
+  "all-MiniLM-L6-v2 fitted + rerank": {
+   "ndcg@10": 0.883,
+   "pair_accuracy": 0.981
+  },
+  "BAAI/bge-small-en-v1.5 default weights": {
+   "ndcg@10": 0.888,
+   "pair_accuracy": 0.979
+  },
+  "BAAI/bge-small-en-v1.5 default weights + rerank": {
+   "ndcg@10": 0.885,
+   "pair_accuracy": 0.979
+  },
+  "BAAI/bge-small-en-v1.5 fitted": {
+   "ndcg@10": 0.914,
+   "pair_accuracy": 0.985
+  },
+  "BAAI/bge-small-en-v1.5 fitted + rerank": {
+   "ndcg@10": 0.893,
+   "pair_accuracy": 0.983
+  },
+  "intfloat/e5-small-v2 default weights": {
+   "ndcg@10": 0.863,
+   "pair_accuracy": 0.973
+  },
+  "intfloat/e5-small-v2 default weights + rerank": {
+   "ndcg@10": 0.875,
+   "pair_accuracy": 0.975
+  },
+  "intfloat/e5-small-v2 fitted": {
+   "ndcg@10": 0.876,
+   "pair_accuracy": 0.978
+  },
+  "intfloat/e5-small-v2 fitted + rerank": {
+   "ndcg@10": 0.877,
+   "pair_accuracy": 0.977
+  }
+ }
+}

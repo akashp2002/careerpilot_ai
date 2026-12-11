@@ -6,6 +6,7 @@ import type {
   JobResumeRequest,
   JobSearchRequest,
   JobSearchResponse,
+  MatchVerdict,
 } from "./types";
 import { AUTH_EXPIRED_EVENT } from "../sessionStorageKeys";
 
@@ -37,6 +38,11 @@ export interface ResumeStarted {
 export async function resumeJobSearch(request: JobResumeRequest): Promise<ResumeStarted> {
   const response = await apiClient.post<ResumeStarted>("/api/jobs/resume", request);
   return response.data;
+}
+
+/** Thumbs up (1), down (-1) or neither (0) on a ranked job; used to refit the ranking. */
+export async function rateMatch(sessionId: string, jobId: string, verdict: MatchVerdict): Promise<void> {
+  await apiClient.post("/api/jobs/feedback", { session_id: sessionId, job_id: jobId, verdict });
 }
 
 export interface StreamProgressEvent {
