@@ -11,8 +11,23 @@ from sqlalchemy import select
 from app.core.database import get_db
 from app.models.db_models import User
 
-# Configuration for JWT
-SECRET_KEY = os.getenv("JWT_SECRET_KEY", "your-super-secret-jwt-key-replace-in-production")
+# Values published in this repository: anyone could sign a login token with them
+_PUBLIC_SECRETS = {"your-super-secret-jwt-key-replace-in-production", "replace-with-a-long-random-secret"}
+
+
+def _jwt_secret() -> str:
+    """The key that signs login tokens. There is no default: whoever knows it
+    can sign in as any user, so the app doesn't start without a private one."""
+    secret = os.getenv("JWT_SECRET_KEY", "").strip()
+    if not secret or secret in _PUBLIC_SECRETS:
+        raise RuntimeError(
+            "JWT_SECRET_KEY is missing or still the example value. Set it in backend/.env to the output of: "
+            'python -c "import secrets; print(secrets.token_hex(32))"'
+        )
+    return secret
+
+
+SECRET_KEY = _jwt_secret()
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 1 week for demo purposes
 

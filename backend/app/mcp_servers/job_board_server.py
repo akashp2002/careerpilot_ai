@@ -12,6 +12,7 @@ import html
 import os
 import re
 import time
+from collections import deque
 
 import httpx
 from dotenv import load_dotenv
@@ -153,6 +154,31 @@ class AdzunaError(RuntimeError):
     """An Adzuna failure whose message never includes the request URL."""
 
 
+class CallPacer:
+    """Spreads calls out so no more than `limit` start in any `window` seconds.
+
+    A call over the limit waits for its turn; one that would wait longer than
+    `max_wait` is refused, so a busy moment can't hold a search up for long.
+    """
+
+    def __init__(self, limit: int, window: float = 60, max_wait: float = 30):
+        self.window, self.max_wait = window, max_wait
+        self._starts: deque[float] = deque(maxlen=max(1, limit))  # the last `limit` calls
+
+    def reserve(self, now: float) -> float | None:
+        """Seconds to wait before calling; None when that's too long."""
+        full = len(self._starts) == self._starts.maxlen
+        start = max(now, self._starts[0] + self.window) if full else now
+        if start - now > self.max_wait:
+            return None
+        self._starts.append(start)
+        return start - now
+
+
+# Adzuna refuses calls over its per-minute limit (25 on the free plan)
+_adzuna_pacer = CallPacer(int(os.getenv("ADZUNA_CALLS_PER_MINUTE", "25")))
+
+
 @mcp.tool()
 async def search_jobs(role: str, location: str, results_limit: int = 10, page: int = 1) -> list[dict]:
     """
@@ -178,6 +204,11 @@ async def search_jobs(role: str, location: str, results_limit: int = 10, page: i
 
     # Errors are re-raised without the request URL: it carries app_key, and
     # httpx puts the URL in its exception messages, which end up in logs.
+    wait = _adzuna_pacer.reserve(time.monotonic())
+    if wait is None:
+        raise AdzunaError("Adzuna call skipped: too many searches at once")
+    if wait:
+        await asyncio.sleep(wait)
     try:
         response = await _http().get(url, params=params)
     except httpx.HTTPError as e:

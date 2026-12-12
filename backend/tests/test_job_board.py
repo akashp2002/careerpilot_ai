@@ -1,4 +1,7 @@
 import asyncio
+from types import SimpleNamespace
+
+import pytest
 
 from app.mcp_servers import job_board_client, job_board_server
 
@@ -96,7 +99,6 @@ def test_clean_description_handles_missing_and_long_text():
     assert len(job_board_server.clean_description("x" * 10_000)) == job_board_server.MAX_DESCRIPTION_CHARS
 
 
-import pytest  # noqa: E402
 
 
 @pytest.mark.parametrize("role, title, tags, expected", [
@@ -179,3 +181,55 @@ def test_log_output_masks_credentials(monkeypatch):
 ])
 def test_titles_for_a_different_job_function_do_not_match(role, title, expected):
     assert job_board_server.role_matches_title(role, title) is expected
+
+
+# ── Staying inside the job board's limits ────────────────────────────────────
+
+def test_calls_over_the_minute_limit_wait_their_turn():
+    pacer = job_board_server.CallPacer(limit=2, window=60, max_wait=30)
+    assert [pacer.reserve(0), pacer.reserve(10)] == [0, 0]
+    assert pacer.reserve(20) is None      # would wait 40s: refused, and takes no place
+    assert pacer.reserve(45) == 15        # starts at 60, a minute after the first
+    assert pacer.reserve(50) == 20        # starts at 70, a minute after the second
+    assert pacer.reserve(500) == 0
+
+
+@pytest.fixture
+def board(monkeypatch):
+    """Adzuna answering or refusing on demand, with a clock the test moves."""
+    state = SimpleNamespace(calls=0, refuse=False, now=1_000_000.0)
+
+    class Http:
+        async def get(self, url, params=None):
+            state.calls += 1
+            job = {"id": state.calls, "title": "Backend Engineer"}
+            return SimpleNamespace(is_error=state.refuse, status_code=429 if state.refuse else 200,
+                                   json=lambda: {"results": [job]})
+
+    monkeypatch.setattr(job_board_server, "_http", lambda: Http())
+    monkeypatch.setattr(job_board_server, "_adzuna_pacer", job_board_server.CallPacer(1000))
+    monkeypatch.setattr(job_board_client, "time", SimpleNamespace(monotonic=lambda: state.now))
+    job_board_client.clear_cache()
+    yield state
+    job_board_client.clear_cache()
+
+
+async def test_a_repeated_search_is_free_for_hours_then_refreshed(board):
+    async def ids():
+        return [j["id"] for j in await job_board_client.search_adzuna_via_mcp("Backend Engineer", "Pune")]
+
+    assert await ids() == ["adzuna-1"]
+    board.now += 5 * 3600
+    assert await ids() == ["adzuna-1"] and board.calls == 1
+    board.now += 2 * 3600
+    assert await ids() == ["adzuna-2"]
+
+
+async def test_a_refused_search_uses_results_from_earlier_today(board):
+    await job_board_client.search_adzuna_via_mcp("Backend Engineer", "Pune")
+    board.refuse = True
+    board.now += 7 * 3600
+    assert [j["id"] for j in await job_board_client.search_adzuna_via_mcp("Backend Engineer", "Pune")] == ["adzuna-1"]
+    board.now += 18 * 3600  # over a day old: too old to pass off as results
+    with pytest.raises(RuntimeError, match="429"):
+        await job_board_client.search_adzuna_via_mcp("Backend Engineer", "Pune")

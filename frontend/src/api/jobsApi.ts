@@ -224,7 +224,7 @@ export function searchErrorMessage(error: unknown, fallback: string): string {
   if (axios.isAxiosError(error)) {
     const detail = error.response?.data?.detail;
     if (typeof detail === "string") return detail;
-    if (error.response?.status === 429) return "Too many searches. Wait a minute and try again.";
+    if (error.response?.status === 429) return "Too many tries in a short time. Wait a while and try again.";
     return fallback;
   }
   if (error instanceof Error && error.message) return error.message;

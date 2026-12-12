@@ -42,6 +42,11 @@ export async function keepDemoAsAccount(email: string, password: string): Promis
   return response.data;
 }
 
+/** Deletes the account with its resume, searches and ratings, for good */
+export async function deleteAccount(password: string): Promise<void> {
+  await apiClient.post("/api/auth/delete-account", { password });
+}
+
 export interface GuestStatus {
   expires_at: string;
   searches_left: number;

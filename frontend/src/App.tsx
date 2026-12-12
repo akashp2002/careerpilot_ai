@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { Routes, Route } from "react-router";
-import { AuthPage, DashboardPage, ReviewPage } from "./pages/lazyPages";
+import { AccountPage, AuthPage, DashboardPage, ReviewPage } from "./pages/lazyPages";
 import LandingPage from "./pages/LandingPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AppShell from "./components/layout/AppShell";
@@ -35,6 +35,14 @@ export default function App() {
           element={
             <AppShell>
               <ReviewPage />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/account"
+          element={
+            <AppShell>
+              <AccountPage />
             </AppShell>
           }
         />

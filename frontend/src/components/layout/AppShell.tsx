@@ -61,7 +61,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 </button>
               </>
             ) : (
-              user?.email && <span className="nav-email">{user.email}</span>
+              user?.email && (
+                <NavLink to="/account" className="nav-account" title={user.email}>
+                  Account
+                </NavLink>
+              )
             )}
             <button type="button" className="btn btn-ghost btn-sm sign-out-btn" onClick={signOut}>
               {guest ? "Leave demo" : "Sign out"}

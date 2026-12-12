@@ -6,13 +6,16 @@ through the MCP protocol and tool schemas, but no subprocess is started.
 Previously every call spawned `python -m app.mcp_servers.job_board_server`,
 which on a 1 GB instance meant ~10 cold Python processes per search.
 
-Results are kept for a few minutes. The planner probes a title before
-choosing it and the search then fetches the same title, and a broadened
-search repeats the first round's calls before adding new ones; with the
-cache those repeats cost no API calls (Adzuna's free quota is small).
+Results are kept for a while: the planner probes a title before choosing it
+and the search then fetches the same title, a broadened search repeats the
+first round's calls, and people search for the same jobs. With the cache
+those repeats cost no API calls (Adzuna's free quota is small, so its results
+are kept for hours). When a board fails or refuses a call, results from
+earlier in the day are used instead of none.
 """
 
 import json
+import logging
 import time
 
 from fastmcp import Client
@@ -20,7 +23,12 @@ from fastmcp import Client
 from app.mcp_servers.job_board_server import mcp
 
 RESULT_TTL_SECONDS = 10 * 60
+ADZUNA_TTL_SECONDS = 6 * 60 * 60
+# How old a result may be when the board can't give a newer one
+STALE_TTL_SECONDS = 24 * 60 * 60
 MAX_CACHED_RESULTS = 500
+
+logger = logging.getLogger(__name__)
 
 _results: dict[str, tuple[float, list[dict]]] = {}
 
@@ -30,8 +38,13 @@ def _key(tool_name: str, arguments: dict) -> str:
 
 
 def is_cached(tool_name: str, arguments: dict) -> bool:
-    entry = _results.get(_key(tool_name, arguments))
-    return entry is not None and time.monotonic() - entry[0] < RESULT_TTL_SECONDS
+    ttl = ADZUNA_TTL_SECONDS if tool_name == "search_jobs" else RESULT_TTL_SECONDS
+    return _younger_than(ttl, _key(tool_name, arguments))
+
+
+def _younger_than(seconds: float, key: str) -> bool:
+    entry = _results.get(key)
+    return entry is not None and time.monotonic() - entry[0] < seconds
 
 
 def clear_cache() -> None:
@@ -46,10 +59,13 @@ async def _call_tool(tool_name: str, arguments: dict) -> list[dict]:
     async with Client(mcp) as client:
         result = await client.call_tool(tool_name, arguments, raise_on_error=False)
     if result.is_error:
+        if _younger_than(STALE_TTL_SECONDS, key):
+            logger.warning("MCP tool '%s' failed; using its results from earlier today", tool_name)
+            return [dict(job) for job in _results[key][1]]
         raise RuntimeError(f"MCP tool '{tool_name}' failed: {result.content}")
     data = result.data or []
 
-    if len(_results) >= MAX_CACHED_RESULTS:
+    if key not in _results and len(_results) >= MAX_CACHED_RESULTS:
         oldest = min(_results, key=lambda k: _results[k][0])
         del _results[oldest]
     _results[key] = (time.monotonic(), data)

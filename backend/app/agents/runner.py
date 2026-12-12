@@ -256,6 +256,17 @@ class SearchRunner:
         for sid in expired:
             del self._runs[sid]
 
+    async def stop_user(self, user_id: str) -> int:
+        """Stops a user's searches and forgets their results (their account is
+        being deleted). Returns how many were running."""
+        mine = [sid for sid in self._runs if sid.startswith(f"{user_id}:")]
+        runs = [self._runs.pop(sid) for sid in mine]
+        tasks = [run.task for run in runs if run.task and not run.done]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        return len(tasks)
+
     async def shutdown(self) -> None:
         tasks = [run.task for run in self._runs.values() if run.task and not run.done]
         for task in tasks:

@@ -7,6 +7,9 @@ export const LAST_RESULT_KEY = "careerpilot_last_result";
 // instead of showing a sign-in form. Not search state: logout keeps it.
 export const DEMO_ENDED_KEY = "careerpilot_demo_ended";
 
+// Set when someone deletes their account, so the home page can confirm it.
+export const ACCOUNT_DELETED_KEY = "careerpilot_account_deleted";
+
 // Fired when the API rejects our token (expired or revoked).
 export const AUTH_EXPIRED_EVENT = "careerpilot:auth-expired";
 

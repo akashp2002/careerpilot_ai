@@ -222,6 +222,8 @@ Create `backend/.env` with values for your environment:
 
 ```dotenv
 DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/careerpilot
+# Signs login tokens; the app won't start with this example value. Make one with:
+#   python -c "import secrets; print(secrets.token_hex(32))"
 JWT_SECRET_KEY=replace-with-a-long-random-secret
 GROQ_API_KEY=your-groq-key
 GEMINI_API_KEY=your-gemini-key
@@ -235,6 +237,9 @@ MAX_CONCURRENT_SEARCH_RUNS=2
 
 # Optional: postings older than this many days are left out, as most are already filled; default 60
 MAX_POSTING_AGE_DAYS=60
+
+# Optional: Adzuna calls per minute your plan allows; default 25 (the free plan)
+ADZUNA_CALLS_PER_MINUTE=25
 
 # Optional: company job index refresh (hours between syncs, default 24; "off" disables it)
 COMPANY_BOARD_SYNC_HOURS=24
@@ -361,14 +366,18 @@ flowchart LR
     CI -->|Success on main| CD[GitHub Actions: CD]
     CI -->|Failure| Stop[No deployment]
     CD --> SSH[SSH to AWS EC2]
-    SSH --> Deploy[Pull code, migrate DB, build frontend]
-    Deploy --> Restart[Restart backend and reload Nginx]
+    CD --> Build[Build frontend on the runner]
+    SSH --> Deploy[Pull code, install packages, migrate DB]
+    Deploy --> Restart[Restart backend]
     Restart --> Health[Backend health check]
+    Build --> Publish[Publish frontend]
+    Health --> Publish
 ```
 
 - **CI:** PostgreSQL and Redis services, backend setup, Alembic migrations, API health check, and Playwright tests.
 - **CD:** Triggered only after the `E2E Tests` workflow completes successfully for `main`; manual dispatch remains available.
 - **Deployment target:** AWS EC2 with systemd-managed backend and Nginx-served frontend.
+- **Short interruptions:** The site keeps running while packages install and the frontend builds; only the backend restart interrupts it. A failure before that leaves the running version in place.
 - **Deployment verification:** The workflow waits for `/health` before reporting success.
 
 Required GitHub repository secrets for deployment:
@@ -385,6 +394,8 @@ Required GitHub repository secrets for deployment:
 | `POST` | `/api/auth/login` | Authenticate with OAuth2 form credentials |
 | `POST` | `/api/auth/guest` | Start a private demo account with a sample resume (24 hours) |
 | `GET` | `/api/auth/me` | The signed-in user; for a guest, what's left of the demo allowance |
+| `POST` | `/api/auth/guest/keep` | Turn the demo into an account, keeping an uploaded resume |
+| `POST` | `/api/auth/delete-account` | Delete the account with its resume, searches and ratings (needs the password) |
 | `GET` | `/api/profile/status` | Read the current candidate profile summary |
 | `POST` | `/api/resume/upload` | Parse and verify a PDF or Word resume |
 | `POST` | `/api/jobs/chat` | Start a search from a request in plain language, or get a follow-up question |

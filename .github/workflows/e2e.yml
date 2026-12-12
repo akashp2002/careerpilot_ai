@@ -88,7 +88,7 @@ jobs:
     - name: Start backend server
       env:
         DATABASE_URL: "postgresql+asyncpg://test_user:test_password@localhost:5432/test_db"
-        SECRET_KEY: "test_secret_key"
+        JWT_SECRET_KEY: "test_secret_key"
         GROQ_API_KEY: "dummy_key"
         GEMINI_API_KEY: "dummy_key"
       run: |
@@ -112,7 +112,7 @@ jobs:
       env:
         # Backend environment variables
         DATABASE_URL: "postgresql+asyncpg://test_user:test_password@localhost:5432/test_db"
-        SECRET_KEY: "test_secret_key"
+        JWT_SECRET_KEY: "test_secret_key"
         GROQ_API_KEY: "dummy_key"
         GEMINI_API_KEY: "dummy_key"
         # The webServer in playwright.config.ts will use these

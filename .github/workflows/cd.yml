@@ -16,21 +16,83 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
+    # One deploy at a time, in order
+    concurrency:
+      group: deploy-ec2
+
+    env:
+      # The commit the tests passed on
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
     steps:
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1.0.3
+      # Built here, not on the server: the instance is too small to build while
+      # it's also serving the site
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build frontend
+        run: |
+          cd frontend
+          npm ci
+          npm run build
+
+      - name: Upload frontend build
+        uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           port: 22
+          source: "frontend/dist/*"
+          target: "/home/ubuntu/careerpilot_release"
+          strip_components: 2
+          rm: true
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          RELEASE_SHA: ${{ env.RELEASE_SHA }}
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: 22
+          envs: RELEASE_SHA
 
           script: |
             set -euo pipefail
 
             APP_DIR="/home/ubuntu/careerpilot_ai"
             BACKEND_DIR="$APP_DIR/backend"
-            FRONTEND_DIR="$APP_DIR/frontend"
+            RELEASE_DIR="/home/ubuntu/careerpilot_release"
+            WEB_DIR="/var/www/careerpilot"
+
+            # The site keeps running until the restart below, so a failure
+            # before it leaves the running version in place.
+
+            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+            echo "🔑 Checking settings..."
+            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+            # The app won't start without a private login secret, so stop here
+            # rather than after the restart. The value is never printed.
+            JWT_VALUE=$(sed -nE 's/^(export )?JWT_SECRET_KEY *= *//p' "$BACKEND_DIR/.env" | tail -n 1 | tr -d "\"' \r")
+            case "$JWT_VALUE" in
+              ""|your-super-secret-jwt-key-replace-in-production|replace-with-a-long-random-secret)
+                echo "❌ JWT_SECRET_KEY is missing from $BACKEND_DIR/.env, or still the example value."
+                echo "   Nothing was changed. Set it, then run this deploy again."
+                exit 1
+                ;;
+            esac
+
+            test -f "$RELEASE_DIR/index.html"
 
             echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
             echo "📥 Pulling latest code..."
@@ -38,13 +100,7 @@ jobs:
 
             cd "$APP_DIR"
             git fetch origin main
-            git reset --hard origin/main
-
-            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-            echo "🛑 Stopping backend..."
-            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-
-            sudo systemctl stop careerpilot-backend
+            git reset --hard "$RELEASE_SHA"
 
             echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
             echo "🐍 Installing backend dependencies..."
@@ -60,35 +116,15 @@ jobs:
             echo "🗄️ Running database migrations..."
             echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
+            # Runs while the old version still serves: a migration that removes
+            # or renames something needs to ship after the code stops using it
             alembic upgrade head
 
             echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-            echo "⚛️ Building frontend..."
+            echo "🔄 Restarting backend..."
             echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
-            cd "$FRONTEND_DIR"
-
-            npm ci --silent
-            npm run build
-
-            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-            echo "📂 Deploying frontend..."
-            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-
-            sudo rm -rf /var/www/careerpilot/*
-            sudo cp -r dist/* /var/www/careerpilot/
-
-            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-            echo "🔄 Starting backend..."
-            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-
-            sudo systemctl start careerpilot-backend
-
-            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-            echo "🔄 Reloading Nginx..."
-            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-
-            sudo systemctl reload nginx
+            sudo systemctl restart careerpilot-backend
 
             echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
             echo "✅ Waiting for backend health..."
@@ -121,6 +157,19 @@ jobs:
               sudo journalctl -u careerpilot-backend -n 50 --no-pager
               exit 1
             fi
+
+            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+            echo "📂 Publishing frontend..."
+            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+            # New page files go in before the index that points to them. Old ones
+            # stay for 30 days, for tabs opened before this deploy.
+            sudo mkdir -p "$WEB_DIR/assets"
+            sudo cp -r "$RELEASE_DIR/assets/." "$WEB_DIR/assets/"
+            sudo find "$RELEASE_DIR" -mindepth 1 -maxdepth 1 ! -name assets ! -name index.html \
+              -exec cp -r {} "$WEB_DIR/" \;
+            sudo cp "$RELEASE_DIR/index.html" "$WEB_DIR/index.html"
+            sudo find "$WEB_DIR/assets" -type f -mtime +30 -delete
 
             echo ""
             echo "🎉 Deploy complete!"

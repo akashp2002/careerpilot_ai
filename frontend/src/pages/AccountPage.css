@@ -1,0 +1,43 @@
+.account-page {
+  max-width: 620px;
+}
+
+.account-page .subtitle {
+  overflow-wrap: anywhere;
+}
+
+.account-delete {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--ink);
+}
+
+.account-delete h2 {
+  font-size: 22px;
+  margin-bottom: 8px;
+}
+
+.account-delete p {
+  margin-bottom: 20px;
+  color: var(--text-secondary);
+}
+
+.account-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.account-delete-btn {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--paper);
+}

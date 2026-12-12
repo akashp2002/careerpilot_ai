@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from pydantic import BaseModel, EmailStr
 
+from app.core.accounts import delete_account
 from app.core.database import get_db
 from app.models.db_models import User, CandidateProfile
 from app.core.security import (
@@ -17,7 +18,7 @@ from app.core.security import (
 )
 from sqlalchemy.exc import IntegrityError
 
-from app.demo.guests import GUEST_EMAIL_DOMAIN, create_guest, guest_key, guest_status, keep_as_account
+from app.demo.guests import GUEST_EMAIL_DOMAIN, create_guest, guest_key, guest_status, keep_as_account, signup_key
 from app.core.rate_limit import limiter
 from fastapi import Request
 
@@ -91,8 +92,31 @@ async def me(current_user: User = Depends(get_current_user)):
     }
 
 
+class DeleteAccount(BaseModel):
+    password: str
+
+
+@router.post("/delete-account", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("5/minute")
+async def delete_my_account(
+    request: Request,
+    payload: DeleteAccount,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Deletes the account, resume, searches and ratings for good. Asks for
+    the password, so an unlocked computer isn't enough."""
+    if current_user.is_guest:
+        raise HTTPException(status_code=400, detail="The demo is deleted by itself after 24 hours.")
+    if not verify_password(payload.password, current_user.hashed_password):
+        # Not a 401, which tells the app the login has expired
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="That password isn't right.")
+    await delete_account(db, current_user, getattr(request.app.state, "runner", None))
+
+
 @router.post("/register", response_model=Token)
-async def register(user: UserCreate, db: AsyncSession = Depends(get_db)):
+@limiter.limit("20/hour", key_func=signup_key)  # an office or college can share one address
+async def register(request: Request, user: UserCreate, db: AsyncSession = Depends(get_db)):
     await _check_new_email(db, user.email)
 
     user_id = str(uuid.uuid4())

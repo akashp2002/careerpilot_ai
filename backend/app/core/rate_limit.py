@@ -3,8 +3,9 @@ from slowapi import Limiter
 # pyrefly: ignore [missing-import]
 from slowapi.util import get_remote_address
 from fastapi import Request
-import os
 from jose import jwt, JWTError
+
+from app.core.security import ALGORITHM, SECRET_KEY
 
 def get_user_id_or_ip(request: Request) -> str:
     """
@@ -15,9 +16,8 @@ def get_user_id_or_ip(request: Request) -> str:
     auth_header = request.headers.get("Authorization")
     if auth_header and auth_header.startswith("Bearer "):
         token = auth_header.split(" ")[1]
-        secret = os.getenv("JWT_SECRET_KEY", "your-super-secret-jwt-key-replace-in-production")
         try:
-            payload = jwt.decode(token, secret, algorithms=["HS256"])
+            payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
             user_id = payload.get("sub")
             if user_id:
                 return f"user:{user_id}"

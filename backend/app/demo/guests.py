@@ -88,6 +88,11 @@ def guest_key(request: Request) -> str:
     return f"guest-ip:{client_ip(request)}"
 
 
+def signup_key(request: Request) -> str:
+    """By address even with a token attached, so signing in doesn't reset it."""
+    return f"signup-ip:{client_ip(request)}"
+
+
 async def create_guest(db) -> tuple[User, str]:
     """A new guest with the sample profile, and a login token that expires
     when the guest is deleted."""

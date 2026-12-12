@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useAuth } from "../context/AuthContext";
 import { searchErrorMessage } from "../api/jobsApi";
-import { DEMO_ENDED_KEY } from "../sessionStorageKeys";
+import { ACCOUNT_DELETED_KEY, DEMO_ENDED_KEY } from "../sessionStorageKeys";
 import { preloadPages } from "./lazyPages";
 import "./LandingPage.css";
 
@@ -64,6 +64,8 @@ export default function LandingPage() {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Back after a demo ran out (24 hours): say so, rather than nothing
+  const [accountDeleted] = useState(() => Boolean(sessionStorage.getItem(ACCOUNT_DELETED_KEY)));
+  useEffect(() => sessionStorage.removeItem(ACCOUNT_DELETED_KEY), []); // said once
   const [demoEnded, setDemoEnded] = useState(() => Boolean(sessionStorage.getItem(DEMO_ENDED_KEY)));
 
   useEffect(() => {
@@ -133,6 +135,13 @@ export default function LandingPage() {
       </header>
 
       <main>
+        {accountDeleted && (
+          <div className="demo-ended" role="status">
+            <p>
+              <strong>Your account has been deleted,</strong> along with your resume, searches and ratings.
+            </p>
+          </div>
+        )}
         {demoEnded && (
           <div className="demo-ended" role="status">
             <p>
