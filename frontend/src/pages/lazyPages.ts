@@ -12,6 +12,7 @@ const loadSearches = () => import("./SearchesPage");
 const loadOpenSearch = () => import("./OpenSearchPage");
 const loadSavedJobs = () => import("./SavedJobsPage");
 const loadAccount = () => import("./AccountPage");
+const loadNotFound = () => import("./NotFoundPage");
 
 /** A deploy replaces the page files, so a tab opened before it can ask for one
  * that's gone. Reloading gets the new version. It's tried once per page, so a
@@ -42,6 +43,7 @@ export const SearchesPage = lazyPage("searches", loadSearches);
 export const OpenSearchPage = lazyPage("open-search", loadOpenSearch);
 export const SavedJobsPage = lazyPage("saved-jobs", loadSavedJobs);
 export const AccountPage = lazyPage("account", loadAccount);
+export const NotFoundPage = lazyPage("not-found", loadNotFound);
 
 /** Fetches the other pages in the background once the landing page is up, so
  * the demo and sign-in open without a wait. A failure here is left for when

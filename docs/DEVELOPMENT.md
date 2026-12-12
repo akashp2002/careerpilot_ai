@@ -1,0 +1,236 @@
+# Development
+
+How to run, test and deploy CareerPilot AI. For how it works, see [Architecture](ARCHITECTURE.md).
+
+## Getting started
+
+### Prerequisites
+
+- Python 3.11+
+- Node.js 24+
+- PostgreSQL 15+
+- Redis-compatible cache (optional for local development)
+- API keys for Groq, Gemini and Adzuna (RemoteOK and the company boards need none)
+
+### 1. Clone and configure
+
+```bash
+git clone https://github.com/akashp2002/careerpilot_ai.git
+cd careerpilot_ai
+```
+
+Create `backend/.env` with values for your environment:
+
+```dotenv
+DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/careerpilot
+# Signs login tokens; the app won't start with this example value. Make one with:
+#   python -c "import secrets; print(secrets.token_hex(32))"
+JWT_SECRET_KEY=replace-with-a-long-random-secret
+GROQ_API_KEY=your-groq-key
+GEMINI_API_KEY=your-gemini-key
+ADZUNA_APP_ID=your-adzuna-app-id
+ADZUNA_APP_KEY=your-adzuna-app-key
+ADZUNA_COUNTRY=in
+CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+
+# Optional: searches allowed to run at once (others wait in line); default 2
+MAX_CONCURRENT_SEARCH_RUNS=2
+
+# Optional: postings older than this many days are left out, as most are already filled; default 60
+MAX_POSTING_AGE_DAYS=60
+
+# Optional: Adzuna calls per minute your plan allows; default 25 (the free plan)
+ADZUNA_CALLS_PER_MINUTE=25
+
+# Optional: company job index refresh (hours between syncs, default 24; "off" disables it)
+COMPANY_BOARD_SYNC_HOURS=24
+COMPANY_BOARD_SYNC=on
+
+# Optional: ranking models (defaults come from backend/app/data/ranking_weights.json).
+# Changing EMBEDDING_MODEL needs a refit; RERANKER_MODEL=off, or a cross-encoder name to force the second pass
+EMBEDDING_MODEL=
+RERANKER_MODEL=
+
+# Optional Redis cache
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
+```
+
+Never commit real credentials. `backend/.env` is ignored by Git.
+
+### 2. Start the backend
+
+PowerShell:
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+alembic upgrade head
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+On Windows, keep `--reload`: without it Uvicorn uses an event loop that psycopg's async mode can't run on.
+
+The API health endpoint is available at `http://localhost:8000/health`.
+
+The company job index fills itself a minute after startup, then daily. To fill it straight away:
+
+```powershell
+python -m app.ingestion.company_boards
+```
+
+### 3. Start the frontend
+
+In a second terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`.
+
+## Testing and quality checks
+
+Backend tests (all external calls are mocked, so no API keys or database are needed):
+
+```powershell
+cd backend
+pip install -r requirements-dev.txt
+pytest
+```
+
+Job-description analysis evaluation (calls the real model, so it needs the API keys):
+
+```powershell
+cd backend
+python -m evals.run_jd_eval
+```
+
+It scores the analyzer on 8 hand-labelled postings written to cover the hard cases (requirements after a long "About us", experience stated at the end, nice-to-haves, alternatives, soft-skill filler, an internship, a contract, a short snippet). Against the previous analyzer, with the same model:
+
+| Metric | Before | After |
+| --- | --- | --- |
+| Required skills found | 97% | 100% |
+| Skill precision | 85% | 94% |
+| Experience | 88% | 100% |
+| Seniority | 50% | 88% |
+| Employment type | 62% | 100% |
+
+Ranking evaluation and weight fitting (runs the models locally, no API keys):
+
+```powershell
+cd backend
+python -m app.ranking.fit_weights                 # compare models, fit, write app/data/ranking_weights.json
+python -m app.ranking.fit_weights --feedback      # also learn from users' thumbs up/down (needs the database)
+python -m app.ranking.fit_weights --no-write      # report only
+```
+
+The data is in `backend/evals/ranking`: 55 real postings (analysis only), 6 synthetic candidates (backend, data analyst, ML, DevOps, product, frontend) and a 0-3 grade for each of the 330 pairs. Every signal is a number from 0 to 1 and the score is a weighted average of them. The weights are fitted on pairs of jobs the same candidate graded differently (the better one should score higher), kept non-negative and pulled toward hand-set starting weights, since the data is small. Results are for candidates left out of the fit (leave one candidate out):
+
+| Ranker | NDCG@10 | Pairs in the right order |
+| --- | --- | --- |
+| Previous matcher (one MiniLM embedding of the whole resume, fixed weights) | 0.680 | 89.8% |
+| New signals, MiniLM, starting weights | 0.883 | 97.9% |
+| New signals, e5-small, fitted | 0.876 | 97.8% |
+| New signals, bge-small, fitted (used) | **0.914** | **98.5%** |
+| ... plus cross-encoder re-ranking of the top 20 | 0.893 | 98.3% |
+
+The cross-encoder (ms-marco-MiniLM-L-6-v2) didn't help: it was trained to match search queries to passages, not resumes to jobs. Its pass is fitted and kept, but off by default, which also saves about 90 MB on a small server. The grades are hand-assigned and the set is small, so these numbers compare rankers rather than promise accuracy; thumbs feedback from real searches is how the weights should keep improving. Tier cut-offs are fitted on the held-out scores. With the final weights, none of the 299 pairs graded "not a fit" comes out Good or Strong, and 7 of the 11 jobs rated Good or Strong were graded good or strong (the other 4 a stretch).
+
+Ranking check (runs on GitHub before every deploy, and stops it if ranking got worse; no API keys):
+
+```powershell
+cd backend
+python -m evals.run_ranking_eval             # compare with evals/ranking/ranking_baseline.json
+python -m evals.run_ranking_eval --update    # accept the current scores as the new standard
+```
+
+AI call report (needs the database). Every AI call is recorded with its step, model, time, tokens and result, and kept for 30 days. No prompts, replies, resume text or user ids are stored:
+
+```powershell
+cd backend
+python -m app.ai_report --days 7
+```
+
+`tests/test_ai_misbehaving.py` covers what happens when the AI answers badly: broken or empty replies, invented skills, and job posts carrying instructions for the AI.
+
+Frontend lint and production build:
+
+```powershell
+cd frontend
+npm run lint
+npm run build
+```
+
+Frontend E2E tests require the backend and test services configured. The CI workflow provisions PostgreSQL and Redis, runs migrations, starts the API, performs a health check, installs Playwright browsers, and runs the browser suite:
+
+```powershell
+cd frontend
+npx playwright install
+npx playwright test
+```
+
+## CI/CD
+
+The delivery pipeline is intentionally gated:
+
+```mermaid
+flowchart LR
+    Push[Push or pull request] --> CI[GitHub Actions: E2E Tests]
+    CI -->|Success on main| CD[GitHub Actions: CD]
+    CI -->|Failure| Stop[No deployment]
+    CD --> SSH[SSH to AWS EC2]
+    CD --> Build[Build frontend on the runner]
+    SSH --> Deploy[Pull code, install packages, migrate DB]
+    Deploy --> Restart[Restart backend]
+    Restart --> Health[Backend health check]
+    Build --> Publish[Publish frontend]
+    Health --> Publish
+```
+
+- **CI:** Backend tests, the ranking check, Alembic migrations, an API health check and Playwright tests in three browsers, with PostgreSQL and Redis services.
+- **CD:** Triggered only after the `E2E Tests` workflow completes successfully for `main`; manual dispatch remains available.
+- **Deployment target:** AWS EC2 with systemd-managed backend and Nginx-served frontend.
+- **Short interruptions:** The site keeps running while packages install and the frontend builds; only the backend restart interrupts it. A failure before that leaves the running version in place.
+- **Deployment verification:** The workflow waits for `/health` before reporting success.
+
+Required GitHub repository secrets for deployment:
+
+- `EC2_HOST`
+- `EC2_USER`
+- `EC2_SSH_KEY`
+
+## Repository structure
+
+```text
+careerpilot_ai/
+├── backend/
+│   ├── app/
+│   │   ├── agents/          # LangGraph nodes, routing, state, and HITL flow
+│   │   ├── api/             # Sign-in, search history and saved jobs routes
+│   │   ├── core/            # Parsing, matching, caching, security, guardrails
+│   │   ├── data/            # Company careers boards to index
+│   │   ├── ingestion/       # Daily company job-board ingestion
+│   │   ├── mcp_servers/     # Job-board MCP server and client
+│   │   └── models/          # SQLAlchemy and Pydantic models
+│   ├── alembic/             # Database migrations
+│   ├── evals/               # Graded data and quality checks for the AI and the ranking
+│   ├── tests/               # Backend tests
+│   └── requirements.txt
+├── frontend/
+│   ├── src/
+│   │   ├── api/             # Typed API clients
+│   │   ├── components/      # Job cards, search chat, inputs, route protection
+│   │   ├── context/         # Auth and search session state
+│   │   └── pages/           # Landing, auth, dashboard, review, saved jobs and more
+│   ├── tests/               # Playwright E2E tests
+│   └── package.json
+├── docs/                    # Architecture and development guides
+└── .github/workflows/
+    ├── e2e.yml              # CI: backend tests, ranking check, migrations, E2E tests
+    └── cd.yml               # CD: deploys after successful CI on main
+```

@@ -4,6 +4,7 @@ import {
   AccountPage,
   AuthPage,
   DashboardPage,
+  NotFoundPage,
   OpenSearchPage,
   ReviewPage,
   SavedJobsPage,
@@ -79,6 +80,14 @@ export default function App() {
           }
         />
       </Route>
+      <Route
+        path="*"
+        element={
+          <Suspense fallback={null}>
+            <NotFoundPage />
+          </Suspense>
+        }
+      />
     </Routes>
   );
 }
