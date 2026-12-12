@@ -60,6 +60,19 @@ jobs:
         cd backend
         pytest -q
 
+    # The ranking model, so it isn't downloaded on every run
+    - name: Cache the ranking model
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/huggingface
+        key: ranking-model-${{ hashFiles('backend/app/data/ranking_weights.json') }}
+
+    # Stops the deploy if job ranking got worse (no AI provider is called)
+    - name: Check ranking quality
+      run: |
+        cd backend
+        python -m evals.run_ranking_eval
+
     - name: Set up Node.js
       uses: actions/setup-node@v4
       with:

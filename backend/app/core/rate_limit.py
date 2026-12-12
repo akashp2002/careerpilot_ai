@@ -7,6 +7,27 @@ from jose import jwt, JWTError
 
 from app.core.security import ALGORITHM, SECRET_KEY
 
+def client_ip(request: Request) -> str:
+    """The visitor's address.
+
+    Behind nginx every request comes from this machine. Uvicorn already puts
+    the address nginx saw (the last one in X-Forwarded-For) in
+    request.client; X-Real-IP is for a proxy that sends only that. Both are
+    believed only from this machine, and the first address in X-Forwarded-For
+    never is: the visitor can write anything there.
+    """
+    peer = get_remote_address(request)
+    if peer in ("127.0.0.1", "::1"):
+        return request.headers.get("x-real-ip", "").strip() or peer
+    return peer
+
+
+def login_key(request: Request) -> str:
+    """By address even with a token attached, so that having accounts doesn't
+    give more tries at someone else's password."""
+    return f"login-ip:{client_ip(request)}"
+
+
 def get_user_id_or_ip(request: Request) -> str:
     """
     Custom key function for rate limiting.
@@ -26,6 +47,6 @@ def get_user_id_or_ip(request: Request) -> str:
             pass
             
     # Fallback to IP address for unauthenticated requests
-    return get_remote_address(request)
+    return client_ip(request)
 
 limiter = Limiter(key_func=get_user_id_or_ip)

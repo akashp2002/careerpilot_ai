@@ -19,7 +19,7 @@ from app.core.security import (
 from sqlalchemy.exc import IntegrityError
 
 from app.demo.guests import GUEST_EMAIL_DOMAIN, create_guest, guest_key, guest_status, keep_as_account, signup_key
-from app.core.rate_limit import limiter
+from app.core.rate_limit import limiter, login_key
 from fastapi import Request
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -28,6 +28,18 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 class UserCreate(BaseModel):
     email: EmailStr
     password: str
+
+
+MIN_PASSWORD_LENGTH = 8
+MAX_PASSWORD_LENGTH = 200
+
+
+def _check_new_password(password: str) -> None:
+    """For new accounts only: people with a shorter one can still sign in."""
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise HTTPException(status_code=400, detail=f"Use a password of at least {MIN_PASSWORD_LENGTH} characters.")
+    if len(password) > MAX_PASSWORD_LENGTH:
+        raise HTTPException(status_code=400, detail=f"Use a password of at most {MAX_PASSWORD_LENGTH} characters.")
 
 
 class Token(BaseModel):
@@ -71,6 +83,7 @@ async def keep_demo(
     their own resume, searches and ratings carry over (see keep_as_account)."""
     if not current_user.is_guest:
         raise HTTPException(status_code=400, detail="You already have an account.")
+    _check_new_password(user.password)
     await _check_new_email(db, user.email)
     graph = getattr(request.app.state, "graph", None)
     try:
@@ -117,6 +130,7 @@ async def delete_my_account(
 @router.post("/register", response_model=Token)
 @limiter.limit("20/hour", key_func=signup_key)  # an office or college can share one address
 async def register(request: Request, user: UserCreate, db: AsyncSession = Depends(get_db)):
+    _check_new_password(user.password)
     await _check_new_email(db, user.email)
 
     user_id = str(uuid.uuid4())
@@ -145,7 +159,7 @@ async def register(request: Request, user: UserCreate, db: AsyncSession = Depend
 
 
 @router.post("/login", response_model=Token)
-@limiter.limit("5/minute")
+@limiter.limit("5/minute", key_func=login_key)
 async def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(User).where(User.email == form_data.username))
     user = result.scalar_one_or_none()

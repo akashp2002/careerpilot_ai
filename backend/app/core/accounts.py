@@ -13,7 +13,7 @@ import logging
 
 from sqlalchemy import delete, text
 
-from app.models.db_models import CandidateProfile, SearchRun, User
+from app.models.db_models import CandidateProfile, SearchRun, UsageCounter, User
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +45,7 @@ async def delete_account(db, user: User, runner=None) -> None:
         await runner.stop_user(user_id)
     await _delete_searches(db, user_id)
     await db.execute(delete(CandidateProfile).where(CandidateProfile.user_id == user_id))
+    await db.execute(delete(UsageCounter).where(UsageCounter.owner == user_id))
     await db.execute(delete(User).where(User.id == user_id))  # ratings, saved jobs and run records cascade
     await db.commit()
     # One started from another tab while this was deleting

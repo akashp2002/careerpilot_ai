@@ -14,7 +14,7 @@ if sys.platform == "win32":
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 # pyrefly: ignore [missing-import]
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.types import Command
@@ -33,6 +33,7 @@ from app.agents.runner import RunInProgressError, SearchRunner, graph_config
 from app.agents.state import GraphState
 from app.api.auth import router as auth_router
 from app.api.library import router as library_router
+from app.core import ai_log, health, usage
 from app.core.currency import preference_currency
 from app.core.logging_config import configure_logging
 from app.core.database import AsyncSessionLocal, get_db
@@ -109,6 +110,7 @@ async def lifespan(app: FastAPI):
         )
         # Deletes demo guests (and what they made) after 24 hours
         guest_cleanup = asyncio.create_task(guest_cleanup_loop(AsyncSessionLocal, checkpointer))
+        ai_records = asyncio.create_task(ai_log.save_loop(AsyncSessionLocal))
         try:
             yield
         finally:
@@ -117,6 +119,12 @@ async def lifespan(app: FastAPI):
                 board_sync.cancel()
             await app.state.runner.shutdown()
             await app.state.explanations.shutdown()
+            ai_records.cancel()
+            await asyncio.gather(ai_records, return_exceptions=True)  # puts back anything it was saving
+            try:
+                await ai_log.save(AsyncSessionLocal)
+            except Exception as e:
+                logger.warning("Couldn't save the last AI call records: %s", type(e).__name__)
             model_warmup.cancel()
             await close_http_client()
             await close_cache()
@@ -145,9 +153,12 @@ app.add_middleware(
 )
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])  # some uptime monitors send HEAD
 async def health_check():
-    return {"status": "ok"}
+    """503 when the database can't be reached, as nothing works without it."""
+    if await health.database.ok():
+        return {"status": "ok"}
+    return JSONResponse({"status": "unavailable"}, status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
 
 
 # ── Profile & resume ──────────────────────────────────────────────────────────
@@ -444,7 +455,9 @@ async def job_search_chat(
     far, so the answer to that question is read in context.
     """
     profile_row = await _require_profile(db, current_user)
-    check_allowance(current_user, "search")  # before the model call; counted once a search starts
+    # Before the model call; the search is counted once it starts
+    await check_allowance(db, current_user, "search")
+    await usage.take(db, current_user, "message")
     try:
         intent = await interpret_new_search(
             payload.message,
@@ -501,7 +514,7 @@ async def resume_job_search(
     # but only once it starts: a question back or a failure costs nothing
     runs_again = not payload.approved and bool(payload.rerank or payload.message or payload.updated_preferences)
     if runs_again:
-        check_allowance(current_user, "search")
+        await check_allowance(db, current_user, "search")
     if not payload.approved and payload.rerank and not payload.message:
         await charge(db, current_user, "search")
         _start_run(payload.session_id, Command(resume={"approved": False, "rerank": True}))
@@ -512,6 +525,7 @@ async def resume_job_search(
         current = values.get("preferences") or {}
         args = (payload.message, current, values.get("candidate_profile") or {},
                 current.get("salary_currency") or preference_currency())
+        await usage.take(db, current_user, "message")
         try:
             # A typed tool call first; the structured-output refinement if it fails
             try:
@@ -605,7 +619,7 @@ async def stream_job_explanation(
     if job is None:
         raise HTTPException(status_code=404, detail="That job isn't in this search's results.")
     profile = values.get("candidate_profile") or {}
-    if current_user.is_guest and not await get_cached_explanation(explanation_cache_key(job, profile)):
+    if not await get_cached_explanation(explanation_cache_key(job, profile)):
         await charge(db, current_user, "explanation")  # reopening a cached one is free
 
     async def event_stream():

@@ -345,6 +345,23 @@ The data is in `backend/evals/ranking`: 55 real postings (analysis only), 6 synt
 
 The cross-encoder (ms-marco-MiniLM-L-6-v2) didn't help: it was trained to match search queries to passages, not resumes to jobs. Its pass is fitted and kept, but off by default, which also saves about 90 MB on a small server. The grades are hand-assigned and the set is small, so these numbers compare rankers rather than promise accuracy; thumbs feedback from real searches is how the weights should keep improving. Tier cut-offs are fitted on the held-out scores. With the final weights, none of the 299 pairs graded "not a fit" comes out Good or Strong, and 7 of the 11 jobs rated Good or Strong were graded good or strong (the other 4 a stretch).
 
+Ranking check (runs on GitHub before every deploy, and stops it if ranking got worse; no API keys):
+
+```powershell
+cd backend
+python -m evals.run_ranking_eval             # compare with evals/ranking/ranking_baseline.json
+python -m evals.run_ranking_eval --update    # accept the current scores as the new standard
+```
+
+AI call report (needs the database). Every AI call is recorded with its step, model, time, tokens and result, and kept for 30 days. No prompts, replies, resume text or user ids are stored:
+
+```powershell
+cd backend
+python -m app.ai_report --days 7
+```
+
+`tests/test_ai_misbehaving.py` covers what happens when the AI answers badly: broken or empty replies, invented skills, and job posts carrying instructions for the AI.
+
 Frontend lint and production build:
 
 ```powershell
@@ -415,7 +432,7 @@ Required GitHub repository secrets for deployment:
 | `DELETE` | `/api/searches/{session_id}` | Delete a search and its results |
 | `GET`, `POST` | `/api/saved-jobs` | List saved jobs, or save one from a search's results |
 | `PATCH`, `DELETE` | `/api/saved-jobs/{id}` | Mark a saved job as applied (or undo it), or remove it |
-| `GET` | `/health` | Service health check |
+| `GET`, `HEAD` | `/health` | 200 when the app and its database work, 503 otherwise |
 
 ## Engineering highlights
 
@@ -434,6 +451,8 @@ Required GitHub repository secrets for deployment:
 - Concurrent fan-out with graceful per-source failure handling
 - Deterministic job deduplication to improve cache reuse
 - Rate limits on authentication, resume upload, and job-search endpoints
+- Daily limits per account and for the whole site, counted by one conditional upsert so concurrent requests can't pass them. Per account: 20 searches and refinements, 50 new explanations, 10 uploads, 60 chat messages. Set with `DAILY_SEARCHES_PER_USER`, `DAILY_SEARCHES_SITE` and so on (`app/core/usage.py`)
+- `/health` queries the database (503 when it can't be reached), and connections the database dropped are replaced before they're used
 - Database migrations tracked with Alembic
 - Automated browser coverage and deployment health verification
 

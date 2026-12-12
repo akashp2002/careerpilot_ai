@@ -336,6 +336,9 @@ def validate_message(message: str, source: str = "message") -> str:
     return message[:MAX_MESSAGE_CHARS]
 
 
+_FIELD_TYPES = {"string": str, "array": list, "integer": int}
+
+
 async def _ask_model(system_prompt: str, user_content: str, currency: str) -> dict:
     try:
         content = await get_structured_completion(
@@ -345,8 +348,14 @@ async def _ask_model(system_prompt: str, user_content: str, currency: str) -> di
             temperature=0,
             json_schema=INTENT_SCHEMA,
             schema_name="search_settings",
+            step="chat",
         )
-        return json.loads(content)
+        raw = json.loads(content)
+        if not isinstance(raw, dict):
+            raise ValueError(f"expected an object, got {type(raw).__name__}")
+        # A field of the wrong type counts as left out
+        return {name: value for name, value in raw.items()
+                if isinstance(value, _FIELD_TYPES.get(INTENT_SCHEMA["properties"].get(name, {}).get("type"), ()))}
     except Exception as e:
         logger.warning("Search intent call failed: %s", type(e).__name__)
         raise IntentError("model call failed") from e

@@ -20,6 +20,7 @@ import re
 from langsmith import traceable
 from pydantic import ValidationError
 
+from app.core import ai_log
 from app.core.jd_signals import (
     MAX_PREFERRED_SKILLS,
     MAX_REQUIRED_SKILLS,
@@ -295,8 +296,13 @@ async def _ask_model(raw_jobs: list[dict], attempts: int) -> dict[int, dict]:
                 temperature=0,
                 json_schema=BATCH_SCHEMA,
                 schema_name="job_analyses",
+                step="job_analysis",
             )
-            analyses = _parse_analyses(content)
+            try:
+                analyses = _parse_analyses(content)
+            except ValueError:
+                ai_log.bad_answer("job_analysis")
+                raise
         except Exception as e:
             last_error = e
             continue
@@ -317,6 +323,7 @@ async def analyze_job_batch(raw_jobs: list[dict], max_retries: int = 2) -> list[
         analyses = await _ask_model(raw_jobs, max_retries + 1)
     except Exception as e:
         logger.warning("Analysis failed for %d jobs, using rules instead: %s", len(raw_jobs), e)
+        ai_log.used_rules("job_analysis")
         analyses = {}
 
     skipped = [i for i in range(len(raw_jobs)) if i not in analyses]

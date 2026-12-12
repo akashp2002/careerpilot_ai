@@ -62,7 +62,10 @@ export async function streamJobExplanation(
       window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
       throw new Error("Your login expired. Please sign in again.");
     }
-    if (response.status === 429) throw new Error("Too many requests. Wait a minute and try again.");
+    if (response.status === 429) {
+      const { detail } = await response.json().catch(() => ({}));
+      throw new Error(typeof detail === "string" ? detail : "Too many requests. Wait a minute and try again.");
+    }
     if (response.status === 404) throw new Error("This search has expired. Run it again to see explanations.");
     throw new Error("Couldn't load the explanation. Please try again.");
   }

@@ -3,6 +3,7 @@ import re
 
 from langsmith import traceable
 
+from app.core import ai_log
 from app.core.llm_client import get_structured_completion
 from app.core.pii import first_of, mask_contact_details, restore_contact_details
 from app.models.resume import ParsedResume
@@ -90,6 +91,7 @@ async def parse_resume_text(raw_text: str, max_retries: int = 2) -> ParsedResume
 
     last_error = None
     for _ in range(max_retries + 1):
+        content = None
         try:
             content = await get_structured_completion(
                 system_prompt=SYSTEM_PROMPT,
@@ -101,6 +103,7 @@ async def parse_resume_text(raw_text: str, max_retries: int = 2) -> ParsedResume
                 max_completion_tokens=8192,
                 json_schema=RESUME_SCHEMA,
                 schema_name="parsed_resume",
+                step="resume",
             )
             parsed_json, _ = json.JSONDecoder().raw_decode(content.strip())
             parsed_json = restore_contact_details(parsed_json, contact_details)
@@ -109,10 +112,16 @@ async def parse_resume_text(raw_text: str, max_retries: int = 2) -> ParsedResume
             basics["email"] = first_of("EMAIL", contact_details) or basics.get("email")
             basics["phone"] = first_of("PHONE", contact_details) or basics.get("phone")
             parsed_json["raw_text"] = raw_text
-            return ParsedResume(**parsed_json)
+            parsed = ParsedResume(**parsed_json)
+            if not (parsed.skills or parsed.experience or parsed.education or parsed.projects):
+                # It would replace the user's profile with an empty one
+                raise ValueError("the model found nothing in the resume")
+            return parsed
 
         except Exception as e:
             last_error = e
+            if content is not None:
+                ai_log.bad_answer("resume")
             continue
 
     raise ValueError(f"Failed to parse resume after {max_retries + 1} attempts: {last_error}")

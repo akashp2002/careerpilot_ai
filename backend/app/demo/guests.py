@@ -38,6 +38,8 @@ from pathlib import Path
 from fastapi import HTTPException, Request
 from sqlalchemy import func, select, update
 
+from app.core import ai_log, usage
+from app.core.rate_limit import client_ip
 from app.core.security import create_access_token, get_password_hash
 from app.models.db_models import CandidateProfile, MatchFeedback, SearchRun, User
 
@@ -76,12 +78,6 @@ BUSY_MESSAGE = "The demo has had a lot of visitors today. Create a free account,
 @lru_cache(maxsize=1)
 def demo_profile() -> dict:
     return json.loads(DEMO_PROFILE.read_text(encoding="utf-8"))
-
-
-def client_ip(request: Request) -> str:
-    """The visitor's address, from the proxy's headers when it sets them."""
-    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-    return request.headers.get("x-real-ip") or forwarded or (request.client.host if request.client else "unknown")
 
 
 def guest_key(request: Request) -> str:
@@ -126,11 +122,12 @@ def guest_status(user: User) -> dict | None:
     }
 
 
-def check_allowance(user: User, action: str) -> None:
-    """Raises 429 when a guest has none of this action left, without counting
+async def check_allowance(db, user: User, action: str) -> None:
+    """Raises 429 when someone has none of this action left, without counting
     one. For a request that does slow work before it knows whether the action
     happens (a refinement the model may answer with a question): check
     first, then charge() once it does."""
+    await usage.check(db, user, action)
     if not user.is_guest:
         return
     limit = LIMITS[action]
@@ -139,9 +136,10 @@ def check_allowance(user: User, action: str) -> None:
 
 
 async def charge(db, user: User, action: str) -> None:
-    """Counts one action against a guest's allowance; raises 429 when it's
-    used up. Does nothing for registered users."""
+    """Counts one action against a guest's allowance, or a registered user's
+    for the day, and the site's; raises 429 when one is used up."""
     if not user.is_guest:
+        await usage.take(db, user, action)
         return
     column, limit = COLUMNS[action], LIMITS[action]
     if action == "search":
@@ -157,6 +155,7 @@ async def charge(db, user: User, action: str) -> None:
     if taken.first() is None:
         await db.rollback()
         raise HTTPException(status_code=429, detail=LIMIT_MESSAGES[action].format(n=limit))
+    await usage.take_from_site(db, action)
     await db.commit()
 
 
@@ -229,6 +228,8 @@ async def guest_cleanup_loop(session_factory, checkpointer) -> None:
     while True:
         try:
             await delete_expired_guests(session_factory, checkpointer)
+            await usage.delete_old(session_factory)
+            await ai_log.delete_old(session_factory)
         except asyncio.CancelledError:
             raise
         except Exception:

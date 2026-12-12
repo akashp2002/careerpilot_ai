@@ -8,7 +8,7 @@ from app.demo import guests
 import pytest
 from fastapi import HTTPException
 
-from app.demo.guests import GUEST_LIFETIME, LIMITS, charge, check_allowance, client_ip, demo_profile, guest_status
+from app.demo.guests import GUEST_LIFETIME, LIMITS, charge, check_allowance, demo_profile, guest_status
 
 
 def _user(**kw):
@@ -25,21 +25,15 @@ def test_guest_status_reports_what_is_left():
     assert guest_status(_user(is_guest=False)) is None
 
 
-async def test_registered_users_are_never_charged():
-    class NoDb:
-        def __getattr__(self, name):
-            raise AssertionError("a registered user's request touched the guest counters")
+async def test_registered_users_are_charged_by_the_day_instead(monkeypatch):
+    taken = []
 
-    await charge(NoDb(), _user(is_guest=False), "search")
+    async def take(db, user, action):
+        taken.append((user.id, action))
 
-
-def test_client_ip_prefers_the_proxy_headers():
-    def request(headers, host="127.0.0.1"):
-        return SimpleNamespace(headers=headers, client=SimpleNamespace(host=host))
-
-    assert client_ip(request({"x-real-ip": "203.0.113.7"})) == "203.0.113.7"
-    assert client_ip(request({"x-forwarded-for": "198.51.100.2, 10.0.0.1"})) == "198.51.100.2"
-    assert client_ip(request({})) == "127.0.0.1"
+    monkeypatch.setattr(guests.usage, "take", take)
+    await charge(None, _user(is_guest=False), "search")  # no db: the guest counters aren't touched
+    assert taken == [("guest-1", "search")]
 
 
 def test_the_demo_profile_is_complete_and_synthetic():
@@ -64,11 +58,15 @@ def test_guests_expire_after_a_day():
     assert GUEST_LIFETIME == timedelta(hours=24)
 
 
-def test_allowance_is_checked_without_counting():
-    check_allowance(_user(guest_searches=LIMITS["search"] - 1), "search")  # one left: fine
-    check_allowance(_user(is_guest=False, guest_searches=99), "search")  # registered: no limit
+async def test_allowance_is_checked_without_counting(monkeypatch):
+    async def check(*_):
+        pass
+
+    monkeypatch.setattr(guests.usage, "check", check)
+    await check_allowance(None, _user(guest_searches=LIMITS["search"] - 1), "search")  # one left: fine
+    await check_allowance(None, _user(is_guest=False, guest_searches=99), "search")  # registered: by the day
     with pytest.raises(HTTPException) as used_up:
-        check_allowance(_user(guest_searches=LIMITS["search"]), "search")
+        await check_allowance(None, _user(guest_searches=LIMITS["search"]), "search")
     assert used_up.value.status_code == 429
 
 

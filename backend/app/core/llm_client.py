@@ -6,6 +6,8 @@ from dotenv import load_dotenv
 from google import genai
 from groq import AsyncGroq, BadRequestError, RateLimitError
 
+from app.core import ai_log
+
 load_dotenv()
 
 logger = logging.getLogger(__name__)
@@ -18,11 +20,6 @@ gemini_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 GEMINI_FALLBACK_MODEL = "gemini-flash-latest"
 MAX_RETRY_DELAY_SECONDS = 10.0
-
-
-def _is_daily_quota_error(error: Exception) -> bool:
-    msg = str(error)
-    return "tokens per day" in msg or "TPD" in msg
 
 
 def _retry_after_seconds(error: RateLimitError) -> float | None:
@@ -50,6 +47,7 @@ async def get_structured_completion(
     base_delay: float = 2.0,
     json_schema: dict | None = None,
     schema_name: str = "result",
+    step: str = "other",
 ) -> str:
     """
     Calls Groq with backoff retry for transient (per-minute) rate limits.
@@ -80,19 +78,27 @@ async def get_structured_completion(
 
     for attempt in range(max_groq_retries + 1):
         try:
-            response = await groq_client.chat.completions.create(
-                model=groq_model,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_content},
-                ],
-                temperature=temperature,
-                reasoning_effort="low",
-                include_reasoning=False,
-                max_completion_tokens=max_completion_tokens,
-                **groq_extra,
-            )
-            return response.choices[0].message.content.strip()
+            with ai_log.call(step, "groq", groq_model) as record:
+                response = await groq_client.chat.completions.create(
+                    model=groq_model,
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_content},
+                    ],
+                    temperature=temperature,
+                    reasoning_effort="low",
+                    include_reasoning=False,
+                    max_completion_tokens=max_completion_tokens,
+                    **groq_extra,
+                )
+                record.groq_usage(response)
+            text = (response.choices[0].message.content or "").strip()
+            if text:
+                return text
+            # Usually the reasoning used up the whole token limit
+            logger.warning("Groq sent an empty answer - falling back to Gemini")
+            ai_log.bad_answer(step)
+            break
 
         except BadRequestError as e:
             if json_schema is not None and _is_schema_validation_error(e):
@@ -101,7 +107,7 @@ async def get_structured_completion(
             raise
 
         except RateLimitError as e:
-            if _is_daily_quota_error(e):
+            if ai_log.is_daily_quota_error(e):
                 logger.warning("Groq daily quota exhausted - falling back to Gemini")
                 break  # no point retrying a daily cap - go straight to fallback
 
@@ -123,12 +129,14 @@ async def get_structured_completion(
 
     # Fallback path - either daily quota hit, or all Groq retries exhausted
     logger.info("Using Gemini fallback (%s)", GEMINI_FALLBACK_MODEL)
-    gemini_response = await gemini_client.aio.models.generate_content(
-        model=GEMINI_FALLBACK_MODEL,
-        contents=f"{system_prompt}\n\n{user_content}",
-        config={"temperature": temperature, **gemini_extra},
-    )
-    return gemini_response.text.strip()
+    with ai_log.call(step, "gemini", GEMINI_FALLBACK_MODEL) as record:
+        gemini_response = await gemini_client.aio.models.generate_content(
+            model=GEMINI_FALLBACK_MODEL,
+            contents=f"{system_prompt}\n\n{user_content}",
+            config={"temperature": temperature, **gemini_extra},
+        )
+        record.gemini_usage(gemini_response)
+    return (gemini_response.text or "").strip()
 
 
 async def stream_completion(
@@ -138,6 +146,7 @@ async def stream_completion(
     temperature: float = 0,
     max_completion_tokens: int = 1024,
     max_groq_retries: int = 2,
+    step: str = "other",
 ):
     """Yields the reply as it's written: Groq, or Gemini if Groq fails.
 
@@ -148,40 +157,44 @@ async def stream_completion(
     """
     for attempt in range(max_groq_retries + 1):
         try:
-            stream = await groq_client.chat.completions.create(
-                model=groq_model,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_content},
-                ],
-                temperature=temperature,
-                reasoning_effort="low",
-                include_reasoning=False,
-                max_completion_tokens=max_completion_tokens,
-                stream=True,
-            )
-            async for chunk in stream:
-                text = chunk.choices[0].delta.content if chunk.choices else None
-                if text:
-                    yield text
+            with ai_log.call(step, "groq", groq_model) as record:
+                stream = await groq_client.chat.completions.create(
+                    model=groq_model,
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_content},
+                    ],
+                    temperature=temperature,
+                    reasoning_effort="low",
+                    include_reasoning=False,
+                    max_completion_tokens=max_completion_tokens,
+                    stream=True,
+                )
+                async for chunk in stream:
+                    record.groq_usage(chunk)
+                    text = chunk.choices[0].delta.content if chunk.choices else None
+                    if text:
+                        yield text
             return
         except RateLimitError as e:
-            if _is_daily_quota_error(e) or attempt == max_groq_retries:
+            if ai_log.is_daily_quota_error(e) or attempt == max_groq_retries:
                 logger.warning("Groq unavailable for streaming (%s) - falling back to Gemini",
-                               "daily quota" if _is_daily_quota_error(e) else "rate limited")
+                               "daily quota" if ai_log.is_daily_quota_error(e) else "rate limited")
                 break
             await asyncio.sleep(min(max(_retry_after_seconds(e) or 0.0, 2.0 * (2 ** attempt)),
                                     MAX_RETRY_DELAY_SECONDS))
 
     logger.info("Streaming from Gemini fallback (%s)", GEMINI_FALLBACK_MODEL)
-    stream = await gemini_client.aio.models.generate_content_stream(
-        model=GEMINI_FALLBACK_MODEL,
-        contents=f"{system_prompt}\n\n{user_content}",
-        config={"temperature": temperature},
-    )
-    async for chunk in stream:
-        if chunk.text:
-            yield chunk.text
+    with ai_log.call(step, "gemini", GEMINI_FALLBACK_MODEL) as record:
+        stream = await gemini_client.aio.models.generate_content_stream(
+            model=GEMINI_FALLBACK_MODEL,
+            contents=f"{system_prompt}\n\n{user_content}",
+            config={"temperature": temperature},
+        )
+        async for chunk in stream:
+            record.gemini_usage(chunk)
+            if chunk.text:
+                yield chunk.text
 
 
 async def groq_tool_turn(
@@ -190,6 +203,7 @@ async def groq_tool_turn(
     model: str,
     tool_choice: str | dict = "required",
     max_completion_tokens: int = 1024,
+    step: str = "other",
 ):
     """One turn of a tool-calling conversation on Groq.
 
@@ -197,15 +211,17 @@ async def groq_tool_turn(
     included, are raised: the caller runs a loop of these turns and has its
     own fallback, so retrying here would only stall it.
     """
-    response = await groq_client.chat.completions.create(
-        model=model,
-        messages=messages,
-        tools=tools,
-        tool_choice=tool_choice,
-        temperature=0,
-        reasoning_effort="low",
-        max_completion_tokens=max_completion_tokens,
-    )
+    with ai_log.call(step, "groq", model) as record:
+        response = await groq_client.chat.completions.create(
+            model=model,
+            messages=messages,
+            tools=tools,
+            tool_choice=tool_choice,
+            temperature=0,
+            reasoning_effort="low",
+            max_completion_tokens=max_completion_tokens,
+        )
+        record.groq_usage(response)
     return response.choices[0].message
 
 
@@ -223,12 +239,14 @@ async def transcribe_pdf(contents: bytes) -> str:
     """
     from google.genai import types
 
-    response = await gemini_client.aio.models.generate_content(
-        model=GEMINI_FALLBACK_MODEL,
-        contents=[
-            types.Part.from_bytes(data=contents, mime_type="application/pdf"),
-            TRANSCRIBE_PROMPT,
-        ],
-        config={"temperature": 0},
-    )
+    with ai_log.call("resume", "gemini", GEMINI_FALLBACK_MODEL) as record:
+        response = await gemini_client.aio.models.generate_content(
+            model=GEMINI_FALLBACK_MODEL,
+            contents=[
+                types.Part.from_bytes(data=contents, mime_type="application/pdf"),
+                TRANSCRIBE_PROMPT,
+            ],
+            config={"temperature": 0},
+        )
+        record.gemini_usage(response)
     return (response.text or "").strip()

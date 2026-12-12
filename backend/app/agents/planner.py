@@ -38,6 +38,7 @@ from sqlalchemy import select
 
 from app.agents.job_search import is_remote_location, jobs_that_still_fit
 from app.agents.state import GraphState, replace
+from app.core import ai_log
 from app.core.database import AsyncSessionLocal
 from app.core.guardrails import detect_prompt_injection, sanitize_text
 from groq import BadRequestError
@@ -167,6 +168,11 @@ def _clean(value, max_chars: int = 60) -> str:
     return value
 
 
+def _list(value) -> list:
+    """The model's list, or nothing if it sent something else."""
+    return value if isinstance(value, list) else []
+
+
 def _unique(values, limit: int, max_chars: int = 60) -> list[str]:
     out, seen = [], set()
     for value in values:
@@ -217,13 +223,13 @@ def finalize_plan(
     # New proposals before earlier terms: when the cap is reached it's the
     # earlier terms that drop, and their results are already in hand.
     terms = _unique(
-        [role, *(raw.get("search_terms") or []), *previous_terms],
+        [role, *_list(raw.get("search_terms")), *previous_terms],
         MAX_TERMS_BROADENED if previous else MAX_TERMS,
     )
 
     user_cities = [loc for loc in preferences.get("locations") or [] if not is_remote_location(loc)]
     previous_cities = [loc for loc in (previous or {}).get("locations") or [] if not is_remote_location(loc)]
-    proposed_cities = [loc for loc in raw.get("extra_locations") or [] if isinstance(loc, str) and not is_remote_location(loc)]
+    proposed_cities = [loc for loc in _list(raw.get("extra_locations")) if isinstance(loc, str) and not is_remote_location(loc)]
     cities = _unique([*user_cities, *previous_cities, *proposed_cities], MAX_CITIES, 80)
 
     allowed = _remote_allowed(preferences)
@@ -235,7 +241,7 @@ def finalize_plan(
         include_remote = bool(raw.get("include_remote")) or "remoteok" in ((previous or {}).get("sources") or [])
 
     term_words = {word for term in terms for word in term.lower().split()}
-    proposed = list(raw.get("exclude_title_words") or [])
+    proposed = _list(raw.get("exclude_title_words"))
     kept_from_before = [w for w in proposed if isinstance(w, str) and w.strip().lower() in ((previous or {}).get("exclude") or [])]
     excludes = list(preferences.get("exclude") or []) + kept_from_before + _grounded(proposed, seen_titles or [])
     if preferences.get("seniority") in ("internship", "entry"):
@@ -328,12 +334,12 @@ async def run_planner_agent(context: str) -> tuple[dict, list[dict]]:
         must_submit = turn == MAX_TURNS - 1 or len(probes) >= MAX_PROBES
         tool_choice = {"type": "function", "function": {"name": "submit_plan"}} if must_submit else "required"
         try:
-            message = await groq_tool_turn(messages, TOOLS, PLANNER_MODEL, tool_choice=tool_choice)
+            message = await groq_tool_turn(messages, TOOLS, PLANNER_MODEL, tool_choice=tool_choice, step="plan")
         except BadRequestError as e:
             # Usually a malformed tool call (Groq checks them after generating);
             # the same turn again normally comes out fine.
             logger.info("Planner turn rejected (%s), retrying once", str(e)[:200])
-            message = await groq_tool_turn(messages, TOOLS, PLANNER_MODEL, tool_choice=tool_choice)
+            message = await groq_tool_turn(messages, TOOLS, PLANNER_MODEL, tool_choice=tool_choice, step="plan")
         calls = message.tool_calls or []
         if not calls:
             raise PlannerError("the model answered without calling a tool")
@@ -377,6 +383,7 @@ async def plan_in_one_call(context: str) -> dict:
         temperature=0,
         json_schema=PLAN_PARAMETERS,
         schema_name="search_plan",
+        step="plan",
     )
     return json.loads(content)
 
@@ -422,12 +429,15 @@ async def make_plan(
         mode = "agent"
     except Exception as e:
         logger.warning("Planner agent failed (%s: %s), planning in one call", type(e).__name__, str(e)[:200])
+        if isinstance(e, PlannerError):
+            ai_log.bad_answer("plan")
         probes = []
         try:
             raw, mode = await plan_in_one_call(context), "single-shot"
         except Exception as e2:
             logger.warning("One-call planning failed too (%s), using rules", type(e2).__name__)
             raw, mode = None, "rules"
+            ai_log.used_rules("plan")
 
     seen_titles = [t for probe in probes for t in probe.get("sample_titles") or []]
     if raw is None and previous:

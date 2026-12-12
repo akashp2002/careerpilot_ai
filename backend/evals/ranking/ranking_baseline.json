@@ -1,0 +1,6 @@
+{
+ "ndcg@10": 0.946,
+ "pair_accuracy": 0.992,
+ "worst_candidate_ndcg@10": 0.736,
+ "bad_jobs_recommended": 0
+}

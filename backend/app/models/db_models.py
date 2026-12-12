@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import Boolean, Column, Float, String, Text, Integer, DateTime, JSON
+from sqlalchemy import Boolean, Column, Date, Float, String, Text, Integer, DateTime, JSON
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy import ForeignKey, UniqueConstraint
 
@@ -126,6 +126,34 @@ class SearchRun(Base):
     resume_count = Column(Integer, nullable=False, default=0)
     started_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class UsageCounter(Base):
+    """How much of something a user, or the whole site, used on a day (see
+    app/core/usage.py)."""
+    __tablename__ = "usage_counters"
+
+    owner = Column(String(64), primary_key=True)  # a user's id, or "site"
+    day = Column(Date, primary_key=True)
+    action = Column(String(20), primary_key=True)
+    count = Column(Integer, nullable=False)
+
+
+class AICall(Base):
+    """One call to an AI model, or a step done without one (see
+    app/core/ai_log.py). Holds no text and isn't tied to a user."""
+    __tablename__ = "ai_calls"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+    step = Column(String(30), nullable=False)  # resume, chat, plan, job_analysis, explanation
+    provider = Column(String(10), nullable=False)  # groq, gemini, or app
+    model = Column(String(80))
+    outcome = Column(String(20), nullable=False)
+    duration_ms = Column(Integer, nullable=False)
+    input_tokens = Column(Integer, nullable=False)
+    output_tokens = Column(Integer, nullable=False)
+    error = Column(String(60))  # the error's type, never its message
 
 
 class SavedJob(Base):

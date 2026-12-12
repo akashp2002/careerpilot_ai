@@ -37,7 +37,7 @@ async def test_everything_goes_in_one_transaction():
 
     statements = [s for s, _ in db.steps]
     assert statements.count("commit") == 1 and statements[-1] == "commit"
-    for table in ("checkpoints", "checkpoint_blobs", "checkpoint_writes", "candidate_profiles", "users"):
+    for table in ("checkpoints", "checkpoint_blobs", "checkpoint_writes", "candidate_profiles", "usage_counters", "users"):
         assert any(s.startswith(f"DELETE FROM {table} ") for s in statements), table
     # "u1:" so that a user whose id only starts the same isn't touched
     assert [p["owner"] for _, p in db.steps if p] == ["u1:"] * 3

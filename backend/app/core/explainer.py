@@ -35,6 +35,8 @@ from pydantic import BaseModel, Field, ValidationError
 from rapidfuzz import fuzz
 from rapidfuzz.fuzz import partial_ratio_alignment
 
+from app.core import ai_log
+from app.core.guardrails import detect_prompt_injection, sanitize_text
 from app.core.llm_client import stream_completion
 from app.core.skills import aliases_for, find_skills_in_text, is_known, normalize_skill
 
@@ -289,6 +291,20 @@ def verdict_is_grounded(text: str, profile: dict, requirements: list[str]) -> bo
     return True
 
 
+# Job posts are written by strangers, and one could tell the model to pass on a
+# link or a number to its reader. Advice about a skill never needs either.
+_CONTACT = re.compile(
+    r"https?:|www\.|\S@\S+\.\S|\b[a-z0-9-]+\.(?:com|info|xyz|top|click|site|shop|online|link|ly)\b|(?:\d[\s().-]{0,2}){10,}",
+    re.IGNORECASE,
+)
+
+
+def safe_to_show(text: str) -> bool:
+    """False for advice carrying a link, an address, a phone number or instructions for an AI."""
+    text = sanitize_text(text)
+    return not _CONTACT.search(text) and not detect_prompt_injection(text)
+
+
 def fallback_verdict(tier: str | None, strengths: int, gaps: int) -> str:
     label = TIER_VERDICTS.get(tier or "", "Match")
     backed = f"{strengths} requirement{'s' if strengths != 1 else ''} backed by your resume"
@@ -323,10 +339,16 @@ class Verifier:
         if isinstance(item, VerdictLine):
             if self.verdict is not None:
                 return None
-            if verdict_is_grounded(item.text, self.profile, self.requirements):
+            if not safe_to_show(item.text):
+                reason = "contains contact details or instructions"
+            elif not verdict_is_grounded(item.text, self.profile, self.requirements):
+                reason = "names a skill in neither the resume nor the job"
+            else:
+                reason = None
+            if reason is None:
                 self.verdict = item.text.strip()
             else:
-                self._drop(item, "names a skill in neither the resume nor the job")
+                self._drop(item, reason)
                 self.verdict = fallback_verdict(self.tier, len(self.strengths), len(self.gaps))
             return {"type": "verdict", "text": self.verdict}
 
@@ -354,6 +376,8 @@ class Verifier:
             return None
         if requirement.lower() in self.ranker_matched:
             return self._drop(item, "the resume shows this skill")
+        if not safe_to_show(item.how_to_close):
+            return self._drop(item, "contains contact details or instructions")
         gap = Gap(requirement=requirement, how_to_close=item.how_to_close.strip())
         self.gaps.append(gap)
         self.claimed.add(requirement.lower())
@@ -379,13 +403,17 @@ async def explain_stream(job: dict, profile: dict):
         return verifier.check(item)
 
     async for text in stream_completion(SYSTEM_PROMPT, build_prompt(job, profile, verifier.tier), MODEL,
-                                        temperature=0.2, max_completion_tokens=900):
+                                        temperature=0.2, max_completion_tokens=900, step="explanation"):
         objects, buffer = take_objects(buffer + text)
         for obj in objects:
             event = handle(obj)
             if event:
                 yield event
 
+    if verifier.verdict is None and not verifier.strengths and not verifier.gaps:
+        # Nothing usable: an error the user can retry, not an empty card kept for days
+        ai_log.bad_answer("explanation")
+        raise ValueError("the model's reply had nothing usable in it")
     explanation = verifier.result()
     if verifier.verdict is None:
         yield {"type": "verdict", "text": explanation.verdict}

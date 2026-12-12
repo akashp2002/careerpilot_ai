@@ -1,6 +1,6 @@
 """The login secret has no public fallback, and sign-ups are limited."""
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -35,11 +35,11 @@ def test_sign_ups_are_limited_per_address(monkeypatch):
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
     app.include_router(auth.router)
     app.dependency_overrides[get_db] = lambda: Db()
-    client = TestClient(app)
+    client = TestClient(app, client=("127.0.0.1", 5000))  # as behind nginx
 
     def sign_up(address, token=None):
         headers = {"x-real-ip": address} | ({"Authorization": f"Bearer {token}"} if token else {})
-        return client.post("/api/auth/register", headers=headers, json={"email": "a@example.com", "password": "pw"})
+        return client.post("/api/auth/register", headers=headers, json={"email": "a@example.com", "password": "long enough"})
 
     limiter.reset()
     try:
@@ -51,3 +51,13 @@ def test_sign_ups_are_limited_per_address(monkeypatch):
         assert sign_up("198.51.100.2").status_code == 200
     finally:
         limiter.reset()
+
+
+@pytest.mark.parametrize("length, accepted", [(1, False), (7, False), (8, True), (200, True), (201, False)])
+def test_a_new_password_needs_a_sensible_length(length, accepted):
+    if accepted:
+        auth._check_new_password("x" * length)
+    else:
+        with pytest.raises(HTTPException) as refused:
+            auth._check_new_password("x" * length)
+        assert refused.value.status_code == 400 and "characters" in refused.value.detail

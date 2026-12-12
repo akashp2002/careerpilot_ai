@@ -31,6 +31,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
+from app.core import ai_log
 from app.core.guardrails import MAX_LOCATIONS_COUNT, MAX_LOCATION_LENGTH, MAX_SALARY, detect_prompt_injection, sanitize_text
 from app.core.llm_client import groq_tool_turn
 from app.core.search_intent import (
@@ -281,7 +282,8 @@ async def refine_with_tool(message: str, current: dict, profile: dict, currency:
     ]
     tools = [json.loads(json.dumps(UPDATE_TOOL).replace("{currency}", currency)), ASK_TOOL]
     try:
-        reply = await groq_tool_turn(messages, tools, INTENT_MODEL, tool_choice="required", max_completion_tokens=600)
+        reply = await groq_tool_turn(messages, tools, INTENT_MODEL, tool_choice="required", max_completion_tokens=600,
+                                     step="chat")
         call = (reply.tool_calls or [])[0]
         arguments = json.loads(call.function.arguments or "{}")
     except Exception as e:
@@ -300,6 +302,7 @@ async def refine_with_tool(message: str, current: dict, profile: dict, currency:
         update = SearchUpdate.model_validate(arguments)
     except ValidationError as e:
         logger.warning("Refinement tool arguments didn't validate: %s", e.errors()[:3])
+        ai_log.bad_answer("chat")
         raise IntentError("invalid tool arguments") from e
     logger.info("Refinement update: %s", update.model_dump(exclude_defaults=True))
 

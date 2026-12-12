@@ -120,3 +120,8 @@
   color: var(--text-muted);
   font-size: 14px;
 }
+
+.auth-hint {
+  font-size: 13px;
+  color: var(--text-muted);
+}
