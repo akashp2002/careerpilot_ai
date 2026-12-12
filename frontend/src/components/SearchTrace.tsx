@@ -28,10 +28,16 @@ function PlanStep({ entry }: { entry: Extract<SearchLogEntry, { step: "plan" }> 
   return (
     <>
       <p className="trace-title">
-        {entry.round === 0 ? "Planned the search" : `Broadened the search (round ${entry.round + 1})`}
+        {entry.round === 0 ? "Planned the search" : entry.round === 1 ? "Broadened the search" : "Broadened the search again"}
         <span className="trace-mode"> · {PLAN_MODE_LABEL[entry.mode] ?? entry.mode}</span>
       </p>
       {entry.rationale && <p className="trace-text">{entry.rationale}</p>}
+      {(entry.kept ?? 0) > 0 && (
+        <p className="trace-text">
+          Kept the {entry.kept === 1 ? "job" : `${entry.kept} jobs`} from your last results that still{" "}
+          {entry.kept === 1 ? "fits" : "fit"}, so this search only adds to them.
+        </p>
+      )}
       {entry.probes.length > 0 && (
         <ul className="trace-probes">
           {entry.probes.map((p, i) => (
@@ -84,6 +90,8 @@ function describe(entry: SearchLogEntry) {
         <p className="trace-title">
           Ran {entry.calls} search{entry.calls === 1 ? "" : "es"}: {entry.fetched} listings
           {skipped > 0 && `, skipped ${skipped} that weren't the role`}
+          {(entry.too_old ?? 0) > 0 &&
+            `, dropped ${entry.too_old} posted over ${entry.max_age_days ?? 60} days ago`}
           {entry.round > 0 ? `, ${entry.new} new` : ""}
           {entry.new_by_source && Object.keys(entry.new_by_source).length > 0 && (
             <span className="trace-samples">
@@ -128,13 +136,12 @@ export default function SearchTrace({ log }: { log: SearchLogEntry[] }) {
   const [open, setOpen] = useState(false);
   if (log.length === 0) return null;
 
-  const rounds = log.filter((e) => e.step === "plan").length;
   return (
     <section className="search-trace">
       <button type="button" className="trace-toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span className="eyebrow">How I searched</span>
         <span className="trace-summary">
-          {rounds === 1 ? "1 search round" : `${rounds} search rounds`} {open ? "▴" : "▾"}
+          {open ? "Hide details ▴" : "Show details ▾"}
         </span>
       </button>
       {open && (

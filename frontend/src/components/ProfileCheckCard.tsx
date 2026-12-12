@@ -24,10 +24,10 @@ export default function ProfileCheckCard({ check, warnings }: ProfileCheckCardPr
 
   return (
     <section className={`profile-check ${allFound ? "profile-check--ok" : ""}`} aria-label="Profile check">
-      <span className="eyebrow">{allFound ? "✓ Profile verified" : "Profile check"}</span>
+      <span className="eyebrow">{allFound ? "✓ Checked against your resume" : "Profile check"}</span>
       <p className="profile-check-summary">
         {allFound
-          ? `All ${checked_count} details we extracted were found in your resume.`
+          ? `All ${checked_count} details the AI read from your resume, like skills, job titles and dates, were found in its text.`
           : summaryText(flagged_count, partial_count)}
       </p>
 

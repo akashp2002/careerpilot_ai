@@ -36,7 +36,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import select
 
-from app.agents.job_search import is_remote_location
+from app.agents.job_search import is_remote_location, jobs_that_still_fit
 from app.agents.state import GraphState, replace
 from app.core.database import AsyncSessionLocal
 from app.core.guardrails import detect_prompt_injection, sanitize_text
@@ -45,6 +45,7 @@ from groq import BadRequestError
 from app.core.llm_client import get_structured_completion, groq_tool_turn
 from app.core.search_intent import candidate_background
 from app.mcp_servers.job_board_client import (
+    listing_key,
     search_adzuna_via_mcp,
     search_company_jobs_via_mcp,
     search_remoteok_via_mcp,
@@ -490,7 +491,8 @@ def _log_entry(search_round: int, mode: str, plan: dict, probes: list[dict]) -> 
 
 
 async def planner_node(state: GraphState) -> dict:
-    """Plans a new search. Everything from an earlier search is reset."""
+    """Plans a new search. Everything from an earlier search is reset, except
+    that a refinement keeps the jobs already found that still fit."""
     preferences = state.get("preferences", {})
     profile = state.get("candidate_profile", {})
     key = plan_cache_key(preferences, profile.get("skills") or [])
@@ -513,17 +515,30 @@ async def planner_node(state: GraphState) -> dict:
 
     logger.info("Plan (%s): terms=%s locations=%s exclude=%s pages=%s",
                 mode, plan["terms"], plan["locations"], plan["exclude"], plan["pages"])
+    # A refinement: the jobs found so far that the new settings don't rule
+    # out stay, already analyzed, and the search skips them as seen
+    before = (state.get("user_feedback") or {}).get("previous_preferences")
+    shown = [job.get("id") for job in state.get("ranked_jobs") or []]
+    kept = jobs_that_still_fit(
+        state.get("analyzed_jobs") or [], before, preferences, plan["exclude"], shown,
+    ) if before else []
+
     # A refinement that led here stays at the top of the new log
     previous_log = state.get("search_log") or []
     carried = previous_log[-1:] if previous_log and previous_log[-1].get("step") == "feedback" else []
+    entry = _log_entry(0, mode, plan, probes)
+    if before:
+        # counted as the user saw them: jobs a pay minimum hid are kept too,
+        # so they come back if it's lowered, but they weren't in the results
+        entry["kept"] = len({job.get("id") for job in kept} & set(shown))
     return {
         "plan": plan,
         "search_round": 0,
-        "seen_listing_keys": replace([]),
+        "seen_listing_keys": replace([listing_key(job) for job in kept]),
         "raw_listings": [],
-        "analyzed_jobs": replace([]),
+        "analyzed_jobs": replace(kept),
         "ranked_jobs": [],
-        "search_log": replace([*carried, _log_entry(0, mode, plan, probes)]),
+        "search_log": replace([*carried, entry]),
     }
 
 

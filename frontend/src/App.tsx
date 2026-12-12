@@ -1,7 +1,6 @@
+import { Suspense } from "react";
 import { Routes, Route } from "react-router";
-import DashboardPage from "./pages/DashboardPage";
-import ReviewPage from "./pages/ReviewPage";
-import AuthPage from "./pages/AuthPage";
+import { AuthPage, DashboardPage, ReviewPage } from "./pages/lazyPages";
 import LandingPage from "./pages/LandingPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AppShell from "./components/layout/AppShell";
@@ -22,7 +21,14 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route path="/login" element={<AuthPage />} />
+      <Route
+        path="/login"
+        element={
+          <Suspense fallback={null}>
+            <AuthPage />
+          </Suspense>
+        }
+      />
       <Route element={<ProtectedRoute />}>
         <Route
           path="/review"

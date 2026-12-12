@@ -1,7 +1,7 @@
 import asyncio
 import logging
 
-from app.agents.state import GraphState, replace
+from app.agents.state import GraphState
 from app.core.job_analyzer import analyze_job_batch
 from app.core.job_cache import get_cached_analyses, save_to_cache
 
@@ -63,7 +63,7 @@ async def jd_analysis_node(state: GraphState) -> dict:
         await save_to_cache([job for job in fresh_analyzed if job.get("analysis_method") != "rules"])
         analyzed.extend(fresh_analyzed)
 
-    # A broadened round's listings are all new (job_search drops ones seen
-    # before), so they're added to the jobs already analyzed; a first round
-    # starts the list over.
-    return {"analyzed_jobs": analyzed if search_round > 0 else replace(analyzed)}
+    # The listings are all new (job_search drops ones seen before), so they're
+    # added to the jobs already analyzed. The planner starts that list: empty
+    # for a new search, or the jobs a refinement keeps.
+    return {"analyzed_jobs": analyzed}

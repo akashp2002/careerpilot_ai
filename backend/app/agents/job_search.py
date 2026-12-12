@@ -17,11 +17,12 @@ Each round adds a "search" entry to the search log.
 
 import asyncio
 from collections import Counter
+from datetime import datetime, timezone
 import logging
 import re
 
 from app.agents.state import GraphState
-from app.core.job_locations import remote_open_to_market
+from app.core.job_locations import is_remote_text, location_matches, remote_open_to_market
 from app.mcp_servers.job_board_client import (
     _dedupe_listings,
     adzuna_arguments,
@@ -31,7 +32,7 @@ from app.mcp_servers.job_board_client import (
     search_company_jobs_via_mcp,
     search_remoteok_via_mcp,
 )
-from app.mcp_servers.job_board_server import role_matches_title
+from app.mcp_servers.job_board_server import MAX_POSTING_AGE_DAYS, role_matches_title
 
 # Calls are in-process HTTP requests rather than subprocesses, so a few
 # can run at once.
@@ -97,22 +98,41 @@ def industry_pattern(industries: list[str]) -> re.Pattern | None:
     return _exclusion_pattern(words)
 
 
+def posting_age_days(posted_at, now: datetime | None = None) -> int | None:
+    """Days since the posting went up; None when the source gave no usable date."""
+    if not posted_at:
+        return None
+    try:
+        when = datetime.fromisoformat(str(posted_at).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return ((now or datetime.now(timezone.utc)) - when).days
+
+
 def filter_listings(listings: list[dict], terms: list[str], exclude: list[str],
-                    avoid_industries: list[str] | None = None) -> tuple[list[dict], int, int]:
-    """(kept, excluded_count, off_target_count).
+                    avoid_industries: list[str] | None = None,
+                    max_age_days: int = MAX_POSTING_AGE_DAYS) -> tuple[list[dict], int, int, int]:
+    """(kept, excluded_count, off_target_count, too_old_count).
 
     Excluded: a skipped word in the title, or an avoided industry in the
     title, company or description. Off-target also covers RemoteOK jobs that
     are remote only within another country ("USA only"): a job seeker in
-    India can't take them.
+    India can't take them. Too old: posted more than max_age_days ago, and
+    so most likely filled; a posting without a date is kept.
     """
     excluded_re = _exclusion_pattern(exclude)
     industry_re = industry_pattern(avoid_industries or [])
-    kept, excluded, off_target = [], 0, 0
+    now = datetime.now(timezone.utc)
+    kept, excluded, off_target, too_old = [], 0, 0, 0
     for job in listings:
         title = job.get("title") or ""
         about = f"{title}\n{job.get('company') or ''}\n{(job.get('description') or '')[:INDUSTRY_TEXT_CHARS]}"
-        if excluded_re and excluded_re.search(title.lower()):
+        age = posting_age_days(job.get("posted_at"), now)
+        if age is not None and age > max_age_days:
+            too_old += 1
+        elif excluded_re and excluded_re.search(title.lower()):
             excluded += 1
         elif industry_re and industry_re.search(about.lower()):
             excluded += 1
@@ -123,7 +143,61 @@ def filter_listings(listings: list[dict], terms: list[str], exclude: list[str],
             off_target += 1
         else:
             kept.append(job)
-    return kept, excluded, off_target
+    return kept, excluded, off_target, too_old
+
+
+# A refinement keeps at most this many of the jobs it already found (the best
+# ranked), so refining again and again doesn't grow the list without end
+MAX_KEPT_JOBS = 75
+
+
+def _same(a, b) -> bool:
+    return (a or "").strip().lower() == (b or "").strip().lower()
+
+
+def jobs_that_still_fit(jobs: list[dict], before: dict, now: dict, exclude: list[str],
+                        previous_order: list[str] | None = None) -> list[dict]:
+    """The jobs a refinement keeps from the results it changes.
+
+    Changing what or where to search runs a new search, but the jobs already
+    found stay unless the new settings rule them out: a different role
+    starts over, and a job goes when it is in a place no longer searched, is
+    remote after remote work was turned off, has a skipped word in its
+    title, is in an avoided industry, or is now past the age limit. Adding a
+    place drops nothing. At most MAX_KEPT_JOBS stay, the best ranked first
+    (previous_order: job ids in their last ranking).
+    """
+    if not _same(now.get("role"), before.get("role")):
+        return []
+    excluded_re = _exclusion_pattern(exclude)
+    industry_re = industry_pattern(now.get("avoid_industries") or [])
+    places = [p for p in now.get("locations") or [] if p and not is_remote_location(p)]
+    removed = [p for p in before.get("locations") or []
+               if p and not any(_same(p, q) for q in now.get("locations") or [])]
+    removed_city = any(not is_remote_location(p) for p in removed)
+    remote_off = now.get("remote_ok") is False or any(is_remote_location(p) for p in removed)
+    today = datetime.now(timezone.utc)
+
+    kept = []
+    for job in jobs:
+        title = job.get("title") or ""
+        location = job.get("location") or ""
+        about = f"{title}\n{job.get('company') or ''}\n{(job.get('description') or '')[:INDUSTRY_TEXT_CHARS]}"
+        age = posting_age_days(job.get("posted_at"), today)
+        if age is not None and age > MAX_POSTING_AGE_DAYS:
+            continue
+        if (excluded_re and excluded_re.search(title.lower())) or (industry_re and industry_re.search(about.lower())):
+            continue
+        if job.get("remote") or is_remote_text(location):
+            if remote_off:
+                continue
+        elif removed_city and places and not any(location_matches(location, False, p) for p in places):
+            continue
+        kept.append(job)
+
+    rank = {job_id: i for i, job_id in enumerate(previous_order or [])}
+    kept.sort(key=lambda job: rank.get(job.get("id"), len(rank)))
+    return kept[:MAX_KEPT_JOBS]
 
 
 async def job_search_node(state: GraphState) -> dict:
@@ -194,8 +268,8 @@ async def job_search_node(state: GraphState) -> dict:
         fetched.extend(result)
 
     unique = _dedupe_listings(fetched)
-    kept, excluded, off_target = filter_listings(unique, terms, plan.get("exclude") or [],
-                                                 preferences.get("avoid_industries") or [])
+    kept, excluded, off_target, too_old = filter_listings(unique, terms, plan.get("exclude") or [],
+                                                          preferences.get("avoid_industries") or [])
 
     seen = set(state.get("seen_listing_keys") or [])
     new = [job for job in kept if listing_key(job) not in seen]
@@ -211,6 +285,8 @@ async def job_search_node(state: GraphState) -> dict:
             "fetched": len(unique),
             "excluded": excluded,
             "off_target": off_target,
+            "too_old": too_old,
+            "max_age_days": MAX_POSTING_AGE_DAYS,
             "new": len(new),
             "new_by_source": dict(Counter(job.get("source") or "other" for job in new).most_common()),
         }],

@@ -19,6 +19,10 @@ Counters are increased with one conditional UPDATE, so two requests at once
 can't both take the last one. A guest and everything they made (profile,
 ratings, run records, search checkpoints) is deleted GUEST_LIFETIME after it
 was created; their login stops working at the same time.
+
+A guest who creates an account keeps what they did: the guest becomes the
+account (keep_as_account). If they never uploaded their own resume, the
+sample and what was done with it go, so the account starts clean.
 """
 
 import asyncio
@@ -35,7 +39,7 @@ from fastapi import HTTPException, Request
 from sqlalchemy import func, select, update
 
 from app.core.security import create_access_token, get_password_hash
-from app.models.db_models import CandidateProfile, SearchRun, User
+from app.models.db_models import CandidateProfile, MatchFeedback, SearchRun, User
 
 logger = logging.getLogger(__name__)
 
@@ -117,6 +121,18 @@ def guest_status(user: User) -> dict | None:
     }
 
 
+def check_allowance(user: User, action: str) -> None:
+    """Raises 429 when a guest has none of this action left, without counting
+    one. For a request that does slow work before it knows whether the action
+    happens (a refinement the model may answer with a question): check
+    first, then charge() once it does."""
+    if not user.is_guest:
+        return
+    limit = LIMITS[action]
+    if (getattr(user, COLUMNS[action].key) or 0) >= limit:
+        raise HTTPException(status_code=429, detail=LIMIT_MESSAGES[action].format(n=limit))
+
+
 async def charge(db, user: User, action: str) -> None:
     """Counts one action against a guest's allowance; raises 429 when it's
     used up. Does nothing for registered users."""
@@ -137,6 +153,38 @@ async def charge(db, user: User, action: str) -> None:
         await db.rollback()
         raise HTTPException(status_code=429, detail=LIMIT_MESSAGES[action].format(n=limit))
     await db.commit()
+
+
+async def keep_as_account(db, user: User, email: str, password: str, checkpointer=None) -> bool:
+    """Turns a guest into a registered account with this email and password.
+
+    Their own resume, searches and ratings stay. With only the sample resume,
+    the sample, the ratings made against it and its searches are deleted, so
+    the account starts like a new one. Returns whether the guest had their
+    own resume. The caller checks the email is free.
+    """
+    from sqlalchemy import delete
+
+    profile = await db.scalar(select(CandidateProfile).where(CandidateProfile.user_id == user.id))
+    own_resume = profile is not None and profile.raw_text != demo_profile()["raw_text"]
+    if not own_resume:
+        sessions = (await db.scalars(select(SearchRun.session_id).where(SearchRun.user_id == user.id))).all()
+        for session_id in sessions if checkpointer is not None else []:
+            try:
+                await checkpointer.adelete_thread(session_id)
+            except Exception as e:
+                logger.warning("Couldn't delete checkpoints of a sample search: %r", e)
+        await db.execute(delete(SearchRun).where(SearchRun.user_id == user.id))
+        await db.execute(delete(MatchFeedback).where(MatchFeedback.user_id == user.id))
+        if profile is not None:
+            await db.delete(profile)
+
+    user.email = email
+    user.hashed_password = get_password_hash(password)
+    user.is_guest = False
+    user.guest_searches = user.guest_explanations = user.guest_uploads = 0
+    await db.commit()
+    return own_resume
 
 
 async def delete_expired_guests(session_factory, checkpointer=None) -> int:

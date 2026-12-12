@@ -2,23 +2,27 @@
   margin-top: 14px;
 }
 
+/* The card's most useful action, so a real button rather than a link */
 .explanation-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 0;
-  color: var(--accent);
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent-dim);
   font-size: 14px;
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font-weight: 600;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .explanation-toggle::after {
   content: "+";
-  font-family: var(--font-sans);
-  font-size: 13px;
-  text-decoration: none;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .explanation-toggle[aria-expanded="true"]::after {
@@ -26,7 +30,13 @@
 }
 
 .explanation-toggle:hover {
-  color: var(--accent-dim);
+  background: var(--accent);
+  color: var(--paper);
+}
+
+.explanation-toggle:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 /* Set off like a sidebar story: indented, with a rule down its side */

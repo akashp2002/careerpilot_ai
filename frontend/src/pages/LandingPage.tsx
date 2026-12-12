@@ -1,10 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useAuth } from "../context/AuthContext";
 import { searchErrorMessage } from "../api/jobsApi";
+import { DEMO_ENDED_KEY } from "../sessionStorageKeys";
+import { preloadPages } from "./lazyPages";
 import "./LandingPage.css";
 
 const REPO_URL = "https://github.com/akashp2002/careerpilot_ai";
+const AUTHOR = "Akash";
+const AUTHOR_URL = "https://github.com/akashp2002";
 
 const STEPS = [
   {
@@ -21,7 +25,7 @@ const STEPS = [
   },
   {
     title: "You review and refine",
-    body: "Open any job to see why it matches, rate jobs, or refine in plain words. Each round shows what changed.",
+    body: "Open any job to see why it matches, rate jobs, or refine in plain words. After each change you see what moved.",
   },
 ];
 
@@ -59,6 +63,18 @@ export default function LandingPage() {
   const navigate = useNavigate();
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Back after a demo ran out (24 hours): say so, rather than nothing
+  const [demoEnded, setDemoEnded] = useState(() => Boolean(sessionStorage.getItem(DEMO_ENDED_KEY)));
+
+  useEffect(() => {
+    const timer = window.setTimeout(preloadPages, 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const dismissDemoEnded = () => {
+    sessionStorage.removeItem(DEMO_ENDED_KEY);
+    setDemoEnded(false);
+  };
 
   const tryDemo = async () => {
     setStarting(true);
@@ -117,9 +133,29 @@ export default function LandingPage() {
       </header>
 
       <main>
+        {demoEnded && (
+          <div className="demo-ended" role="status">
+            <p>
+              <strong>Your demo has ended.</strong> Demos last 24 hours, then they're deleted with their searches.
+              Start a new one, or create a free account to keep your work next time.
+            </p>
+            <div className="demo-ended-actions">
+              <button type="button" className="btn btn-primary btn-sm" onClick={tryDemo} disabled={starting}>
+                Start a new demo
+              </button>
+              <Link to="/login?mode=signup" className="btn btn-secondary btn-sm">
+                Create free account
+              </Link>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={dismissDemoEnded}>
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
         <section className="hero">
           <div className="hero-copy">
-            <span className="eyebrow hero-kicker">The lead · Job search, rebuilt around your resume</span>
+            <span className="eyebrow hero-kicker">Job search, rebuilt around your resume</span>
             <h1>
               Find jobs that actually fit <em>your</em> resume.
             </h1>
@@ -136,12 +172,22 @@ export default function LandingPage() {
             <p className="hero-note">
               No sign-up needed: the demo uses a sample resume and is deleted after 24 hours.
             </p>
+            <p className="hero-byline">
+              Built by{" "}
+              <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">
+                {AUTHOR}
+              </a>{" "}
+              as a portfolio project ·{" "}
+              <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
+                Source code
+              </a>
+            </p>
             {error && <div className="error-banner">{error}</div>}
           </div>
 
           <aside className="hero-listing" aria-hidden="true">
             <p className="listing-head">
-              <span>The shortlist</span>
+              <span>Example results</span>
               <span>Backend Engineer · Bangalore</span>
             </p>
             <ol className="listing">
@@ -155,7 +201,7 @@ export default function LandingPage() {
                     <cite>Your resume, Software Engineer</cite>
                   </blockquote>
                 </div>
-                <span className="listing-fit">Strong</span>
+                <span className="listing-fit">Strong match</span>
               </li>
               <li className="listing-row">
                 <span className="listing-rank">02</span>
@@ -163,7 +209,7 @@ export default function LandingPage() {
                   <p className="listing-title">Python Developer</p>
                   <p className="listing-meta">Remote · India · ↑ 4, like a job you liked</p>
                 </div>
-                <span className="listing-fit">Good</span>
+                <span className="listing-fit">Good match</span>
               </li>
               <li className="listing-row">
                 <span className="listing-rank">03</span>
@@ -174,13 +220,13 @@ export default function LandingPage() {
                 <span className="listing-fit listing-fit--muted">Stretch</span>
               </li>
             </ol>
-            <p className="listing-foot">Round 2 · re-ranked with your ratings</p>
+            <p className="listing-foot">An example: what the demo shows after you rate a few jobs</p>
           </aside>
         </section>
 
         <section id="how-it-works" className="landing-section">
           <div className="section-head">
-            <span className="section-mark">§ 1</span>
+            <span className="section-mark">How it works</span>
             <h2>From resume to a shortlist you can trust</h2>
           </div>
           <ol className="steps">
@@ -196,7 +242,7 @@ export default function LandingPage() {
 
         <section id="features" className="landing-section">
           <div className="section-head">
-            <span className="section-mark">§ 2</span>
+            <span className="section-mark">What's inside</span>
             <h2>An agent you can check, not a black box</h2>
           </div>
           <div className="features">
@@ -211,7 +257,7 @@ export default function LandingPage() {
             ))}
           </div>
           <p className="stack">
-            <span className="stack-label">Set in</span>
+            <span className="stack-label">Built with</span>
             {STACK.join(" / ")}
           </p>
         </section>
@@ -231,7 +277,12 @@ export default function LandingPage() {
       </main>
 
       <footer className="landing-footer">
-        <span>CareerPilot AI · a portfolio project</span>
+        <span>
+          CareerPilot AI · built by{" "}
+          <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">
+            {AUTHOR}
+          </a>
+        </span>
         <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
           Source on GitHub
         </a>

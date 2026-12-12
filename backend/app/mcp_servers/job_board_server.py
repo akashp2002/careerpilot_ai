@@ -37,6 +37,9 @@ REMOTEOK_FEED_TTL_SECONDS = 10 * 60
 # Long descriptions only add LLM tokens; the requirements are near the top.
 MAX_DESCRIPTION_CHARS = 3000
 MAX_ADZUNA_PAGE = 5
+# Job boards keep postings listed long after they're filled: older ones
+# aren't asked for, and the search drops any that still come back
+MAX_POSTING_AGE_DAYS = int(os.getenv("MAX_POSTING_AGE_DAYS", "60"))
 
 _BLOCK_TAGS = re.compile(r"<\s*(br|/p|/div|/li|/h[1-6]|li)\b[^>]*>", re.IGNORECASE)
 _ANY_TAG = re.compile(r"<[^>]+>")
@@ -169,6 +172,7 @@ async def search_jobs(role: str, location: str, results_limit: int = 10, page: i
         "title_only": role,
         "where": location,
         "results_per_page": results_limit,
+        "max_days_old": MAX_POSTING_AGE_DAYS,
         "content-type": "application/json",
     }
 

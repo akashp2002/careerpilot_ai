@@ -268,3 +268,20 @@ async def test_startup_does_not_resume_runs_that_had_finished():
     runner = SearchRunner(FakeGraph(), store=store)  # paused for review
     assert await resume_interrupted(runner, store) == []
     assert store.records == [("u1:a", "awaiting_review", False)]
+
+
+
+def test_progress_says_what_a_refinement_kept_and_what_was_too_old():
+    from app.agents.runner import describe_step
+
+    plan = {"search_log": [{"step": "plan", "terms": ["Backend Engineer"], "locations": ["Pune", "Hyderabad"],
+                            "probes": [], "kept": 40}]}
+    assert describe_step("planner", plan) == (
+        "Planned the search: Backend Engineer in Pune and Hyderabad. "
+        "Kept 40 jobs from your results that still fit. Searching job boards..."
+    )
+    search = {"search_log": [{"step": "search", "new": 12, "off_target": 0, "excluded": 0, "too_old": 3,
+                              "max_age_days": 60, "new_by_source": {}}]}
+    assert describe_step("job_search", search) == (
+        "Found 12 new listings, dropped 3 posted over 60 days ago. Analyzing job requirements..."
+    )

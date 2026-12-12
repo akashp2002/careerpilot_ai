@@ -15,7 +15,9 @@ from app.core.security import (
     get_current_user,
     ACCESS_TOKEN_EXPIRE_MINUTES
 )
-from app.demo.guests import GUEST_EMAIL_DOMAIN, create_guest, guest_key, guest_status
+from sqlalchemy.exc import IntegrityError
+
+from app.demo.guests import GUEST_EMAIL_DOMAIN, create_guest, guest_key, guest_status, keep_as_account
 from app.core.rate_limit import limiter
 from fastapi import Request
 
@@ -32,6 +34,21 @@ class Token(BaseModel):
     token_type: str
 
 
+class KeptDemo(Token):
+    kept_resume: bool  # False: the demo only had the sample resume, so the account starts clean
+
+
+async def _check_new_email(db: AsyncSession, email: str) -> None:
+    if email.lower().endswith("@" + GUEST_EMAIL_DOMAIN):
+        raise HTTPException(status_code=400, detail="Use your own email address.")
+    if (await db.execute(select(User).where(User.email == email))).scalar_one_or_none():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
+
+
+def _session_token(user: User) -> str:
+    return create_access_token(data={"sub": user.id}, expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
+
+
 @router.post("/guest", response_model=Token)
 @limiter.limit("10/hour", key_func=guest_key)
 async def start_guest(request: Request, db: AsyncSession = Depends(get_db)):
@@ -39,6 +56,29 @@ async def start_guest(request: Request, db: AsyncSession = Depends(get_db)):
     (see app/demo/guests.py)."""
     _, token = await create_guest(db)
     return {"access_token": token, "token_type": "bearer"}
+
+
+@router.post("/guest/keep", response_model=KeptDemo)
+@limiter.limit("5/minute")
+async def keep_demo(
+    request: Request,
+    user: UserCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """A demo guest creating an account: the guest becomes the account, so
+    their own resume, searches and ratings carry over (see keep_as_account)."""
+    if not current_user.is_guest:
+        raise HTTPException(status_code=400, detail="You already have an account.")
+    await _check_new_email(db, user.email)
+    graph = getattr(request.app.state, "graph", None)
+    try:
+        kept = await keep_as_account(db, current_user, user.email, user.password,
+                                     getattr(graph, "checkpointer", None))
+    except IntegrityError:  # the same email registered a moment ago
+        await db.rollback()
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
+    return {"access_token": _session_token(current_user), "token_type": "bearer", "kept_resume": kept}
 
 
 @router.get("/me")
@@ -53,16 +93,8 @@ async def me(current_user: User = Depends(get_current_user)):
 
 @router.post("/register", response_model=Token)
 async def register(user: UserCreate, db: AsyncSession = Depends(get_db)):
-    if user.email.lower().endswith("@" + GUEST_EMAIL_DOMAIN):
-        raise HTTPException(status_code=400, detail="Use your own email address.")
-    # Check if user already exists
-    result = await db.execute(select(User).where(User.email == user.email))
-    if result.scalar_one_or_none():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email already registered"
-        )
-        
+    await _check_new_email(db, user.email)
+
     user_id = str(uuid.uuid4())
     hashed_password = get_password_hash(user.password)
     

@@ -5,11 +5,14 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 from app.demo import guests
-from app.demo.guests import GUEST_LIFETIME, LIMITS, charge, client_ip, demo_profile, guest_status
+import pytest
+from fastapi import HTTPException
+
+from app.demo.guests import GUEST_LIFETIME, LIMITS, charge, check_allowance, client_ip, demo_profile, guest_status
 
 
 def _user(**kw):
-    base = dict(is_guest=True, created_at=datetime(2026, 1, 1, 12), guest_searches=1, guest_explanations=0,
+    base = dict(id="guest-1", is_guest=True, created_at=datetime(2026, 1, 1, 12), guest_searches=1, guest_explanations=0,
                 guest_uploads=0)
     return SimpleNamespace(**{**base, **kw})
 
@@ -59,3 +62,69 @@ def test_limits_can_be_set_from_the_environment(monkeypatch):
 
 def test_guests_expire_after_a_day():
     assert GUEST_LIFETIME == timedelta(hours=24)
+
+
+def test_allowance_is_checked_without_counting():
+    check_allowance(_user(guest_searches=LIMITS["search"] - 1), "search")  # one left: fine
+    check_allowance(_user(is_guest=False, guest_searches=99), "search")  # registered: no limit
+    with pytest.raises(HTTPException) as used_up:
+        check_allowance(_user(guest_searches=LIMITS["search"]), "search")
+    assert used_up.value.status_code == 429
+
+
+
+class _FakeDb:
+    """Records what keep_as_account does to the database."""
+
+    def __init__(self, profile, sessions=()):
+        self.profile, self.sessions = profile, list(sessions)
+        self.deleted, self.executed, self.committed = [], [], False
+
+    async def scalar(self, query):
+        return self.profile
+
+    async def scalars(self, query):
+        return SimpleNamespace(all=lambda: self.sessions)
+
+    async def execute(self, statement):
+        self.executed.append(statement.table.name)
+
+    async def delete(self, obj):
+        self.deleted.append(obj)
+
+    async def commit(self):
+        self.committed = True
+
+
+class _Checkpointer:
+    def __init__(self):
+        self.threads = []
+
+    async def adelete_thread(self, session_id):
+        self.threads.append(session_id)
+
+
+async def test_a_guest_with_their_own_resume_keeps_everything():
+    user = _user(guest_searches=3)
+    db = _FakeDb(SimpleNamespace(raw_text="My own resume"), sessions=["s1"])
+    checkpointer = _Checkpointer()
+
+    assert await guests.keep_as_account(db, user, "me@example.com", "pw-123456", checkpointer) is True
+
+    assert (user.is_guest, user.email, user.guest_searches) == (False, "me@example.com", 0)
+    assert user.hashed_password != "pw-123456"
+    assert db.deleted == db.executed == checkpointer.threads == [] and db.committed
+
+
+async def test_a_guest_with_only_the_sample_resume_starts_clean():
+    user = _user()
+    sample = SimpleNamespace(raw_text=demo_profile()["raw_text"])
+    db = _FakeDb(sample, sessions=["s1", "s2"])
+    checkpointer = _Checkpointer()
+
+    assert await guests.keep_as_account(db, user, "me@example.com", "pw-123456", checkpointer) is False
+
+    assert user.is_guest is False and db.committed
+    assert db.deleted == [sample]  # the sample resume
+    assert set(db.executed) == {"search_runs", "match_feedback"}  # its searches and ratings
+    assert checkpointer.threads == ["s1", "s2"]

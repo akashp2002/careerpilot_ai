@@ -124,6 +124,18 @@
   color: var(--accent-dim);
 }
 
+/* Phones get the short note and the sign-up button the nav has no room for */
+.demo-bar-text--short,
+.demo-bar-cta {
+  display: none;
+}
+
+.page-loading {
+  display: flex;
+  justify-content: center;
+  padding: 80px 0;
+}
+
 .app-main {
   flex: 1;
   width: 100%;
@@ -159,6 +171,34 @@
   .demo-badge,
   .nav-cta {
     display: none; /* the demo bar below says both */
+  }
+
+  .demo-bar-inner {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .demo-bar-text--long,
+  .demo-bar-link {
+    display: none;
+  }
+
+  .demo-bar-text--short,
+  .demo-bar-cta {
+    display: inline-flex;
+  }
+
+  .demo-bar-text--short {
+    display: inline;
+  }
+
+  .demo-bar-cta {
+    flex-shrink: 0;
+  }
+
+  .demo-bar-inner {
+    justify-content: space-between;
   }
 
   .app-nav-links {

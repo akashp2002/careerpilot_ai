@@ -10,6 +10,8 @@ and which moved up or down.
 """
 
 from app.agents.runner import graph_config
+from app.core.currency import preference_currency
+from app.core.matcher import meets_salary_requirement
 
 HISTORY_LIMIT = 120          # checkpoints read; a session writes ~6-14 per iteration
 PREFERENCE_FIELDS = ("role", "locations", "remote_ok", "prefer_remote", "salary_min", "seniority",
@@ -38,6 +40,28 @@ def _last_feedback(values: dict) -> dict | None:
         if entry.get("step") == "feedback":
             return {"message": entry.get("message") or "", "changed": entry.get("changed") or []}
     return None
+
+
+def pay_check(before: dict, after: dict) -> dict | None:
+    """What a new minimum pay did: how many of the jobs shown before it
+    removed, and how many of the jobs shown now it could check. A job that
+    doesn't list pay, or lists it in another currency, is kept (see
+    meets_salary_requirement)."""
+    preferences = after.get("preferences") or {}
+    if not preferences.get("salary_min"):
+        return None
+    currency = preferences.get("salary_currency") or preference_currency()
+    shown = after.get("ranked_jobs") or []
+    listed = [job for job in shown if job.get("salary_min") is not None or job.get("salary_max") is not None]
+    other_currency = sum(1 for job in listed if job.get("salary_currency") and job.get("salary_currency") != currency)
+    return {
+        "minimum": preferences["salary_min"],
+        "below_minimum": sum(1 for job in before.get("ranked_jobs") or []
+                             if not meets_salary_requirement(job, preferences)),
+        "meeting_minimum": len(listed) - other_currency,
+        "not_listing_pay": len(shown) - len(listed),
+        "other_currency": other_currency,
+    }
 
 
 def compare(before: dict, after: dict) -> dict:
@@ -73,6 +97,9 @@ def compare(before: dict, after: dict) -> dict:
         "removed": removed,
         "moved": moved,
         "unchanged": unchanged,
+        # A pay change often removes nothing (most postings don't list pay),
+        # so say what it checked
+        "pay": pay_check(before, after) if any(c["field"] == "salary_min" for c in preference_changes) else None,
     }
 
 

@@ -35,6 +35,15 @@ export default function ReviewPage() {
     if (result) sessionStorage.setItem(RESULT_STORAGE_KEY, JSON.stringify(result));
   }, [result]);
 
+  // The browser keeps navigation state through a reload, so drop it once
+  // read: after a refinement, a reload must show the newest result (saved
+  // above), not the one the page was opened with
+  useEffect(() => {
+    if ((location.state as { result?: unknown } | null)?.result) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.state, location.pathname, navigate]);
+
   const setResult = (data: JobSearchResponse) => {
     setResultState(data);
     sessionStorage.setItem(RESULT_STORAGE_KEY, JSON.stringify(data));
@@ -68,8 +77,9 @@ export default function ReviewPage() {
       setRefineOpen(false);
       setRefineText("");
       setNewVotes({});
-      queryClient.invalidateQueries({ queryKey: ["currentUser"] }); // a demo guest's searches left
     },
+    // A demo guest's searches left, whether a search ran or not
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["currentUser"] }),
   });
 
   // After a refinement or re-rank: what changed, from the search's checkpoint history
@@ -132,20 +142,27 @@ export default function ReviewPage() {
 
   const prefs = result.preferences as { role?: string; locations?: string[] };
   const searchedFor = [prefs.role, (prefs.locations ?? []).join(", ")].filter(Boolean).join(" · ");
+  const total = result.ranked_jobs.length;
   const tierCounts = result.ranked_jobs.reduce<Record<string, number>>((counts, job) => {
     const tier = job.match_tier ?? "weak";
     counts[tier] = (counts[tier] ?? 0) + 1;
     return counts;
   }, {});
+  const goodCount = (tierCounts.strong ?? 0) + (tierCounts.good ?? 0);
 
   return (
     <div className="review-page">
       <header className="review-header">
         <div className="review-heading">
           <span className="eyebrow">
-            {isPaused ? "Review results" : "Search complete"} · search round {result.iteration + 1}
+            {isPaused ? "Your results" : "Search complete"}
+            {result.iteration === 1 ? " · updated once" : result.iteration === 2 ? " · updated twice" : result.iteration > 2 ? ` · updated ${result.iteration} times` : ""}
           </span>
-          <h1>{result.ranked_jobs.length} matching roles found</h1>
+          <h1>
+            {goodCount > 0
+              ? `${goodCount} good ${goodCount === 1 ? "match" : "matches"} out of ${total} ${total === 1 ? "role" : "roles"}`
+              : `${total} ${total === 1 ? "role" : "roles"} ranked, none a close fit yet`}
+          </h1>
           {searchedFor && <p className="review-query">{searchedFor}</p>}
           <div className="tier-summary" aria-label="Matches by tier">
             {(["strong", "good", "stretch", "weak"] as const).map((tier) =>

@@ -162,6 +162,8 @@ export type SearchLogEntry =
       pages: number;
       rationale: string;
       probes: PlanProbe[];
+      /** A refinement: jobs from the last results that still fit, kept without searching again */
+      kept?: number;
     }
   | {
       step: "search";
@@ -171,6 +173,9 @@ export type SearchLogEntry =
       fetched: number;
       excluded: number;
       off_target: number;
+      /** Posted longer ago than max_age_days, so most likely filled (newer runs only) */
+      too_old?: number;
+      max_age_days?: number;
       new: number;
       new_by_source?: Record<string, number>;
     }
@@ -233,6 +238,15 @@ export interface ChangedJob {
   previous_tier?: MatchTier | null;
 }
 
+/** What a minimum pay did: jobs that don't list pay (or list it in another currency) are kept */
+export interface PayCheck {
+  minimum: number;
+  below_minimum: number;
+  meeting_minimum: number;
+  not_listing_pay: number;
+  other_currency: number;
+}
+
 export interface IterationComparison {
   from_iteration: number;
   to_iteration: number;
@@ -242,6 +256,8 @@ export interface IterationComparison {
   removed: ChangedJob[];
   moved: ChangedJob[];
   unchanged: number;
+  /** Set when the minimum pay changed */
+  pay?: PayCheck | null;
 }
 
 export interface IterationChanges {

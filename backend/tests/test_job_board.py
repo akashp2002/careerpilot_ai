@@ -83,6 +83,7 @@ async def test_adzuna_tool_maps_listings_through_mcp(monkeypatch):
     }]
     assert http.calls[0][1]["where"] == "Pune"
     assert http.calls[0][1]["results_per_page"] == 5
+    assert http.calls[0][1]["max_days_old"] == job_board_server.MAX_POSTING_AGE_DAYS  # only recent postings
 
 
 def test_clean_description_strips_html_and_entities():

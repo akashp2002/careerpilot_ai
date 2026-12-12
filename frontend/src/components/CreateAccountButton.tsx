@@ -1,19 +1,10 @@
 import { useNavigate } from "react-router";
-import { useAuth } from "../context/AuthContext";
 
-/** For a demo guest who has used up the demo: leave it and sign up. */
+/** For a demo guest: create an account, which keeps what they did in the demo. */
 export default function CreateAccountButton({ className = "" }: { className?: string }) {
-  const { logout } = useAuth();
   const navigate = useNavigate();
   return (
-    <button
-      type="button"
-      className={`btn btn-primary btn-sm ${className}`}
-      onClick={() => {
-        logout();
-        navigate("/login?mode=signup");
-      }}
-    >
+    <button type="button" className={`btn btn-primary btn-sm ${className}`} onClick={() => navigate("/login?mode=signup")}>
       Create free account
     </button>
   );

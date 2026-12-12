@@ -31,6 +31,17 @@ export async function startGuestSession(): Promise<AuthResponse> {
   return response.data;
 }
 
+export interface KeptDemo extends AuthResponse {
+  /** False when the demo only had the sample resume: the account then starts clean */
+  kept_resume: boolean;
+}
+
+/** A demo guest creating an account: the demo becomes the account, so nothing done with their own resume is lost */
+export async function keepDemoAsAccount(email: string, password: string): Promise<KeptDemo> {
+  const response = await apiClient.post<KeptDemo>("/api/auth/guest/keep", { email, password });
+  return response.data;
+}
+
 export interface GuestStatus {
   expires_at: string;
   searches_left: number;

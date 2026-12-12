@@ -18,10 +18,22 @@ function formatAmount(amount: number, currency: string | null): string {
   }
 }
 
-/** "₹8,00,000 – ₹10,00,000", "Up to $90,000", "From €40,000"; a 0 counts as not given. */
+/** Rupees in lakhs, how pay is quoted in India: 1,850,000 -> "18.5" */
+function lakhs(amount: number): string {
+  const value = amount / 100_000;
+  return String(value >= 10 ? Math.round(value) : Math.round(value * 10) / 10);
+}
+
+/** "₹8–10 LPA", "Up to $90,000", "From €40,000"; a 0 counts as not given. */
 function formatSalaryRange(min: number | null, max: number | null, currency: string | null): string | null {
   const low = min || null;
   const high = max || null;
+  if (currency === "INR") {
+    if (low && high) return lakhs(low) === lakhs(high) ? `₹${lakhs(low)} LPA` : `₹${lakhs(low)}–${lakhs(high)} LPA`;
+    if (high) return `Up to ₹${lakhs(high)} LPA`;
+    if (low) return `From ₹${lakhs(low)} LPA`;
+    return null;
+  }
   if (low && high) return `${formatAmount(low, currency)} – ${formatAmount(high, currency)}`;
   if (high) return `Up to ${formatAmount(high, currency)}`;
   if (low) return `From ${formatAmount(low, currency)}`;

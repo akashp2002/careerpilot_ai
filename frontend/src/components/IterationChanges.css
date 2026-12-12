@@ -68,3 +68,10 @@
   margin-top: 6px;
   margin-bottom: 0;
 }
+
+/* What a minimum pay removed, and what it couldn't check */
+.iteration-pay {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}

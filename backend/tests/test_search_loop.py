@@ -138,6 +138,30 @@ async def test_refining_where_to_search_plans_a_new_search(world):
     assert all("Mumbai" in job["company"] or job["source"] == "remoteok" for job in values["ranked_jobs"])
 
 
+async def test_adding_a_place_keeps_the_jobs_already_found(world):
+    seen, monkeypatch = world
+    monkeypatch.setattr(matching, "score_jobs", _ranker(lambda n: n))
+    monkeypatch.setattr(reflection, "MIN_STRONG_MATCHES", 3)
+    graph = builder.compile(checkpointer=MemorySaver())
+    config = {"configurable": {"thread_id": "t7"}}
+    first = await _run(graph, config, _initial())
+    analyzed_before = len(seen["analyzed"])
+
+    values = await _run(graph, config, Command(resume={
+        "approved": False, "message": "add Mumbai", "updated_preferences": {"locations": ["Pune", "Mumbai"]},
+    }))
+
+    old_ids = {j["id"] for j in first["ranked_jobs"]}
+    new_ids = {j["id"] for j in values["ranked_jobs"]}
+    assert old_ids < new_ids  # nothing dropped, Mumbai jobs added
+    assert any("Mumbai" in j["company"] for j in values["ranked_jobs"])
+    # the kept jobs weren't fetched or analyzed again
+    newly_analyzed = seen["analyzed"][analyzed_before:]
+    assert not set(newly_analyzed) & old_ids and len(newly_analyzed) == len(new_ids - old_ids)
+    plan_entry = next(e for e in values["search_log"] if e["step"] == "plan")
+    assert plan_entry["kept"] == len(old_ids)
+
+
 def test_salary_change_only_reranks():
     assert route_after_hitl({"user_feedback": {"approved": False, "updated_preferences": {"salary_min": 0}}}) == "matching_ranking"
     assert route_after_hitl({"user_feedback": {"approved": False, "updated_preferences": {"remote_ok": False}}}) == "planner"
@@ -205,3 +229,25 @@ async def test_rerank_with_ratings_reorders_without_a_new_search(world):
     assert comparison["feedback"] == {"message": "", "changed": ["your ratings"]}
     assert comparison["added"] == comparison["removed"] == comparison["preference_changes"] == []
     assert any(m["id"] == top and m["previous_rank"] == 1 for m in comparison["moved"])
+
+
+def test_a_pay_change_says_what_it_checked():
+    from app.agents.history import compare
+
+    hidden_already = {"id": "tiny", "salary_min": 200000, "salary_max": 300000, "salary_currency": "INR"}
+    jobs = [
+        {"id": "low", "salary_min": 500000, "salary_max": 900000, "salary_currency": "INR"},
+        {"id": "high", "salary_min": 1500000, "salary_max": 2500000, "salary_currency": "INR"},
+        {"id": "usd", "salary_min": 90000, "salary_max": 120000, "salary_currency": "USD"},
+        {"id": "unlisted"},
+    ]
+    prefs = {"role": "Data Engineer", "salary_currency": "INR"}
+    analyzed = [hidden_already, *jobs]
+    before = {"preferences": prefs | {"salary_min": 800000}, "analyzed_jobs": analyzed, "ranked_jobs": jobs}
+    after = {"preferences": prefs | {"salary_min": 1200000}, "analyzed_jobs": analyzed, "ranked_jobs": jobs[1:]}
+
+    # only "low" was on screen and is now under the minimum; "tiny" was hidden already
+    assert compare(before, after)["pay"] == {
+        "minimum": 1200000, "below_minimum": 1, "meeting_minimum": 1, "not_listing_pay": 1, "other_currency": 1,
+    }
+    assert compare(before, before)["pay"] is None  # pay didn't change

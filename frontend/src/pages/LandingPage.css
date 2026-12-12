@@ -226,23 +226,26 @@
   color: var(--text-muted);
 }
 
+/* A plain label, not a box: nothing in the example is clickable */
 .listing-fit {
   font-family: var(--font-sans);
   font-size: 13px;
-  font-weight: 500;
-  padding: 2px 6px;
-  border: 1px solid var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
   color: var(--ink);
 }
 
 .listing-row--lead .listing-fit {
-  background: var(--ink);
-  color: var(--paper);
+  color: var(--accent);
 }
 
 .listing-fit--muted {
-  border-color: var(--border-strong);
+  font-weight: 500;
   color: var(--text-muted);
+}
+
+.hero-listing {
+  cursor: default;
 }
 
 .listing-foot {
@@ -258,18 +261,17 @@
 
 .section-head {
   display: flex;
-  align-items: baseline;
-  gap: 18px;
+  flex-direction: column;
+  gap: 6px;
   padding-top: 14px;
   margin-bottom: 36px;
   border-top: 2px solid var(--ink);
 }
 
 .section-mark {
-  flex-shrink: 0;
-  white-space: nowrap;
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--accent);
 }
 
@@ -495,5 +497,51 @@
 
   .landing-footer {
     flex-direction: column;
+  }
+}
+
+/* Who built it, for recruiters */
+.hero-byline {
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-strong);
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+
+.hero-byline a {
+  font-weight: 600;
+}
+
+/* Back after a demo ran out */
+.demo-ended {
+  max-width: var(--content-width);
+  margin: 24px auto 0;
+  padding: 16px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-left: 3px solid var(--accent);
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+
+.demo-ended strong {
+  color: var(--ink);
+}
+
+.demo-ended-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .demo-ended {
+    margin: 16px 16px 0;
   }
 }

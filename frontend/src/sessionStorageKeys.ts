@@ -3,6 +3,10 @@
 export const SESSION_ID_KEY = "careerpilot_session_id";
 export const LAST_RESULT_KEY = "careerpilot_last_result";
 
+// Set when a demo guest's 24 hours ran out, so the home page can say so
+// instead of showing a sign-in form. Not search state: logout keeps it.
+export const DEMO_ENDED_KEY = "careerpilot_demo_ended";
+
 // Fired when the API rejects our token (expired or revoked).
 export const AUTH_EXPIRED_EVENT = "careerpilot:auth-expired";
 

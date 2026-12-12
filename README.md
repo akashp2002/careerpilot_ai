@@ -233,6 +233,9 @@ CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 # Optional: searches allowed to run at once (others wait in line); default 2
 MAX_CONCURRENT_SEARCH_RUNS=2
 
+# Optional: postings older than this many days are left out, as most are already filled; default 60
+MAX_POSTING_AGE_DAYS=60
+
 # Optional: company job index refresh (hours between syncs, default 24; "off" disables it)
 COMPANY_BOARD_SYNC_HOURS=24
 COMPANY_BOARD_SYNC=on

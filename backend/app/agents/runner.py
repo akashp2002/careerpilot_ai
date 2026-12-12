@@ -63,10 +63,14 @@ def describe_step(node: str, update: dict | None) -> str:
         probes = len(last.get("probes") or [])
         tested = f" after testing {probes} search{'es' if probes != 1 else ''}" if probes else ""
         verb = "Broadened the search" if node == "broaden" else "Planned the search"
-        return f"{verb}{tested}: {_join(last['terms'])} in {_join(last['locations'])}. Searching job boards..."
+        kept = last.get("kept") or 0
+        kept = f" Kept {kept} job{'s' if kept != 1 else ''} from your results that still fit." if kept else ""
+        return f"{verb}{tested}: {_join(last['terms'])} in {_join(last['locations'])}.{kept} Searching job boards..."
     if node == "job_search" and last.get("step") == "search":
         dropped = last.get("off_target", 0) + last.get("excluded", 0)
         note = f", skipped {dropped} off-target" if dropped else ""
+        if last.get("too_old"):
+            note += f", dropped {last['too_old']} posted over {last.get('max_age_days', 60)} days ago"
         sources = ", ".join(f"{count} from {SOURCE_NAMES.get(source, source)}"
                             for source, count in (last.get("new_by_source") or {}).items())
         sources = f" ({sources})" if sources else ""

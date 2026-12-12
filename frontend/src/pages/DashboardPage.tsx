@@ -1,9 +1,10 @@
-import { useState, useCallback } from "react";
-import { useNavigate } from "react-router";
+import { useState, useCallback, useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { uploadResume } from "../api/resumeApi";
 import { getProfileStatus } from "../api/profileApi";
 import { useSession } from "../context/SessionContext";
+import { useAuth } from "../context/AuthContext";
 import type { ProfileStatus } from "../api/profileApi";
 import type { JobSearchResponse } from "../api/types";
 import ProfileCheckCard from "../components/ProfileCheckCard";
@@ -20,8 +21,10 @@ function isResumeFile(file: File): boolean {
 
 export default function DashboardPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const { setSessionId } = useSession();
+  const { isGuest } = useAuth();
 
   // ── Profile status query ──
   const { data: profile, isLoading: profileLoading } = useQuery<ProfileStatus>({
@@ -33,6 +36,23 @@ export default function DashboardPage() {
   const [file, setFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [showUploader, setShowUploader] = useState(false);
+  const uploaderRef = useRef<HTMLDivElement>(null);
+
+  // "Use your own resume" in the demo bar: open the uploader, once per click
+  const wantsUpload = Boolean((location.state as { upload?: boolean } | null)?.upload);
+  const [uploadRequest, setUploadRequest] = useState<string | null>(null);
+  if (wantsUpload && uploadRequest !== location.key) {
+    setUploadRequest(location.key);
+    setShowUploader(true);
+  }
+  // ...and forget the request, so a reload doesn't open it again
+  useEffect(() => {
+    if (wantsUpload) navigate(location.pathname, { replace: true, state: null });
+  }, [wantsUpload, location.pathname, navigate]);
+
+  useEffect(() => {
+    if (showUploader) uploaderRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [showUploader]);
 
   const uploadMutation = useMutation({
     mutationFn: uploadResume,
@@ -142,22 +162,28 @@ export default function DashboardPage() {
                 className="btn btn-secondary btn-sm update-resume-btn"
                 onClick={() => setShowUploader((v) => !v)}
               >
-                {showUploader ? "Cancel" : "Update resume"}
+                {showUploader ? "Cancel" : isGuest ? "Use your own resume" : "Update resume"}
               </button>
             </div>
 
             {showUploader && (
-              <UploadSection
-                file={file}
-                setFile={setFile}
-                isDragging={isDragging}
-                setIsDragging={setIsDragging}
-                handleDrop={handleDrop}
-                handleUpload={handleUpload}
-                mutation={uploadMutation}
-                title="Update your resume"
-                subtitle="Upload a new PDF or Word file to refresh your profile."
-              />
+              <div ref={uploaderRef}>
+                <UploadSection
+                  file={file}
+                  setFile={setFile}
+                  isDragging={isDragging}
+                  setIsDragging={setIsDragging}
+                  handleDrop={handleDrop}
+                  handleUpload={handleUpload}
+                  mutation={uploadMutation}
+                  title={isGuest ? "Use your own resume" : "Update your resume"}
+                  subtitle={
+                    isGuest
+                      ? "Upload a PDF or Word file to search with it in the demo. It's private and deleted after 24 hours, unless you create an account."
+                      : "Upload a new PDF or Word file to refresh your profile."
+                  }
+                />
+              </div>
             )}
 
             {profile.check && (

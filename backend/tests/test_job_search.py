@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 import pytest
 
 from app.agents import job_search
@@ -55,7 +57,8 @@ async def test_runs_every_term_and_city_and_remoteok_once_per_term(monkeypatch):
     assert len(result["raw_listings"]) == 6
     assert result["search_log"][-1] | {} == {
         "step": "search", "round": 0, "calls": 6, "failed_calls": 0,
-        "fetched": 6, "excluded": 0, "off_target": 0, "new": 6, "new_by_source": {"adzuna": 4, "remoteok": 2},
+        "fetched": 6, "excluded": 0, "off_target": 0, "too_old": 0, "max_age_days": job_search.MAX_POSTING_AGE_DAYS,
+        "new": 6, "new_by_source": {"adzuna": 4, "remoteok": 2},
     }
 
 
@@ -240,3 +243,75 @@ async def test_remoteok_jobs_tied_to_another_country_are_off_target(monkeypatch)
     assert sorted(job["id"] for job in result["raw_listings"]) == ["r2", "r3"]
     assert result["search_log"][-1]["off_target"] == 1
 
+
+
+def _posted(days_ago):
+    return (datetime.now(timezone.utc) - timedelta(days=days_ago)).isoformat()
+
+
+def test_postings_past_the_age_limit_are_dropped_and_counted():
+    listings = [
+        {"title": "Backend Engineer", "source": "adzuna", "posted_at": _posted(3)},
+        {"title": "Backend Engineer", "source": "adzuna", "posted_at": _posted(400)},  # years-old, most likely filled
+        {"title": "Backend Engineer", "source": "company", "posted_at": None},  # no date: kept
+        {"title": "Backend Engineer", "source": "adzuna", "posted_at": "not a date"},  # unreadable: kept
+    ]
+    kept, excluded, off_target, too_old = job_search.filter_listings(listings, ["Backend Engineer"], [], max_age_days=60)
+
+    assert [job["posted_at"] for job in kept] == [listings[0]["posted_at"], None, "not a date"]
+    assert (excluded, off_target, too_old) == (0, 0, 1)
+
+
+def test_posting_age_reads_board_dates():
+    now = datetime(2026, 3, 1, tzinfo=timezone.utc)
+    assert job_search.posting_age_days("2026-02-01T10:00:00Z", now) == 27
+    assert job_search.posting_age_days("2026-02-27T00:00:00", now) == 2  # no timezone: taken as UTC
+    assert job_search.posting_age_days(None, now) is None
+
+
+def _job(job_id, title="Backend Engineer", location="Pune, Maharashtra", **extra):
+    return {"id": job_id, "title": title, "company": "Acme", "location": location, "description": "",
+            "posted_at": _posted(5), **extra}
+
+
+BEFORE = {"role": "Backend Engineer", "locations": ["Pune", "Bangalore"], "remote_ok": None}
+
+
+def _kept(jobs, now, exclude=(), order=None):
+    return [j["id"] for j in job_search.jobs_that_still_fit(jobs, BEFORE, now, list(exclude), order)]
+
+
+def test_adding_a_place_keeps_every_job():
+    jobs = [_job("pune"), _job("blr", location="Bangalore, Karnataka"), _job("chennai", location="Chennai")]
+    assert _kept(jobs, BEFORE | {"locations": ["Pune", "Bangalore", "Hyderabad"]}) == ["pune", "blr", "chennai"]
+
+
+def test_removing_a_place_drops_only_its_jobs():
+    jobs = [_job("pune"), _job("blr", location="Bengaluru, Karnataka"), _job("remote", location="Remote, India", remote=True)]
+    assert _kept(jobs, BEFORE | {"locations": ["Bangalore"]}) == ["blr", "remote"]  # Bengaluru is Bangalore
+
+
+def test_turning_remote_off_drops_remote_jobs():
+    jobs = [_job("pune"), _job("remote", location="Remote", remote=True), _job("anywhere", location="Remote, India")]
+    assert _kept(jobs, BEFORE | {"remote_ok": False}) == ["pune"]
+
+
+def test_skipped_words_avoided_industries_and_old_postings_drop_jobs():
+    jobs = [
+        _job("senior", title="Senior Backend Engineer"),
+        _job("fintech", description="A digital lending platform for small shops"),
+        _job("old", posted_at=_posted(400)),
+        _job("fine"),
+    ]
+    now = BEFORE | {"avoid_industries": ["fintech"]}
+    assert _kept(jobs, now, exclude=["senior"]) == ["fine"]
+
+
+def test_a_new_role_starts_over():
+    assert _kept([_job("pune")], BEFORE | {"role": "Data Analyst"}) == []
+
+
+def test_kept_jobs_follow_the_last_ranking_up_to_the_cap(monkeypatch):
+    monkeypatch.setattr(job_search, "MAX_KEPT_JOBS", 2)
+    jobs = [_job("c"), _job("a"), _job("b"), _job("unranked")]
+    assert _kept(jobs, BEFORE, order=["a", "b", "c"]) == ["a", "b"]

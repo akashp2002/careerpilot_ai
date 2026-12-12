@@ -24,6 +24,9 @@ def hitl_node(state: GraphState) -> dict:
 
     if not feedback.get("approved") and ("updated_preferences" in feedback or feedback.get("rerank")):
         changes = feedback.get("updated_preferences") or {}
+        # The settings before this change: a new search keeps the jobs
+        # already found that still fit (see jobs_that_still_fit)
+        update["user_feedback"] = {**feedback, "previous_preferences": state.get("preferences") or {}}
         update["preferences"] = {**state["preferences"], **changes}
         update["iteration"] = state.get("iteration", 0) + 1
         update["search_log"] = [{

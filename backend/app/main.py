@@ -40,7 +40,7 @@ from app.core.job_cache import close_cache
 from app.core.explanation_runs import ExplanationRuns
 from app.core.explanation_runs import cache_key as explanation_cache_key
 from app.core.explanation_runs import get_cached as get_cached_explanation
-from app.demo.guests import charge, guest_cleanup_loop
+from app.demo.guests import charge, check_allowance, guest_cleanup_loop
 from app.agents.history import iteration_changes
 from app.agents.run_store import RunStore, resume_interrupted
 from app.core.refine_tool import refine_with_tool
@@ -442,6 +442,7 @@ async def job_search_chat(
     far, so the answer to that question is read in context.
     """
     profile_row = await _require_profile(db, current_user)
+    check_allowance(current_user, "search")  # before the model call; counted once a search starts
     try:
         intent = await interpret_new_search(
             payload.message,
@@ -494,9 +495,13 @@ async def resume_job_search(
     resume_payload: dict = {"approved": payload.approved}
     reply = None
     updates: dict = {}
-    if not payload.approved and (payload.rerank or payload.message or payload.updated_preferences):
-        await charge(db, current_user, "search")  # refining or re-ranking runs the graph again
+    # Refining or re-ranking runs the graph again, which counts as a search,
+    # but only once it starts: a question back or a failure costs nothing
+    runs_again = not payload.approved and bool(payload.rerank or payload.message or payload.updated_preferences)
+    if runs_again:
+        check_allowance(current_user, "search")
     if not payload.approved and payload.rerank and not payload.message:
+        await charge(db, current_user, "search")
         _start_run(payload.session_id, Command(resume={"approved": False, "rerank": True}))
         return {"session_id": payload.session_id, "reply": "Re-ranking with your ratings."}
 
@@ -532,6 +537,8 @@ async def resume_job_search(
         )
         resume_payload["updated_preferences"] = updates
 
+    if runs_again:
+        await charge(db, current_user, "search")
     _start_run(payload.session_id, Command(resume=resume_payload))
     return {"session_id": payload.session_id, "reply": reply}
 

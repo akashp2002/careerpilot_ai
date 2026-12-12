@@ -1,4 +1,4 @@
-import type { IterationComparison } from "../api/types";
+import type { IterationComparison, PayCheck } from "../api/types";
 import "./IterationChanges.css";
 
 const FIELD_LABELS: Record<string, string> = {
@@ -24,6 +24,25 @@ function formatValue(value: unknown, currency: string): string {
   return String(value);
 }
 
+/** What a minimum pay did, since it often removes nothing: most postings don't list pay */
+function payNote(pay: PayCheck, currency: string): string {
+  const minimum = formatValue(pay.minimum, currency);
+  const jobs = (n: number) => `${n} job${n === 1 ? "" : "s"}`;
+  if (pay.below_minimum === 0 && pay.meeting_minimum === 0) return "None of these jobs list pay, so none could be removed.";
+  const parts = [
+    pay.below_minimum
+      ? `Removed ${jobs(pay.below_minimum)} whose pay tops out below ${minimum}.`
+      : pay.meeting_minimum === 1
+        ? `The 1 job that lists pay goes up to ${minimum} or more, so none were removed.`
+        : `All ${pay.meeting_minimum} jobs that list pay go up to ${minimum} or more, so none were removed.`,
+  ];
+  if (pay.not_listing_pay) {
+    parts.push(`${jobs(pay.not_listing_pay)} ${pay.not_listing_pay === 1 ? "doesn't" : "don't"} list pay, so ${pay.not_listing_pay === 1 ? "it stays" : "they stay"}.`);
+  }
+  if (pay.other_currency) parts.push(`${jobs(pay.other_currency)} paid in another currency stay too.`);
+  return parts.join(" ");
+}
+
 interface Props {
   comparison: IterationComparison;
   currency: string;
@@ -41,9 +60,7 @@ export default function IterationChanges({ comparison, currency }: Props) {
 
   return (
     <section className="iteration-changes" aria-label="What changed since your last review">
-      <p className="eyebrow">
-        What changed · round {comparison.from_iteration + 1} → {comparison.to_iteration + 1}
-      </p>
+      <p className="eyebrow">What your last change did</p>
 
       {feedback && (
         <p className="iteration-feedback">
@@ -61,6 +78,8 @@ export default function IterationChanges({ comparison, currency }: Props) {
           ))}
         </ul>
       )}
+
+      {comparison.pay && <p className="iteration-pay">{payNote(comparison.pay, currency)}</p>}
 
       <p className="iteration-summary">{summary.length ? summary.join(" · ") : "The same jobs, in the same order."}</p>
 

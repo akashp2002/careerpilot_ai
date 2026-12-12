@@ -12,8 +12,10 @@ export default function AuthPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const { login, register, startDemo, isAuthenticated } = useAuth();
+  const { login, register, startDemo, keepDemo, isAuthenticated, isGuest } = useAuth();
   const navigate = useNavigate();
+  // A demo guest signing up keeps the demo: it becomes their account
+  const keepingDemo = isGuest && !isLogin;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -22,6 +24,8 @@ export default function AuthPage() {
     try {
       if (isLogin) {
         await login(email, password);
+      } else if (isGuest) {
+        await keepDemo(email, password);
       } else {
         await register(email, password);
       }
@@ -44,7 +48,7 @@ export default function AuthPage() {
     }
   };
 
-  if (isAuthenticated && !busy) return <Navigate to="/" replace />;
+  if (isAuthenticated && !isGuest && !busy) return <Navigate to="/" replace />;
 
   return (
     <div className="auth-page-container">
@@ -57,7 +61,11 @@ export default function AuthPage() {
         <div className="auth-header">
           <h1 className="auth-title">{isLogin ? "Sign in to CareerPilot" : "Create your account"}</h1>
           <p className="auth-subtitle">
-            {isLogin ? "Welcome back! Please sign in." : "Create an account to get started."}
+            {isLogin
+              ? "Welcome back! Please sign in."
+              : keepingDemo
+                ? "Your demo becomes your account: a resume you uploaded stays, with your searches and ratings."
+                : "Create an account to get started."}
           </p>
         </div>
 
@@ -104,9 +112,15 @@ export default function AuthPage() {
           <span>or</span>
         </div>
 
-        <button type="button" className="btn btn-secondary btn-lg auth-demo" onClick={handleDemo} disabled={busy}>
-          Try the live demo, no sign-up
-        </button>
+        {isGuest ? (
+          <Link to="/" className="btn btn-secondary btn-lg auth-demo">
+            Back to the demo
+          </Link>
+        ) : (
+          <button type="button" className="btn btn-secondary btn-lg auth-demo" onClick={handleDemo} disabled={busy}>
+            Try the live demo, no sign-up
+          </button>
+        )}
 
         <div className="auth-footer">
           {isLogin ? "Don't have an account? " : "Already have an account? "}

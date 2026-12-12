@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../../context/AuthContext";
 import { LAST_RESULT_KEY } from "../../sessionStorageKeys";
@@ -23,10 +23,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
     navigate(wasGuest ? "/" : "/login");
   };
 
-  const createAccount = () => {
-    logout();
-    navigate("/login?mode=signup");
-  };
+  // Signing up keeps the demo: it becomes the account
+  const createAccount = () => navigate("/login?mode=signup");
+
+  // A guest can upload their own resume in the demo itself
+  const openUploader = () => navigate("/", { state: { upload: true } });
 
   return (
     <div className="app-shell">
@@ -72,18 +73,35 @@ export default function AppShell({ children }: { children: ReactNode }) {
       {guest && (
         <div className="demo-bar" role="note">
           <div className="demo-bar-inner">
-            <span>
+            <span className="demo-bar-text demo-bar-text--long">
               <strong>You're using the live demo</strong> with a sample resume. Searches run on real job boards
               and AI models: {guest.searches_left} of {guest.limits.search} searches left.
             </span>
-            <button type="button" className="demo-bar-link" onClick={createAccount}>
+            <span className="demo-bar-text demo-bar-text--short">
+              <strong>Demo</strong> · {guest.searches_left} of {guest.limits.search} searches left
+            </span>
+            <button type="button" className="demo-bar-link" onClick={openUploader}>
               Use your own resume →
+            </button>
+            <button type="button" className="btn btn-primary btn-sm demo-bar-cta" onClick={createAccount}>
+              Sign up free
             </button>
           </div>
         </div>
       )}
 
-      <main className="app-main">{children}</main>
+      <main className="app-main">
+        <Suspense fallback={<PageLoading />}>{children}</Suspense>
+      </main>
+    </div>
+  );
+}
+
+/** While a page's code downloads (pages load on first use) */
+function PageLoading() {
+  return (
+    <div className="page-loading" role="status" aria-label="Loading">
+      <span className="spinner" />
     </div>
   );
 }
