@@ -1,7 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../../context/AuthContext";
-import { LAST_RESULT_KEY } from "../../sessionStorageKeys";
 import Logo from "./Logo";
 import "./AppShell.css";
 
@@ -15,7 +14,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const guest = user?.guest ?? null;
   const { pathname } = useLocation();
-  const hasResults = pathname === "/review" || Boolean(sessionStorage.getItem(LAST_RESULT_KEY));
 
   const signOut = () => {
     const wasGuest = Boolean(guest);
@@ -42,11 +40,18 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <NavLink to="/" end className="app-nav-link">
               Search
             </NavLink>
-            {hasResults && (
-              <NavLink to="/review" className="app-nav-link">
-                Results
-              </NavLink>
-            )}
+            {/* Results belong to a search, so they're under My searches too */}
+            <NavLink
+              to="/searches"
+              className={({ isActive }) => `app-nav-link ${isActive || pathname === "/review" ? "active" : ""}`}
+            >
+              <span className="nav-long">My searches</span>
+              <span className="nav-short">History</span>
+            </NavLink>
+            <NavLink to="/saved" className="app-nav-link">
+              <span className="nav-long">Saved jobs</span>
+              <span className="nav-short">Saved</span>
+            </NavLink>
           </nav>
 
           <div className="app-nav-right">
@@ -67,7 +72,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 </NavLink>
               )
             )}
-            <button type="button" className="btn btn-ghost btn-sm sign-out-btn" onClick={signOut}>
+            <button type="button" className={`btn btn-ghost btn-sm sign-out-btn ${guest ? "" : "sign-out-btn--account"}`} onClick={signOut}>
               {guest ? "Leave demo" : "Sign out"}
             </button>
           </div>

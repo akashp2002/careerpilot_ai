@@ -6,6 +6,10 @@
   overflow-wrap: anywhere;
 }
 
+.account-sign-out {
+  margin-top: 16px;
+}
+
 .account-delete {
   margin-top: 32px;
   padding-top: 24px;

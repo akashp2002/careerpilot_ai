@@ -1,0 +1,114 @@
+import { test, expect, type Page } from '@playwright/test';
+
+// The server's answers are made up here: a real search would need the job
+// boards and AI models, and signing in for real counts towards the sign-up limit.
+const SESSION = 'u1:first';
+
+const job = (id: string, title: string, postedDaysAgo: number) => ({
+  id, title, company: 'Northwind', location: 'Pune', redirect_url: 'https://example.com/job', source: 'adzuna',
+  required_skills: ['Python'], preferred_skills: [], seniority_level: null, min_experience_years: null,
+  employment_type: null, key_responsibilities: [], salary_min: 800000, salary_max: 1400000, salary_currency: 'INR',
+  posted_at: new Date(Date.now() - postedDaysAgo * 86_400_000).toISOString(), remote: false,
+  match_score: 80, match_tier: 'good', score_breakdown: { matched_skills: ['Python'], missing_skills: [], data_completeness: 100 },
+});
+
+async function signedInWithASearch(page: Page) {
+  const jobs = [job('j1', 'Backend Engineer', 3), job('j2', 'Python Developer', 75)];
+  const now = new Date().toISOString();
+  let searches = [
+    { session_id: SESSION, status: 'awaiting_review', updated_at: now, role: 'Backend Engineer', locations: ['Pune', 'Remote'], good: 2, total: 2 },
+    { session_id: 'u1:cut-off', status: 'failed', updated_at: now, role: 'Data Analyst', locations: [], good: null, total: null },
+  ];
+  let saved: { id: number; job: object; saved_at: string; applied_at: string | null }[] = [];
+
+  const token = ['e30', Buffer.from(JSON.stringify({ sub: 'u1', exp: 4102444800 })).toString('base64url'), 'x'].join('.');
+  await page.addInitScript((value) => localStorage.setItem('token', value), token);
+
+  await page.route(/\/api\//, async (route) => {
+    const request = route.request();
+    const path = decodeURIComponent(new URL(request.url()).pathname);
+    if (path.startsWith('/src/')) return route.continue(); // the app's own source files, from the dev server
+    const headers = {
+      'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*',
+    };
+    const answer = (body: unknown, status = 200) => route.fulfill({ status, headers, json: body });
+    const method = request.method();
+
+    if (method === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (path === '/api/auth/me') return answer({ id: 'u1', email: 'someone@example.com', is_guest: false, guest: null });
+    if (path === '/api/searches') return answer(searches);
+    if (path === `/api/searches/${SESSION}/ratings`) return answer({ j2: -1 });
+    if (path === `/api/jobs/sessions/${SESSION}/events`) {
+      const result = { session_id: SESSION, status: 'awaiting_review', ranked_jobs: jobs, explanations: {},
+        preferences: { role: 'Backend Engineer', locations: ['Pune', 'Remote'] }, iteration: 0, search_log: [] };
+      return route.fulfill({ headers, contentType: 'text/event-stream', body: `data: ${JSON.stringify({ type: 'complete', result })}\n\n` });
+    }
+    if (path.startsWith('/api/searches/') && method === 'DELETE') {
+      searches = searches.filter((s) => !path.endsWith(s.session_id));
+      return route.fulfill({ status: 204, headers });
+    }
+    if (path === '/api/saved-jobs' && method === 'GET') return answer(saved);
+    if (path === '/api/saved-jobs') {
+      const added = { id: saved.length + 1, job: jobs.find((j) => j.id === request.postDataJSON().job_id)!, saved_at: now, applied_at: null };
+      saved = [added, ...saved];
+      return answer(added);
+    }
+    if (path.startsWith('/api/saved-jobs/')) {
+      const row = saved.find((s) => path.endsWith(`/${s.id}`))!;
+      if (method === 'DELETE') {
+        saved = saved.filter((s) => s !== row);
+        return route.fulfill({ status: 204, headers });
+      }
+      row.applied_at = request.postDataJSON().applied ? now : null;
+      return answer(row);
+    }
+    return answer({ detail: 'Not found' }, 404);
+  });
+}
+
+test.beforeEach(async ({ page }) => signedInWithASearch(page));
+
+test('an earlier search opens with its ratings, and a job saved from it can be marked applied', async ({ page }) => {
+  await page.goto('/searches');
+  await expect(page.getByText('2 good matches out of 2 roles')).toBeVisible();
+  await expect(page.getByText("Didn't finish")).toBeVisible();
+
+  await page.getByRole('link', { name: 'Backend Engineer' }).click();
+  await expect(page.locator('h1')).toHaveText('2 good matches out of 2 roles');
+  const second = page.locator('.job-card').nth(1);
+  await expect(second.getByRole('button', { name: 'Not a good match' })).toHaveAttribute('aria-pressed', 'true');
+  await second.getByRole('button', { name: 'Save' }).click();
+  await expect(second.getByRole('button', { name: 'Saved' })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('link', { name: 'Saved jobs' }).click();
+  await expect(page.getByRole('heading', { name: 'To apply · 1' })).toBeVisible();
+  await expect(page.getByText('it may be filled')).toBeVisible(); // posted 75 days ago
+  await page.getByRole('button', { name: 'Mark as applied' }).click();
+  await expect(page.getByRole('heading', { name: 'Applied · 1' })).toBeVisible();
+  await expect(page.getByText('Applied today')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Remove Python Developer' }).click();
+  await expect(page.getByText('Nothing saved yet')).toBeVisible();
+});
+
+test('deleting a search asks first', async ({ page }) => {
+  await page.goto('/searches');
+  await page.getByRole('button', { name: 'Delete the search for Backend Engineer' }).click();
+  await page.getByRole('button', { name: 'Keep it' }).click();
+  await expect(page.getByRole('link', { name: 'Backend Engineer' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Delete the search for Backend Engineer' }).click();
+  await page.getByRole('button', { name: 'Yes, delete' }).click();
+  await expect(page.getByRole('link', { name: 'Backend Engineer' })).toHaveCount(0);
+  await expect(page.getByText("Didn't finish")).toBeVisible();
+});
+
+test('the menu fits a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/saved');
+  await expect(page.getByRole('link', { name: 'History' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Account' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  const wrapped = await page.locator('.app-nav-link').evaluateAll((links) => links.map((l) => (l as HTMLElement).innerText.includes('\n')));
+  expect(wrapped).not.toContain(true);
+});

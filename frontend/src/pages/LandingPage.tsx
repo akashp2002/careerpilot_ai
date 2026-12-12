@@ -138,7 +138,7 @@ export default function LandingPage() {
         {accountDeleted && (
           <div className="demo-ended" role="status">
             <p>
-              <strong>Your account has been deleted,</strong> along with your resume, searches and ratings.
+              <strong>Your account has been deleted,</strong> along with your resume, searches, saved jobs and ratings.
             </p>
           </div>
         )}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigate } from "react-router";
+import { Navigate, useNavigate } from "react-router";
 import { deleteAccount } from "../api/authApi";
 import { searchErrorMessage } from "../api/jobsApi";
 import { useAuth } from "../context/AuthContext";
@@ -8,6 +8,7 @@ import "./AccountPage.css";
 
 export default function AccountPage() {
   const { user, isGuest, logout } = useAuth();
+  const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -40,11 +41,21 @@ export default function AccountPage() {
     <div className="account-page">
       <h1>Your account</h1>
       {user?.email && <p className="subtitle">Signed in as {user.email}</p>}
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm account-sign-out"
+        onClick={() => {
+          logout();
+          navigate("/login");
+        }}
+      >
+        Sign out
+      </button>
 
       <section className="account-delete" aria-labelledby="delete-heading">
         <h2 id="delete-heading">Delete your account</h2>
         <p>
-          This permanently deletes your account, your resume, your searches and your ratings. It can't be undone.
+          This permanently deletes your account, your resume, your searches, your saved jobs and your ratings. It can't be undone.
           Match explanations are kept in a temporary cache for up to 7 days before they expire.
         </p>
 

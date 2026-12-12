@@ -120,9 +120,24 @@ class SearchRun(Base):
     __tablename__ = "search_runs"
 
     session_id = Column(String(100), primary_key=True)
-    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    summary = Column(JSON)  # {role, locations, good, total}, for the list of past searches
     status = Column(String(20), nullable=False, index=True)  # running, awaiting_review, completed, failed
     resume_count = Column(Integer, nullable=False, default=0)
     started_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
+
+class SavedJob(Base):
+    """A job a user kept, as it was when they saved it: it outlives both the
+    search it came from and the posting."""
+    __tablename__ = "saved_jobs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    job_id = Column(String(200), nullable=False)
+    job = Column(JSON, nullable=False)
+    saved_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    applied_at = Column(DateTime)
+
+    __table_args__ = (UniqueConstraint("user_id", "job_id", name="uq_saved_jobs_job"),)

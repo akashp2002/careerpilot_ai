@@ -1,6 +1,14 @@
 import { Suspense } from "react";
 import { Routes, Route } from "react-router";
-import { AccountPage, AuthPage, DashboardPage, ReviewPage } from "./pages/lazyPages";
+import {
+  AccountPage,
+  AuthPage,
+  DashboardPage,
+  OpenSearchPage,
+  ReviewPage,
+  SavedJobsPage,
+  SearchesPage,
+} from "./pages/lazyPages";
 import LandingPage from "./pages/LandingPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AppShell from "./components/layout/AppShell";
@@ -35,6 +43,30 @@ export default function App() {
           element={
             <AppShell>
               <ReviewPage />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/searches"
+          element={
+            <AppShell>
+              <SearchesPage />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/searches/:sessionId"
+          element={
+            <AppShell>
+              <OpenSearchPage />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/saved"
+          element={
+            <AppShell>
+              <SavedJobsPage />
             </AppShell>
           }
         />

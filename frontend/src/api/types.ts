@@ -129,6 +129,8 @@ export interface RankedJob {
   /** Missing on results saved before tiers existed */
   match_tier?: MatchTier;
   score_breakdown: ScoreBreakdown;
+  /** The thumbs up or down given before, on a search opened again */
+  your_vote?: MatchVerdict;
 }
 
 export interface JobSearchRequest {

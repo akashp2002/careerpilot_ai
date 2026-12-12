@@ -8,6 +8,9 @@ type PageModule = { default: ComponentType };
 const loadDashboard = () => import("./DashboardPage");
 const loadReview = () => import("./ReviewPage");
 const loadAuth = () => import("./AuthPage");
+const loadSearches = () => import("./SearchesPage");
+const loadOpenSearch = () => import("./OpenSearchPage");
+const loadSavedJobs = () => import("./SavedJobsPage");
 const loadAccount = () => import("./AccountPage");
 
 /** A deploy replaces the page files, so a tab opened before it can ask for one
@@ -35,6 +38,9 @@ function lazyPage(name: string, load: () => Promise<PageModule>) {
 export const DashboardPage = lazyPage("dashboard", loadDashboard);
 export const ReviewPage = lazyPage("review", loadReview);
 export const AuthPage = lazyPage("auth", loadAuth);
+export const SearchesPage = lazyPage("searches", loadSearches);
+export const OpenSearchPage = lazyPage("open-search", loadOpenSearch);
+export const SavedJobsPage = lazyPage("saved-jobs", loadSavedJobs);
 export const AccountPage = lazyPage("account", loadAccount);
 
 /** Fetches the other pages in the background once the landing page is up, so

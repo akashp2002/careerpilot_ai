@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { uploadResume } from "../api/resumeApi";
 import { getProfileStatus } from "../api/profileApi";
@@ -7,6 +7,7 @@ import { useSession } from "../context/SessionContext";
 import { useAuth } from "../context/AuthContext";
 import type { ProfileStatus } from "../api/profileApi";
 import type { JobSearchResponse } from "../api/types";
+import { listSearches } from "../api/libraryApi";
 import ProfileCheckCard from "../components/ProfileCheckCard";
 import SearchChat from "../components/SearchChat";
 import "./DashboardPage.css";
@@ -31,6 +32,10 @@ export default function DashboardPage() {
     queryKey: ["profileStatus"],
     queryFn: getProfileStatus,
   });
+
+  // ── The search to carry on with ──
+  const { data: searches } = useQuery({ queryKey: ["searches"], queryFn: listSearches });
+  const lastSearch = searches?.find((s) => s.status !== "failed");
 
   // ── Upload state ──
   const [file, setFile] = useState<File | null>(null);
@@ -198,12 +203,20 @@ export default function DashboardPage() {
                 Describe what you want in plain words. The agent plans the search, reads every posting and
                 ranks the jobs against your resume.
               </p>
+              {lastSearch && (
+                <Link to={`/searches/${encodeURIComponent(lastSearch.session_id)}`} className="last-search">
+                  {lastSearch.status === "running" ? "See your running search" : "Continue your last search"}
+                  {lastSearch.role ? `: ${lastSearch.role}` : ""} →
+                </Link>
+              )}
             </div>
             <SearchChat
               skills={profile.skills ?? []}
               onSessionStarted={(id) => {
                 setSessionId(id);
                 queryClient.invalidateQueries({ queryKey: ["currentUser"] });
+                // It shows its own progress here, so the list is only marked out of date
+                queryClient.invalidateQueries({ queryKey: ["searches"], refetchType: "none" });
               }}
               onComplete={handleSearchComplete}
             />

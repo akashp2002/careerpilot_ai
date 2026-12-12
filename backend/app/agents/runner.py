@@ -124,6 +124,19 @@ async def build_session_result(graph, session_id: str) -> dict | None:
     }
 
 
+def summarize(result: dict | None) -> dict | None:
+    """What the list of past searches shows about one."""
+    if not result:
+        return None
+    preferences, jobs = result.get("preferences") or {}, result.get("ranked_jobs") or []
+    return {
+        "role": preferences.get("role"),
+        "locations": preferences.get("locations") or [],
+        "good": sum(1 for job in jobs if job.get("match_tier") in ("strong", "good")),
+        "total": len(jobs),
+    }
+
+
 @dataclass
 class SearchRun:
     session_id: str
@@ -177,14 +190,18 @@ class SearchRunner:
         run.task = asyncio.create_task(self._execute(run, graph_input, resumed), name=f"search:{session_id}")
         return run
 
-    async def _record(self, session_id: str, status: str, resumed: bool = False) -> None:
+    async def _record(self, session_id: str, status: str, resumed: bool = False,
+                      summary: dict | None = None) -> None:
         if self._store is not None:
-            await self._store.record(session_id, status, resumed=resumed)
+            await self._store.record(session_id, status, resumed=resumed, summary=summary)
 
     async def _execute(self, run: SearchRun, graph_input: Any, resumed: bool = False) -> None:
         config = graph_config(run.session_id)
         try:
-            await self._record(run.session_id, "running", resumed=resumed)
+            # A new search is listed by what was asked for until it has results
+            asked = graph_input.get("preferences") if isinstance(graph_input, dict) else None
+            await self._record(run.session_id, "running", resumed=resumed, summary={
+                "role": asked.get("role"), "locations": asked.get("locations") or []} if asked else None)
             if self._slots.locked():
                 run.publish({"type": "progress", "node": "queued", "message": "Waiting for a free search slot..."})
 
@@ -198,7 +215,8 @@ class SearchRunner:
                         run.publish({"type": "progress", "node": node_name, "message": message})
 
                 result = await build_session_result(self._graph, run.session_id)
-            await self._record(run.session_id, (result or {}).get("status") or "failed")
+            await self._record(run.session_id, (result or {}).get("status") or "failed",
+                               summary=summarize(result))
             run.publish({"type": "complete", "result": result})
 
         except asyncio.CancelledError:
@@ -259,8 +277,14 @@ class SearchRunner:
     async def stop_user(self, user_id: str) -> int:
         """Stops a user's searches and forgets their results (their account is
         being deleted). Returns how many were running."""
-        mine = [sid for sid in self._runs if sid.startswith(f"{user_id}:")]
-        runs = [self._runs.pop(sid) for sid in mine]
+        return await self._stop([sid for sid in self._runs if sid.startswith(f"{user_id}:")])
+
+    async def stop(self, session_id: str) -> int:
+        """Stops one search and forgets its result (it is being deleted)."""
+        return await self._stop([session_id] if session_id in self._runs else [])
+
+    async def _stop(self, session_ids: list[str]) -> int:
+        runs = [self._runs.pop(sid) for sid in session_ids]
         tasks = [run.task for run in runs if run.task and not run.done]
         for task in tasks:
             task.cancel()

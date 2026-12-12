@@ -32,6 +32,7 @@ from app.agents.graph import build_graph
 from app.agents.runner import RunInProgressError, SearchRunner, graph_config
 from app.agents.state import GraphState
 from app.api.auth import router as auth_router
+from app.api.library import router as library_router
 from app.core.currency import preference_currency
 from app.core.logging_config import configure_logging
 from app.core.database import AsyncSessionLocal, get_db
@@ -126,6 +127,7 @@ app = FastAPI(title="CareerPilot AI", lifespan=lifespan)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.include_router(auth_router)
+app.include_router(library_router)
 
 app.add_middleware(
     CORSMiddleware,

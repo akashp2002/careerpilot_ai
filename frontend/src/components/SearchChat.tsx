@@ -56,6 +56,15 @@ export default function SearchChat({ skills, onSessionStarted, onComplete }: Sea
   const { user } = useAuth();
   const nextId = useRef(1);
   const listRef = useRef<HTMLDivElement>(null);
+  // Someone who went to another page finds the results in their searches:
+  // don't pull them away when the search finishes
+  const onPage = useRef(true);
+  useEffect(() => {
+    onPage.current = true;
+    return () => {
+      onPage.current = false;
+    };
+  }, []);
 
   // A clock for the "so far" under a running search
   useEffect(() => {
@@ -107,7 +116,7 @@ export default function SearchChat({ skills, onSessionStarted, onComplete }: Sea
         update(thinkingId, (m) => ({ ...m, steps: [...(m.steps ?? []), progress.message] }))
       );
       update(thinkingId, (m) => ({ ...m, running: false }));
-      onComplete(result);
+      if (onPage.current) onComplete(result);
     } catch (error) {
       update(thinkingId, (m) => ({ ...m, running: false }));
       add({

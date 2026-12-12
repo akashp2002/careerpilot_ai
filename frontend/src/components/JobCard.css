@@ -210,6 +210,12 @@
   color: var(--paper);
 }
 
+.feedback-btn--saved {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-dim);
+}
+
 .feedback-btn--up:hover,
 .feedback-btn--down:hover {
   color: #fff;

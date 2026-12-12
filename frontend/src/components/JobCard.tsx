@@ -3,42 +3,8 @@ import { rateMatch } from "../api/jobsApi";
 import type { MatchTier as Tier, MatchVerdict, RankedJob } from "../api/types";
 import MatchExplanation from "./MatchExplanation";
 import MatchTier from "./MatchTier";
+import { formatSalaryRange, postedAgo } from "../lib/jobText";
 import "./JobCard.css";
-
-function formatAmount(amount: number, currency: string | null): string {
-  if (!currency) return Math.round(amount).toLocaleString();
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 0,
-    }).format(amount);
-  } catch {
-    return `${currency} ${Math.round(amount).toLocaleString()}`;
-  }
-}
-
-/** Rupees in lakhs, how pay is quoted in India: 1,850,000 -> "18.5" */
-function lakhs(amount: number): string {
-  const value = amount / 100_000;
-  return String(value >= 10 ? Math.round(value) : Math.round(value * 10) / 10);
-}
-
-/** "₹8–10 LPA", "Up to $90,000", "From €40,000"; a 0 counts as not given. */
-function formatSalaryRange(min: number | null, max: number | null, currency: string | null): string | null {
-  const low = min || null;
-  const high = max || null;
-  if (currency === "INR") {
-    if (low && high) return lakhs(low) === lakhs(high) ? `₹${lakhs(low)} LPA` : `₹${lakhs(low)}–${lakhs(high)} LPA`;
-    if (high) return `Up to ₹${lakhs(high)} LPA`;
-    if (low) return `From ₹${lakhs(low)} LPA`;
-    return null;
-  }
-  if (low && high) return `${formatAmount(low, currency)} – ${formatAmount(high, currency)}`;
-  if (high) return `Up to ${formatAmount(high, currency)}`;
-  if (low) return `From ${formatAmount(low, currency)}`;
-  return null;
-}
 
 interface JobCardProps {
   job: RankedJob;
@@ -50,10 +16,14 @@ interface JobCardProps {
   rank?: number;
   /** Told the vote that was saved (and the one it replaced) */
   onVote?: (jobId: string, verdict: MatchVerdict, previous: MatchVerdict) => void;
+  saved?: boolean;
+  /** Saves the job, or takes it off the saved list */
+  onToggleSave?: (jobId: string) => Promise<unknown>;
 }
 
-/** The vote this job was last ranked with, so it shows after a reload */
+/** The vote given before: as saved, or as the job was last ranked with */
 function savedVerdict(job: RankedJob): MatchVerdict {
+  if (job.your_vote !== undefined) return job.your_vote; // 0: taken back since
   const reason = job.score_breakdown.your_feedback?.reason;
   if (reason === "You liked this job") return 1;
   if (reason === "You passed on this job") return -1;
@@ -65,23 +35,6 @@ function tierOf(job: RankedJob): Tier {
   if (job.match_tier) return job.match_tier;
   const score = job.match_score;
   return score >= 80 ? "strong" : score >= 60 ? "good" : score >= 40 ? "stretch" : "weak";
-}
-
-/** "Posted 3 days ago", when the source gave a date */
-function postedAgo(postedAt?: string | null): string | null {
-  if (!postedAt) return null;
-  const time = Date.parse(postedAt);
-  if (Number.isNaN(time)) return null;
-  const days = Math.floor((Date.now() - time) / 86_400_000);
-  if (days < 1) return "Posted today";
-  if (days === 1) return "Posted yesterday";
-  if (days < 30) return `Posted ${days} days ago`;
-  if (days < 365) {
-    const months = Math.floor(days / 30);
-    return `Posted ${months} month${months === 1 ? "" : "s"} ago`;
-  }
-  const years = Math.floor(days / 365);
-  return `Posted over ${years} year${years === 1 ? "" : "s"} ago`;
 }
 
 /** "3–5 yrs · Full-time": what the posting asks for, when it says. */
@@ -102,10 +55,11 @@ const SOURCE_LABELS: Record<string, string> = {
   remoteok: "RemoteOK",
 };
 
-export default function JobCard({ job, sessionId, change, rank, onVote }: JobCardProps) {
+export default function JobCard({ job, sessionId, change, rank, onVote, saved = false, onToggleSave }: JobCardProps) {
   const { score_breakdown } = job;
   const [verdict, setVerdict] = useState<MatchVerdict>(() => savedVerdict(job));
   const [feedbackError, setFeedbackError] = useState(false);
+  const [saving, setSaving] = useState(false);
   const salary = formatSalaryRange(job.salary_min, job.salary_max, job.salary_currency);
   const requirements = [requirementSummary(job), postedAgo(job.posted_at)].filter(Boolean).join(" · ");
 
@@ -121,6 +75,19 @@ export default function JobCard({ job, sessionId, change, rank, onVote }: JobCar
     } catch {
       setVerdict(previous);
       setFeedbackError(true);
+    }
+  }
+
+  async function toggleSave() {
+    if (!onToggleSave) return;
+    setSaving(true);
+    setFeedbackError(false);
+    try {
+      await onToggleSave(job.id);
+    } catch {
+      setFeedbackError(true);
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -220,6 +187,18 @@ export default function JobCard({ job, sessionId, change, rank, onVote }: JobCar
                 <span className="feedback-label">Not for me</span>
               </button>
             </span>
+          )}
+          {onToggleSave && (
+            <button
+              type="button"
+              className={`feedback-btn ${saved ? "feedback-btn--saved" : ""}`}
+              aria-pressed={saved}
+              disabled={saving}
+              title={saved ? "Take it off your saved jobs" : "Keep it in your saved jobs"}
+              onClick={toggleSave}
+            >
+              {saved ? "✓ Saved" : "Save"}
+            </button>
           )}
           <a href={job.redirect_url} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm view-link">
             View posting ↗

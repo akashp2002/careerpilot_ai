@@ -1,0 +1,129 @@
+/* My searches and Saved jobs: plain ruled lists */
+.library-page {
+  max-width: 860px;
+}
+
+.library-opening {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 0;
+}
+
+.library-empty {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--ink);
+  color: var(--text-secondary);
+}
+
+.library-empty .btn {
+  margin-top: 16px;
+}
+
+.library-heading {
+  margin-top: 36px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
+.library-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--ink);
+}
+
+.page-header + .library-list {
+  margin-top: 28px;
+}
+
+.library-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.library-item-main {
+  min-width: 0;
+}
+
+.library-item h2,
+.library-item h3 {
+  font-size: 20px;
+}
+
+.library-item h2 a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 4px;
+}
+
+.library-item h2 a:hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
+.library-item-where {
+  margin-top: 4px;
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+
+.library-item-meta {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.library-item-meta--good span {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.library-item-note {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--warning);
+}
+
+.library-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.library-confirm {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.library-delete-btn {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--paper);
+}
+
+@media (max-width: 720px) {
+  .library-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .library-item-actions {
+    justify-content: flex-start;
+  }
+
+  /* Alone on its line, its text lines up with the rest */
+  .library-item-actions .btn-ghost:first-child {
+    margin-left: -14px;
+  }
+}

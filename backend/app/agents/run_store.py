@@ -31,15 +31,16 @@ DB_TIMEOUT_SECONDS = 5
 
 
 class RunStore:
-    async def record(self, session_id: str, status: str, resumed: bool = False) -> None:
-        """Saves a run's status. A failure is logged, never raised: the search
-        itself doesn't depend on it."""
+    async def record(self, session_id: str, status: str, resumed: bool = False,
+                     summary: dict | None = None) -> None:
+        """Saves a run's status, and its summary when given. A failure is
+        logged, never raised: the search itself doesn't depend on it."""
         try:
-            await asyncio.wait_for(self._record(session_id, status, resumed), DB_TIMEOUT_SECONDS)
+            await asyncio.wait_for(self._record(session_id, status, resumed, summary), DB_TIMEOUT_SECONDS)
         except Exception as e:
             logger.warning("Couldn't record run status for %s: %r", session_id, e)
 
-    async def _record(self, session_id: str, status: str, resumed: bool) -> None:
+    async def _record(self, session_id: str, status: str, resumed: bool, summary: dict | None) -> None:
         from app.core.database import AsyncSessionLocal
         from app.models.db_models import SearchRun
 
@@ -51,10 +52,12 @@ class RunStore:
             row = await session.get(SearchRun, session_id)
             if row is None:
                 session.add(SearchRun(session_id=session_id, user_id=user_id, status=status, resume_count=0,
-                                      started_at=now, updated_at=now))
+                                      summary=summary, started_at=now, updated_at=now))
             else:
                 row.status = status
                 row.updated_at = now
+                if summary is not None:
+                    row.summary = summary
                 if resumed:
                     row.resume_count += 1
                 elif status == RUNNING:

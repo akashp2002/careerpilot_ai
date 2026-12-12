@@ -132,6 +132,17 @@
   display: none;
 }
 
+.nav-short {
+  display: none;
+}
+
+/* The badge is the first to go when the menu needs the room */
+@media (max-width: 1000px) {
+  .demo-badge {
+    display: none;
+  }
+}
+
 .page-loading {
   display: flex;
   flex-direction: column;
@@ -154,6 +165,14 @@
     gap: 16px;
   }
 
+  .nav-long {
+    display: none;
+  }
+
+  .nav-short {
+    display: inline;
+  }
+
   .brand-name {
     display: none;
   }
@@ -171,9 +190,9 @@
 }
 
 @media (max-width: 480px) {
-  .demo-badge,
-  .nav-cta {
-    display: none; /* the demo bar below says both */
+  .nav-cta, /* the demo bar below has it */
+  .sign-out-btn--account { /* also on the account page */
+    display: none;
   }
 
   .demo-bar-inner {

@@ -5,7 +5,7 @@ import pytest
 from langgraph.types import Command
 
 from app.agents.state import replace
-from app.agents.runner import RunInProgressError, SearchRunner
+from app.agents.runner import RunInProgressError, SearchRunner, summarize
 
 
 def _paused_snapshot():
@@ -204,10 +204,12 @@ async def test_shutdown_cancels_active_runs():
 class FakeStore:
     def __init__(self, to_resume=()):
         self.records = []
+        self.summaries = []
         self._to_resume = list(to_resume)
 
-    async def record(self, session_id, status, resumed=False):
+    async def record(self, session_id, status, resumed=False, summary=None):
         self.records.append((session_id, status, resumed))
+        self.summaries.append(summary)
 
     async def to_resume(self):
         return self._to_resume
@@ -222,6 +224,31 @@ async def test_run_status_is_recorded():
     failing = SearchRunner(FakeGraph(fail=True), store=store)
     await failing.start("u1:b", {}).task
     assert store.records[-1] == ("u1:b", "failed", False)
+
+
+async def test_a_search_is_listed_by_what_was_asked_then_by_what_it_found():
+    store = FakeStore()
+    runner = SearchRunner(FakeGraph(), store=store)
+    await runner.start("u1:a", {"preferences": {"role": "Data Engineer", "locations": ["Pune"]}}).task
+    assert store.summaries[0] == {"role": "Data Engineer", "locations": ["Pune"]}
+    assert set(store.summaries[-1]) == {"role", "locations", "good", "total"}
+
+
+def test_a_summary_counts_the_good_matches():
+    jobs = [{"match_tier": t} for t in ("strong", "good", "stretch", "weak")]
+    result = {"preferences": {"role": "Data Engineer", "locations": ["Pune"]}, "ranked_jobs": jobs}
+    assert summarize(result) == {"role": "Data Engineer", "locations": ["Pune"], "good": 2, "total": 4}
+    assert summarize(None) is None
+
+
+async def test_stopping_one_search_leaves_the_others():
+    runner = SearchRunner(FakeGraph(gate=asyncio.Event()))
+    runner.start("u1:a", {})
+    runner.start("u1:b", {})
+    await asyncio.sleep(0)
+    assert await runner.stop("u1:a") == 1 and await runner.stop("u1:missing") == 0
+    assert not runner.is_running("u1:a") and runner.is_running("u1:b")
+    await runner.shutdown()
 
 
 async def test_a_restart_leaves_the_run_resumable_and_tells_the_client_to_reconnect():

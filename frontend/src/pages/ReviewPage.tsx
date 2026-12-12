@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { followJobSearch, getIterationChanges, isLimitError, resumeJobSearch, searchErrorMessage } from "../api/jobsApi";
 import { useSession } from "../context/SessionContext";
@@ -7,6 +7,7 @@ import { useAuth } from "../context/AuthContext";
 import CreateAccountButton from "../components/CreateAccountButton";
 import JobCard from "../components/JobCard";
 import SearchTrace from "../components/SearchTrace";
+import { useSavedJobs } from "../hooks/useSavedJobs";
 import IterationChanges from "../components/IterationChanges";
 import type { JobResumeRequest, JobSearchResponse, MatchVerdict } from "../api/types";
 import { LAST_RESULT_KEY as RESULT_STORAGE_KEY } from "../sessionStorageKeys";
@@ -20,6 +21,8 @@ export default function ReviewPage() {
   const { sessionId } = useSession();
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const { saved, save, unsave } = useSavedJobs();
+  const savedIds = new Map(saved.map((s) => [s.job.id, s.id]));
 
   const [result, setResultState] = useState<JobSearchResponse | undefined>(() => {
     const fromRouter = (location.state as { result: JobSearchResponse })?.result;
@@ -98,7 +101,7 @@ export default function ReviewPage() {
   if (!result) {
     return (
       <div className="review-page">
-        <p>No active search. <a href="/">Start a new search</a>.</p>
+        <p>No results open. <Link to="/searches">See my searches</Link> or <Link to="/">start a new one</Link>.</p>
       </div>
     );
   }
@@ -121,6 +124,11 @@ export default function ReviewPage() {
     if (!sessionId) return;
     setAssistantReply(null);
     mutation.mutate({ session_id: sessionId, approved: false, rerank: true });
+  };
+
+  const handleToggleSave = (jobId: string) => {
+    const savedId = savedIds.get(jobId);
+    return savedId != null ? unsave(savedId) : save(result.session_id, jobId);
   };
 
   const handleVote = (jobId: string, verdict: MatchVerdict, previous: MatchVerdict) => {
@@ -286,6 +294,8 @@ export default function ReviewPage() {
                 sessionId={sessionId}
                 change={jobChanges.get(job.id)}
                 onVote={isPaused ? handleVote : undefined}
+                saved={savedIds.has(job.id)}
+                onToggleSave={handleToggleSave}
               />
             ))}
           </div>

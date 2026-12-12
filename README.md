@@ -147,6 +147,11 @@ flowchart LR
 - What a guest can spend is counted with one conditional `UPDATE` (no double spending under concurrent requests): searches and refinements, explanations not yet cached, and uploads per guest, plus daily caps across all guests, all set by environment variables (`GUEST_SEARCH_LIMIT`, `GUEST_DAILY_SEARCHES`, ...)
 - Guests, their profile, ratings, run records and search checkpoints are deleted after 24 hours by an hourly job; their login expires at the same time
 
+### Search history and saved jobs
+
+- "My searches" lists earlier searches with what they found; opening one shows its results and ratings as they were left, and it can be refined further. A search still running keeps going when the page is closed and can be picked up from the list
+- Jobs can be saved from any results and marked as applied. A saved job is a copy taken on the server, so it outlives the search and the posting
+
 ### Explainable review
 
 - Job-description analysis checked against the posting, measured on a labelled evaluation set (see Testing)
@@ -395,7 +400,7 @@ Required GitHub repository secrets for deployment:
 | `POST` | `/api/auth/guest` | Start a private demo account with a sample resume (24 hours) |
 | `GET` | `/api/auth/me` | The signed-in user; for a guest, what's left of the demo allowance |
 | `POST` | `/api/auth/guest/keep` | Turn the demo into an account, keeping an uploaded resume |
-| `POST` | `/api/auth/delete-account` | Delete the account with its resume, searches and ratings (needs the password) |
+| `POST` | `/api/auth/delete-account` | Delete the account with its resume, searches, saved jobs and ratings (needs the password) |
 | `GET` | `/api/profile/status` | Read the current candidate profile summary |
 | `POST` | `/api/resume/upload` | Parse and verify a PDF or Word resume |
 | `POST` | `/api/jobs/chat` | Start a search from a request in plain language, or get a follow-up question |
@@ -405,6 +410,11 @@ Required GitHub repository secrets for deployment:
 | `GET` | `/api/jobs/sessions/{session_id}/events` | Server-sent events: progress, then the result (safe to reconnect) |
 | `GET` | `/api/jobs/sessions/{session_id}/jobs/{job_id}/explanation` | Server-sent events: one job's verified strengths, gaps and verdict, then the whole explanation (cached) |
 | `POST` | `/api/jobs/feedback` | Thumbs up or down on a ranked job; shapes this user's later rankings |
+| `GET` | `/api/searches` | The user's searches, the last used first |
+| `GET` | `/api/searches/{session_id}/ratings` | The thumbs up and down given in a search |
+| `DELETE` | `/api/searches/{session_id}` | Delete a search and its results |
+| `GET`, `POST` | `/api/saved-jobs` | List saved jobs, or save one from a search's results |
+| `PATCH`, `DELETE` | `/api/saved-jobs/{id}` | Mark a saved job as applied (or undo it), or remove it |
 | `GET` | `/health` | Service health check |
 
 ## Engineering highlights
