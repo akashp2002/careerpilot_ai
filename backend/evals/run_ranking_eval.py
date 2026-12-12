@@ -21,8 +21,14 @@ results of app.ranking.fit_weights.
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
+
+# The app's modules want these when they load; nothing here uses them
+os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://unused:unused@localhost/unused")
+os.environ.setdefault("GROQ_API_KEY", "unused")
+os.environ.setdefault("GEMINI_API_KEY", "unused")
 
 from app.core.matcher import score_jobs
 from app.ranking.fit_weights import evaluate_orders, load_pairs, ndcg_at
