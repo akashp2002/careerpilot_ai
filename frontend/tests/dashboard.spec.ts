@@ -1,12 +1,11 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Dashboard & Job Search', () => {
-  const timestamp = Date.now();
-  const testEmail = `dash_user_${timestamp}@example.com`;
   const testPassword = 'SecurePassword123!';
 
   test.beforeEach(async ({ page }) => {
     // Register a new user for each test to ensure a clean state
+    const testEmail = `dash_user_${crypto.randomUUID()}@example.com`;
     await page.goto('/login');
     await page.click('button:has-text("Sign up")');
     await page.fill('input[type="email"]', testEmail);

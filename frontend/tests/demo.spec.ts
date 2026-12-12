@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
 
+// The API allows 10 demo starts an hour from one address, and CI runs this file
+// in three browsers (with retries), so the tests start as few demos as they can.
 test.describe('Live demo', () => {
-  test('a visitor can try the app without an account', async ({ page }) => {
+  test('a visitor can try the app, open the resume uploader and leave', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Try the live demo' }).first().click();
 
@@ -10,21 +12,19 @@ test.describe('Live demo', () => {
     await expect(page.locator('.profile-info h2')).toContainText('sample candidate');
     await expect(page.locator('.demo-bar')).toContainText("You're using the live demo");
     await expect(page.getByRole('textbox', { name: "Describe the job you're looking for" })).toBeVisible();
-  });
 
-  test('a guest can use their own resume without leaving the demo', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Try the live demo' }).first().click();
-    await expect(page.locator('.demo-badge')).toBeVisible();
-
+    // Using their own resume doesn't mean leaving the demo
     await page.getByRole('button', { name: 'Use your own resume →' }).click();
     await expect(page.getByRole('heading', { name: 'Use your own resume' })).toBeVisible();
-    await expect(page.locator('.demo-badge')).toBeVisible(); // still in the demo
+    await expect(page.locator('.demo-badge')).toBeVisible();
+
+    await page.click('.sign-out-btn');
+    await expect(page.locator('h1')).toHaveText('Find jobs that actually fit your resume.');
   });
 
   test('creating an account from the demo keeps the visitor signed in', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Try the live demo' }).first().click();
+    await page.goto('/login');
+    await page.getByRole('button', { name: 'Try the live demo, no sign-up' }).click();
     await expect(page.locator('.demo-badge')).toBeVisible();
 
     await page.getByRole('button', { name: 'Create free account' }).first().click();
@@ -51,14 +51,5 @@ test.describe('Live demo', () => {
     await expect(page.locator('.demo-ended')).toContainText('Your demo has ended');
     await page.getByRole('button', { name: 'Dismiss' }).click();
     await expect(page.locator('.demo-ended')).toHaveCount(0);
-  });
-
-  test('leaving the demo returns to the landing page', async ({ page }) => {
-    await page.goto('/login');
-    await page.getByRole('button', { name: 'Try the live demo, no sign-up' }).click();
-    await expect(page.locator('.demo-badge')).toBeVisible();
-
-    await page.click('.sign-out-btn');
-    await expect(page.locator('h1')).toHaveText('Find jobs that actually fit your resume.');
   });
 });
