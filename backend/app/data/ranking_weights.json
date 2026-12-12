@@ -52,7 +52,7 @@
  },
  "tiers": {
   "strong": 0.941,
-  "good": 0.871,
+  "good": 0.77,
   "stretch": 0.661,
   "balanced_accuracy": 0.628
  },

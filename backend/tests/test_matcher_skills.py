@@ -227,6 +227,29 @@ def _vote(job, verdict):
     return {"job_id": job["id"], "session_id": "u:s", "verdict": verdict, "job": job_snapshot(job)}
 
 
+def _loose_tiers(monkeypatch):
+    """Cut-offs so low that anything is a strong match unless a rule stops it."""
+    monkeypatch.setattr(matcher, "_weights", {**matcher.DEFAULT_WEIGHTS,
+                                              "tiers": {"strong": 0.12, "good": 0.11, "stretch": 0.1}})
+
+
+def test_a_posting_with_no_skills_or_duties_is_never_a_good_match(fake_model, monkeypatch):
+    _loose_tiers(monkeypatch)
+    jobs = [_job("vague", "Backend Engineer", "Bangalore", []),
+            _job("duties", "Backend Engineer", "Bangalore", [], key_responsibilities=["Build payment APIs"])]
+    tiers = {j["id"]: j["match_tier"] for j in matcher.score_jobs(PROFILE, jobs, PREFERENCES)}
+    assert tiers == {"vague": "stretch", "duties": "strong"}
+
+
+def test_a_job_far_above_their_level_is_never_a_good_match(fake_model, monkeypatch):
+    _loose_tiers(monkeypatch)
+    fresher = {**PROFILE, "experience": []}
+    jobs = [_job("lead", "Backend Engineer", "Bangalore", ["Python"], seniority_level="lead"),
+            _job("entry", "Backend Engineer", "Bangalore", ["Python"], seniority_level="entry")]
+    tiers = {j["id"]: j["match_tier"] for j in matcher.score_jobs(fresher, jobs, PREFERENCES)}
+    assert tiers == {"lead": "stretch", "entry": "strong"}
+
+
 def test_votes_move_the_voted_job_and_ones_like_it(fake_model):
     liked = _job("liked", "Backend Engineer", "Bangalore", ["Python", "Django", "PostgreSQL"],
                  key_responsibilities=["Build payment APIs in Python"])

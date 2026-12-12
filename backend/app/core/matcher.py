@@ -24,9 +24,10 @@ thumbs-up/down feedback (python -m app.ranking.fit_weights); recency is a
 small fixed tie-breaker. The score maps to a tier: strong, good, stretch or
 weak.
 
-A job built on a language the candidate doesn't know (app/core/stacks.py)
-loses points after that and is never shown as a good or strong match, however
-well the rest fits.
+Some jobs are never shown as a good or strong match, however well the rest
+fits (see `cannot_be_good`): ones built on a language the candidate doesn't
+know (app/core/stacks.py), far above their level, or whose posting says too
+little to tell. The first and last also lose points.
 
 The user's own thumbs up/down then move jobs: one they passed on drops to
 the bottom, and jobs resembling ones they liked (or passed on) move up (or
@@ -77,6 +78,10 @@ RECENCY_WEIGHT = 0.04
 # they know but don't mainly use. The graded pairs hold too few such jobs to fit
 # it, so it was chosen on those pairs and a real search (evals/ranking)
 OTHER_STACK_PENALTY = 0.25
+# Taken off a posting that lists no skills and no duties. Its title and city can
+# fit perfectly while nothing shows that the work does
+NO_DETAILS_PENALTY = 0.03
+SENIORITY_GAP = 0.3  # a seniority signal under this: the job is far above their level
 
 FEATURES = ["skills", "preferred", "detail", "profile", "title", "experience", "seniority",
             "employment", "location", "completeness"]
@@ -469,6 +474,7 @@ def raw_signals(candidate: Candidate, jobs: list[dict], emb: Embeddings) -> list
             "title_sim": title_sim,
             "title_exact": title_exact,
             "stack": stack_fit(job, candidate.stacks),
+            "no_details": not requirements,
             "experience": experience_fit(candidate.years, job.get("min_experience_years"),
                                          job.get("max_experience_years"), title, job.get("description_length", 0)),
             "seniority": seniority_fit(job.get("seniority_level") or seniority_from_title(title), candidate.years),
@@ -503,9 +509,15 @@ def linear_score(features: dict, model: dict) -> float:
     return min(1.0, max(0.0, total))
 
 
-def stack_penalty(stack: float | None) -> float:
-    """What a job loses for a main language that isn't the candidate's; see `stack_fit`."""
-    return 0.0 if stack is None else OTHER_STACK_PENALTY * (1 - stack)
+def penalty(raw: dict) -> float:
+    """What a job loses for another main language (see `stack_fit`) or for saying too little."""
+    stack = raw["stack"]
+    return ((0.0 if stack is None else OTHER_STACK_PENALTY * (1 - stack))
+            + (NO_DETAILS_PENALTY if raw["no_details"] else 0.0))
+
+
+def cannot_be_good(raw: dict) -> bool:
+    return raw["stack"] == 0 or raw["no_details"] or raw["seniority"] < SENIORITY_GAP
 
 
 # Shown scores are mapped so each tier starts at the same number whatever
@@ -641,9 +653,8 @@ def score_jobs(candidate_profile: dict, analyzed_jobs: list[dict], preferences: 
     adjustments = personal_adjustments([s["job"] for s in scored], votes or [], emb)
     for item, (change, reason) in zip(scored, adjustments):
         recency_change = RECENCY_WEIGHT * (item["raw"]["recency"] - NEUTRAL)
-        stack = item["raw"]["stack"]
-        item["score"] = min(1.0, max(0.0, item["score"] + recency_change + change - stack_penalty(stack)))
-        if stack == 0:
+        item["score"] = min(1.0, max(0.0, item["score"] + recency_change + change - penalty(item["raw"])))
+        if cannot_be_good(item["raw"]):
             item["score"] = min(item["score"], weights["tiers"]["good"] - 0.001)
         item["personal"] = (change, reason)
     # A job the user passed on goes to the bottom, whatever it scored
@@ -653,7 +664,7 @@ def score_jobs(candidate_profile: dict, analyzed_jobs: list[dict], preferences: 
     for item in scored:
         job, raw, features, score = item["job"], item["raw"], item["features"], item["score"]
         tier = tier_for(score, weights["tiers"])
-        seniority_gap = features["seniority"] < 0.3
+        seniority_gap = features["seniority"] < SENIORITY_GAP
         ranked.append({
             **job,
             "match_score": round(display_score(score, weights["tiers"]), 1),

@@ -1,0 +1,1149 @@
+{
+ "about": "All 39 results of a second real search (2026-12-12, the sample resume, 'Backend roles in Bangalore or remote'), with the full analysis of each posting, in the order the ranker gave them then. The grades (0-3, as in labels.json) were given by an AI assistant from the analysis and haven't been reviewed by a person. The cut-off for a good match and the handling of postings with no details were chosen on this search and the graded pairs, so use it to spot a drop, not to judge how good the ranking is.",
+ "preferences": {
+  "role": "Backend Engineer",
+  "locations": [
+   "Bangalore"
+  ],
+  "remote_ok": true,
+  "seniority": "mid"
+ },
+ "jobs": [
+  {
+   "id": "adzuna-5968301914",
+   "title": "Senior Backend Engineer",
+   "company": "Evnek Technologies Pvt Ltd",
+   "location": "Kenchanahalli, Bangalore",
+   "remote": false,
+   "required_skills": [
+    "Node.js",
+    "Python",
+    "Go",
+    "REST API integrations",
+    "Microservices",
+    "relational databases"
+   ],
+   "preferred_skills": [],
+   "seniority_level": "senior",
+   "min_experience_years": 5,
+   "max_experience_years": 7,
+   "employment_type": null,
+   "key_responsibilities": [
+    "develop backend services",
+    "own technical solutions",
+    "integrate APIs",
+    "build microservices",
+    "maintain databases"
+   ],
+   "description_length": 500,
+   "days_old": 24,
+   "grade": 2
+  },
+  {
+   "id": "adzuna-5939121627",
+   "title": "Backend Engineer (Django)",
+   "company": "Cutshort Lightning",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "Django",
+    "Database design",
+    "Observability",
+    "Code quality",
+    "API design"
+   ],
+   "preferred_skills": [],
+   "seniority_level": "mid",
+   "min_experience_years": 2,
+   "max_experience_years": 8,
+   "employment_type": "full-time",
+   "key_responsibilities": [
+    "Architect and build backend services",
+    "Integrate with external systems",
+    "Ensure observability and reliability",
+    "Write clean, scalable code",
+    "Implement comprehensive test coverage"
+   ],
+   "description_length": 500,
+   "days_old": 49,
+   "grade": 3
+  },
+  {
+   "id": "adzuna-5942152693",
+   "title": "Backend Developer (Microservices)",
+   "company": "ElectReps Private Limited",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "Microservices"
+   ],
+   "preferred_skills": [],
+   "seniority_level": "entry",
+   "min_experience_years": 0,
+   "max_experience_years": 1,
+   "employment_type": "full-time",
+   "key_responsibilities": [
+    "Build scalable backend services",
+    "Develop high-performance APIs",
+    "Collaborate with cross-functional teams"
+   ],
+   "description_length": 498,
+   "days_old": 46,
+   "grade": 1
+  },
+  {
+   "id": "adzuna-5936831267",
+   "title": "Senior Backend Engineer",
+   "company": "Karya",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [],
+   "preferred_skills": [],
+   "seniority_level": "senior",
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [],
+   "description_length": 500,
+   "days_old": 51,
+   "grade": 1
+  },
+  {
+   "id": "adzuna-5925676195",
+   "title": "Backend Developer",
+   "company": "Annalect",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "AWS cloud",
+    "backend web application development"
+   ],
+   "preferred_skills": [],
+   "seniority_level": "mid",
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [
+    "Develop new features and functions",
+    "Work in in-house development team",
+    "Support existing applications"
+   ],
+   "description_length": 500,
+   "days_old": 59,
+   "grade": 2
+  },
+  {
+   "id": "adzuna-5947942319",
+   "title": "Python Developer",
+   "company": "VY SYSTEMS PRIVATE LIMITED",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "Python",
+    "SQL",
+    "Databases",
+    "REST APIs",
+    "Backend development"
+   ],
+   "preferred_skills": [],
+   "seniority_level": "entry",
+   "min_experience_years": 0,
+   "max_experience_years": null,
+   "employment_type": "full-time",
+   "key_responsibilities": [
+    "Develop and maintain backend applications",
+    "Write and optimize SQL queries",
+    "Debug and troubleshoot issues"
+   ],
+   "description_length": 500,
+   "days_old": 41,
+   "grade": 2
+  },
+  {
+   "id": "adzuna-5989604640",
+   "title": "Backend Developer",
+   "company": "RockED",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [],
+   "preferred_skills": [
+    "Gamification",
+    "Real-time analytics"
+   ],
+   "seniority_level": "mid",
+   "min_experience_years": 2,
+   "max_experience_years": 9,
+   "employment_type": null,
+   "key_responsibilities": [
+    "Develop backend services",
+    "Support employee lifecycle features",
+    "Integrate microlearning content",
+    "Implement real-time feedback",
+    "Collaborate with cross-functional teams"
+   ],
+   "description_length": 500,
+   "days_old": 7,
+   "grade": 2
+  },
+  {
+   "id": "adzuna-5997847286",
+   "title": "Backend Engineer",
+   "company": "Cutshort Lightning",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "API design",
+    "Database design",
+    "Data pipelines"
+   ],
+   "preferred_skills": [],
+   "seniority_level": null,
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [
+    "Design and implement core backend services",
+    "Ensure system scalability and reliability",
+    "Provide full observability",
+    "Maintain high SLA",
+    "Debug and resolve issues"
+   ],
+   "description_length": 500,
+   "days_old": 1,
+   "grade": 2
+  },
+  {
+   "id": "adzuna-5981957129",
+   "title": "Backend Engineer",
+   "company": "Neysa",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [],
+   "preferred_skills": [],
+   "seniority_level": null,
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [],
+   "description_length": 500,
+   "days_old": 13,
+   "grade": 1
+  },
+  {
+   "id": "adzuna-5980913539",
+   "title": "Backend Engineer",
+   "company": "SPAN",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [],
+   "preferred_skills": [],
+   "seniority_level": null,
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [],
+   "description_length": 500,
+   "days_old": 14,
+   "grade": 1
+  },
+  {
+   "id": "ashby-zapier-b942f43e-6684-47f5-8caf-36af4cbfa7e8",
+   "title": "Sr. Backend Engineer",
+   "company": "Zapier",
+   "location": "India",
+   "remote": true,
+   "required_skills": [
+    "TypeScript",
+    "Node.js",
+    "Python",
+    "Kubernetes",
+    "Helm",
+    "Argo CD",
+    "GitLab CI",
+    "Terraform",
+    "Vault",
+    "Grafana Cloud",
+    "OpsLevel",
+    "OpenTelemetry"
+   ],
+   "preferred_skills": [
+    "Internal Developer Platforms",
+    "developer experience"
+   ],
+   "seniority_level": "senior",
+   "min_experience_years": 8,
+   "max_experience_years": null,
+   "employment_type": "full-time",
+   "key_responsibilities": [
+    "Build and run production backend systems",
+    "Own end-to-end platform features",
+    "Debug complex systems",
+    "Improve reliability",
+    "On-call incident response"
+   ],
+   "description_length": 3000,
+   "days_old": 9,
+   "grade": 1
+  },
+  {
+   "id": "adzuna-5970905811",
+   "title": "Senior Backend Engineer - NodeJS",
+   "company": "Renesas Electronics",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "Node.js",
+    "Fastify",
+    "Python",
+    "REST APIs",
+    "Microservices",
+    "Backend services"
+   ],
+   "preferred_skills": [
+    "Cross-functional collaboration",
+    "Data flow management"
+   ],
+   "seniority_level": "senior",
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [
+    "Design and develop RESTful APIs",
+    "Implement microservices architecture",
+    "Maintain backend reliability",
+    "Ensure performance of backend systems",
+    "Collaborate with cross-functional teams"
+   ],
+   "description_length": 500,
+   "days_old": 22,
+   "grade": 1
+  },
+  {
+   "id": "adzuna-5949494153",
+   "title": "Senior Backend Engineer",
+   "company": "SAIGroup",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "Cloud-native",
+    "AI model integration"
+   ],
+   "preferred_skills": [],
+   "seniority_level": "senior",
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": "full-time",
+   "key_responsibilities": [
+    "Design and build backend services",
+    "Operate cloud-native AI platform",
+    "Ensure reliability and scalability"
+   ],
+   "description_length": 500,
+   "days_old": 40,
+   "grade": 1
+  },
+  {
+   "id": "adzuna-5987986482",
+   "title": "Backend Developer",
+   "company": "MindBridge",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "Node.js",
+    "TypeScript",
+    "GraphQL federation",
+    "Amazon EKS",
+    "Aurora MySQL",
+    "PostgreSQL",
+    "DynamoDB",
+    "Redis",
+    "Elasticache",
+    "Couchbase"
+   ],
+   "preferred_skills": [],
+   "seniority_level": "mid",
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [
+    "Build and operate backend services",
+    "Work with microservices architecture",
+    "Implement GraphQL federation",
+    "Manage data storage and caching",
+    "Operate on AWS EKS"
+   ],
+   "description_length": 500,
+   "days_old": 8,
+   "grade": 1
+  },
+  {
+   "id": "adzuna-5925630125",
+   "title": "Backend Engineer",
+   "company": "Hello Edge",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "Node.js/TypeScript",
+    "GraphQL federation",
+    "Amazon EKS",
+    "Aurora MySQL",
+    "PostgreSQL",
+    "DynamoDB",
+    "Redis",
+    "Elasticache",
+    "Couchbase"
+   ],
+   "preferred_skills": [],
+   "seniority_level": "mid",
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [
+    "Build and operate microservices",
+    "Operate billing, subscriptions, catalog, RBAC, proxy control plane",
+    "Develop Analytics/Quota services"
+   ],
+   "description_length": 500,
+   "days_old": 59,
+   "grade": 1
+  },
+  {
+   "id": "adzuna-5982295794",
+   "title": "Senior Backend Engineer",
+   "company": "ZOCAAI Technologies Private Limited",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "AI-powered tools",
+    "scalable systems",
+    "high performing systems",
+    "cross-functional collaboration",
+    "backend architecture"
+   ],
+   "preferred_skills": [],
+   "seniority_level": "senior",
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [
+    "design backend architecture",
+    "build scalable systems",
+    "collaborate with teams",
+    "maintain performance",
+    "implement AI features"
+   ],
+   "description_length": 500,
+   "days_old": 12,
+   "grade": 1
+  },
+  {
+   "id": "adzuna-5957706401",
+   "title": "Senior Python Developer",
+   "company": "Aditi Tech Consulting Private Limited",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "Python",
+    "Kubernetes",
+    "network automation",
+    "telecom network nodes",
+    "Layer 1–7 monitoring"
+   ],
+   "preferred_skills": [],
+   "seniority_level": "senior",
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": "full-time",
+   "key_responsibilities": [
+    "Design and develop Python automation tools",
+    "Inspect telecom network nodes",
+    "Perform operational actions on Kubernetes workloads",
+    "Monitor network availability and health",
+    "Reduce manual effort in network operations"
+   ],
+   "description_length": 500,
+   "days_old": 33,
+   "grade": 1
+  },
+  {
+   "id": "adzuna-5964778582",
+   "title": "Senior Backend Engineer",
+   "company": "Zeta Global",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "Distributed systems",
+    "CRM platform",
+    "Multichannel marketing"
+   ],
+   "preferred_skills": [
+    "Product management",
+    "Roadmap development"
+   ],
+   "seniority_level": "senior",
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [
+    "Design and develop distributed CRM systems",
+    "Own backend components",
+    "Collaborate with product managers",
+    "Build next-generation marketing solutions",
+    "Drive data unification across channels"
+   ],
+   "description_length": 500,
+   "days_old": 28,
+   "grade": 1
+  },
+  {
+   "id": "adzuna-5925671011",
+   "title": "Backend Developer",
+   "company": "SipFundcom",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "backend development"
+   ],
+   "preferred_skills": [
+    "senior",
+    "FinTech",
+    "wealth management",
+    "insurance products"
+   ],
+   "seniority_level": "senior",
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [
+    "Create and maintain web APIs",
+    "Maintain code quality",
+    "Collaborate with operations team"
+   ],
+   "description_length": 500,
+   "days_old": 59,
+   "grade": 1
+  },
+  {
+   "id": "adzuna-5962480204",
+   "title": "Python Developer - Tech Lead",
+   "company": "Luxoft India Llp",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "Python",
+    "FastAPI",
+    "MongoDB",
+    "REST API development",
+    "asynchronous programming",
+    "secure integrations",
+    "automated testing"
+   ],
+   "preferred_skills": [],
+   "seniority_level": "lead",
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": "full-time",
+   "key_responsibilities": [
+    "Design scalable Python backend services",
+    "Develop REST APIs",
+    "Build asynchronous workers",
+    "Ensure secure integrations",
+    "Implement automated testing"
+   ],
+   "description_length": 500,
+   "days_old": 29,
+   "grade": 2
+  },
+  {
+   "id": "adzuna-5963428719",
+   "title": "Senior Backend Engineer",
+   "company": "Peoplebox.ai",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "Ruby on Rails",
+    "REST APIs"
+   ],
+   "preferred_skills": [],
+   "seniority_level": "senior",
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [],
+   "description_length": 500,
+   "days_old": 29,
+   "grade": 0
+  },
+  {
+   "id": "greenhouse-zscaler-5271549007",
+   "title": "Sr Production Engineer (SRE / Dev-Python)",
+   "company": "Zscaler",
+   "location": "Bangalore, IND (Office - Bangalore, India)",
+   "remote": false,
+   "required_skills": [
+    "AI/ML technologies",
+    "Python or Go or C/C++",
+    "networking protocols",
+    "Linux/FreeBSD systems",
+    "distributed architecture",
+    "incident management",
+    "24/7 on-call",
+    "ITIL frameworks"
+   ],
+   "preferred_skills": [
+    "AIOps tools",
+    "machine learning for anomaly detection",
+    "predictive capacity planning",
+    "public cloud (AWS, Azure, GCP)",
+    "Infrastructure-as-Code (Ansible, Terraform)",
+    "chaos engineering",
+    "disaster recovery planning",
+    "global routing (BGP)"
+   ],
+   "seniority_level": "senior",
+   "min_experience_years": 3,
+   "max_experience_years": 5,
+   "employment_type": null,
+   "key_responsibilities": [
+    "Manage reliability, scalability, and availability of production services",
+    "Lead incident management and on-call rotations",
+    "Drive service maturity through ITIL practices",
+    "Implement AI/ML solutions for operational efficiency"
+   ],
+   "description_length": 3000,
+   "days_old": 16,
+   "grade": 1
+  },
+  {
+   "id": "adzuna-5963065867",
+   "title": "Backend Developer",
+   "company": "Tradl AI",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "WebSockets",
+    "OAuth"
+   ],
+   "preferred_skills": [],
+   "seniority_level": null,
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [],
+   "description_length": 498,
+   "days_old": 29,
+   "grade": 1
+  },
+  {
+   "id": "greenhouse-zscaler-5271551007",
+   "title": "Staff Production Engineer (SRE / Dev-Python)",
+   "company": "Zscaler",
+   "location": "Bangalore, IND (Office - Bangalore, India)",
+   "remote": false,
+   "required_skills": [
+    "AI/ML technologies",
+    "Python or Go or C/C++",
+    "networking protocols",
+    "Linux/FreeBSD systems",
+    "distributed architecture",
+    "incident management",
+    "24/7 on-call",
+    "ITIL frameworks"
+   ],
+   "preferred_skills": [
+    "AIOps tools",
+    "machine learning for anomaly detection",
+    "predictive capacity planning",
+    "public cloud (AWS, Azure, GCP)",
+    "Infrastructure-as-Code (Ansible, Terraform)",
+    "chaos engineering",
+    "disaster recovery planning",
+    "global routing (BGP)"
+   ],
+   "seniority_level": "lead",
+   "min_experience_years": 5,
+   "max_experience_years": 7,
+   "employment_type": null,
+   "key_responsibilities": [
+    "Lead reliability and scalability initiatives for large-scale services",
+    "Oversee incident response and on-call operations",
+    "Advance service maturity via ITIL and technical reviews",
+    "Integrate AI/ML for predictive operations"
+   ],
+   "description_length": 3000,
+   "days_old": 16,
+   "grade": 0
+  },
+  {
+   "id": "greenhouse-zscaler-5271582007",
+   "title": "Sr. Software Development Engineer (Backend Dev - C)",
+   "company": "Zscaler",
+   "location": "Bangalore, IND (Office - Bangalore, India)",
+   "remote": false,
+   "required_skills": [
+    "AI tools integration",
+    "C programming",
+    "data structures",
+    "operating system concepts",
+    "process management",
+    "threading",
+    "memory management",
+    "GDB debugging"
+   ],
+   "preferred_skills": [
+    "Git",
+    "networking concepts"
+   ],
+   "seniority_level": "senior",
+   "min_experience_years": 3,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [
+    "integrate AI technologies",
+    "develop C applications",
+    "debug with GDB",
+    "optimize performance",
+    "solve complex problems"
+   ],
+   "description_length": 3000,
+   "days_old": 29,
+   "grade": 0
+  },
+  {
+   "id": "greenhouse-zscaler-5287177007",
+   "title": "Sr. Staff Software Development Engineer (Backend Dev - C/Linux)",
+   "company": "Zscaler",
+   "location": "Bangalore, IND (Office - Bangalore, India)",
+   "remote": false,
+   "required_skills": [
+    "AI/ML technologies",
+    "7+ years experience",
+    "C programming on Linux/FreeBSD",
+    "Inter-Process Communication (IPC)",
+    "shared memory architectures",
+    "GDB/LLDB debugging",
+    "Valgrind",
+    "system-level performance tracing",
+    "mentoring engineers",
+    "design reviews"
+   ],
+   "preferred_skills": [
+    "AI technologies operational efficiency",
+    "Data Loss Prevention (DLP) technologies"
+   ],
+   "seniority_level": "lead",
+   "min_experience_years": 7,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [
+    "Design and deliver high-performance backend platforms",
+    "Lead technical architecture and design reviews",
+    "Troubleshoot production issues and perform root-cause analysis",
+    "Mentor and grow systems software engineers",
+    "Drive engineering excellence and continuous improvement"
+   ],
+   "description_length": 3000,
+   "days_old": 24,
+   "grade": 0
+  },
+  {
+   "id": "ashby-supabase-b65287c7-2071-4bc6-8717-58c090e2a372",
+   "title": "SDK Engineer - Python",
+   "company": "Supabase",
+   "location": "Remote, Global",
+   "remote": true,
+   "required_skills": [
+    "Python",
+    "async",
+    "sync APIs",
+    "JWT/OAuth"
+   ],
+   "preferred_skills": [
+    "major-version migration",
+    "AI agent frameworks",
+    "schema-based client generation"
+   ],
+   "seniority_level": "entry",
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [
+    "Build and evolve Python SDK",
+    "Triage inbound issues and review contributions",
+    "Maintain CI and release automation",
+    "Identify and implement missing features",
+    "Collaborate with cross-functional teams"
+   ],
+   "description_length": 3000,
+   "days_old": 56,
+   "grade": 1
+  },
+  {
+   "id": "greenhouse-commvault-5484909008",
+   "title": "Principal Engineer- Backend",
+   "company": "Commvault",
+   "location": "Bangalore, India (Bangalore - India)",
+   "remote": false,
+   "required_skills": [
+    "Go",
+    "Python",
+    "Java",
+    "Rust",
+    "distributed systems",
+    "cloud-native",
+    "system architecture",
+    "API design",
+    "operability",
+    "reliability",
+    "cost efficiency"
+   ],
+   "preferred_skills": [
+    "Security",
+    "SaaS"
+   ],
+   "seniority_level": "lead",
+   "min_experience_years": 8,
+   "max_experience_years": null,
+   "employment_type": "full-time",
+   "key_responsibilities": [
+    "Lead technical initiatives",
+    "Design and build core backend systems",
+    "Drive architectural decisions",
+    "Operate production systems",
+    "Collaborate with cross-functional teams"
+   ],
+   "description_length": 3000,
+   "days_old": 14,
+   "grade": 0
+  },
+  {
+   "id": "greenhouse-zscaler-5287171007",
+   "title": "Staff Software Development Engineer (Backend Dev - C/Linux)",
+   "company": "Zscaler",
+   "location": "Bangalore, IND (Office - Bangalore, India)",
+   "remote": false,
+   "required_skills": [
+    "AI tools exploration",
+    "C programming",
+    "data structures",
+    "algorithms",
+    "debugging in cloud",
+    "memory management",
+    "networking stacks",
+    "operating system internals",
+    "Unix/Linux/Windows",
+    "virtual machine",
+    "container knowledge"
+   ],
+   "preferred_skills": [
+    "AI technologies and workflows",
+    "FreeBSD networking solutions"
+   ],
+   "seniority_level": "lead",
+   "min_experience_years": 5,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [
+    "develop high-performance network security products",
+    "lead technical design",
+    "debug in cloud environments",
+    "optimize memory management",
+    "mentor engineering teams"
+   ],
+   "description_length": 2912,
+   "days_old": 23,
+   "grade": 0
+  },
+  {
+   "id": "adzuna-5925676274",
+   "title": "Backend Developer",
+   "company": "Yulu Bikes",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "JavaScript",
+    "Node.js",
+    "SailsJS",
+    "Express.js"
+   ],
+   "preferred_skills": [
+    "Web and Mobile Applications",
+    "Agility",
+    "Front-end technologies",
+    "User authentication and authorization"
+   ],
+   "seniority_level": "mid",
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [
+    "Develop web and mobile applications",
+    "Adapt to changing requirements",
+    "Handle asynchronous programming"
+   ],
+   "description_length": 500,
+   "days_old": 59,
+   "grade": 0
+  },
+  {
+   "id": "greenhouse-okta-8358096",
+   "title": "Staff Software Engineer - Backend, Identity Threat Protection",
+   "company": "Okta",
+   "location": "Bengaluru, India",
+   "remote": false,
+   "required_skills": [
+    "Cloud-native security",
+    "Anomaly detection",
+    "Risk systems",
+    "Identity security",
+    "Authentication protocols"
+   ],
+   "preferred_skills": [
+    "React",
+    "Angular",
+    "Vue.js"
+   ],
+   "seniority_level": "lead",
+   "min_experience_years": 8,
+   "max_experience_years": null,
+   "employment_type": "full-time",
+   "key_responsibilities": [
+    "Architect cloud-native security products",
+    "Lead design and delivery",
+    "Mentor engineering teams",
+    "Drive technical strategy",
+    "Ensure production readiness"
+   ],
+   "description_length": 3000,
+   "days_old": 29,
+   "grade": 0
+  },
+  {
+   "id": "adzuna-5952939519",
+   "title": "Java Backend Developer",
+   "company": "VY SYSTEMS PRIVATE LIMITED",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "Java",
+    "PostgreSQL",
+    "Amazon ECS",
+    "AWS Lambda"
+   ],
+   "preferred_skills": [],
+   "seniority_level": "mid",
+   "min_experience_years": 6,
+   "max_experience_years": null,
+   "employment_type": "full-time",
+   "key_responsibilities": [
+    "Develop backend services",
+    "Manage PostgreSQL databases",
+    "Deploy on AWS ECS and Lambda"
+   ],
+   "description_length": 375,
+   "days_old": 37,
+   "grade": 0
+  },
+  {
+   "id": "greenhouse-okta-8358102",
+   "title": "Principal Software Engineer - Backend, Identity Threat Protection",
+   "company": "Okta",
+   "location": "Bengaluru",
+   "remote": false,
+   "required_skills": [
+    "Cloud-native security",
+    "Anomaly detection",
+    "Risk systems",
+    "Identity security",
+    "Authentication protocols"
+   ],
+   "preferred_skills": [
+    "React",
+    "Angular",
+    "Vue.js"
+   ],
+   "seniority_level": "lead",
+   "min_experience_years": 12,
+   "max_experience_years": null,
+   "employment_type": "full-time",
+   "key_responsibilities": [
+    "Architect cloud-native security products",
+    "Lead design and delivery",
+    "Mentor engineering teams",
+    "Drive technical strategy",
+    "Ensure production readiness"
+   ],
+   "description_length": 3000,
+   "days_old": 22,
+   "grade": 0
+  },
+  {
+   "id": "greenhouse-zscaler-5271579007",
+   "title": "Principal Software Development Engineer (Backend Dev - C/Linux)",
+   "company": "Zscaler",
+   "location": "Bangalore, IND (Office - Bangalore, India)",
+   "remote": false,
+   "required_skills": [
+    "AI/ML technologies",
+    "systems software engineering",
+    "C programming on Linux or FreeBSD",
+    "Inter-Process Communication",
+    "shared memory architectures",
+    "production troubleshooting",
+    "root-cause analysis",
+    "core dump analysis",
+    "GDB/LLDB debugging",
+    "Valgrind",
+    "system-level performance tracing",
+    "technical leadership"
+   ],
+   "preferred_skills": [
+    "AI technologies and workflows",
+    "operating system concepts"
+   ],
+   "seniority_level": "lead",
+   "min_experience_years": 10,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [
+    "lead technical strategy",
+    "design high-performance backend platforms",
+    "mentor engineering teams",
+    "conduct design reviews",
+    "drive operational efficiency"
+   ],
+   "description_length": 3000,
+   "days_old": 43,
+   "grade": 0
+  },
+  {
+   "id": "adzuna-5973099896",
+   "title": "Backend Engineer",
+   "company": "Kwan",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "Java or Go",
+    "distributed systems",
+    "backend services",
+    "APIs",
+    "asynchronous systems"
+   ],
+   "preferred_skills": [],
+   "seniority_level": "mid",
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": "full-time",
+   "key_responsibilities": [
+    "Design and build backend services",
+    "Own distributed systems",
+    "Take feature from requirement to production"
+   ],
+   "description_length": 500,
+   "days_old": 21,
+   "grade": 0
+  },
+  {
+   "id": "adzuna-5963455879",
+   "title": "Backend Developer (Golang)",
+   "company": "Tradelab",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "Go"
+   ],
+   "preferred_skills": [],
+   "seniority_level": "mid",
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": "full-time",
+   "key_responsibilities": [
+    "Develop high-performance backend systems",
+    "Optimize trading platform performance",
+    "Implement microservices",
+    "Ensure system reliability",
+    "Collaborate with fintech team"
+   ],
+   "description_length": 500,
+   "days_old": 29,
+   "grade": 0
+  },
+  {
+   "id": "adzuna-5963066232",
+   "title": "GoLang Backend Developer",
+   "company": "Quest Global",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "Go",
+    "API development",
+    "real-time communication",
+    "IoT",
+    "energy management applications"
+   ],
+   "preferred_skills": [],
+   "seniority_level": "mid",
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": "full-time",
+   "key_responsibilities": [
+    "Build scalable backend systems",
+    "Develop APIs",
+    "Implement real-time communication services",
+    "Participate in full software development life cycle",
+    "Collaborate with cross-functional teams"
+   ],
+   "description_length": 500,
+   "days_old": 29,
+   "grade": 0
+  },
+  {
+   "id": "adzuna-5925682155",
+   "title": "Backend Developer",
+   "company": "Geek creative agency",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    "PHP",
+    "database design"
+   ],
+   "preferred_skills": [
+    "clean code",
+    "testable code",
+    "reusable modules",
+    "integration of multiple data sources"
+   ],
+   "seniority_level": "mid",
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [
+    "Write clean, well-designed code",
+    "Build efficient, testable, reusable modules",
+    "Troubleshoot and maintain core product software and databases"
+   ],
+   "description_length": 500,
+   "days_old": 59,
+   "grade": 0
+  },
+  {
+   "id": "adzuna-5945417151",
+   "title": ".Net Backend Developer",
+   "company": "Aqilea",
+   "location": "Bangalore, Karnataka",
+   "remote": false,
+   "required_skills": [
+    ".NET"
+   ],
+   "preferred_skills": [],
+   "seniority_level": null,
+   "min_experience_years": null,
+   "max_experience_years": null,
+   "employment_type": null,
+   "key_responsibilities": [],
+   "description_length": 500,
+   "days_old": 43,
+   "grade": 0
+  }
+ ]
+}

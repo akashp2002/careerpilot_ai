@@ -54,9 +54,9 @@ from app.core.matcher import (
     Embeddings,
     features_from_raw,
     linear_score,
+    penalty,
     raw_signals,
     rerank_logits,
-    stack_penalty,
 )
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "evals" / "ranking"
@@ -168,7 +168,7 @@ def rank_candidate(rows: list[dict], stage1: dict, stage2: dict | None) -> list[
                      key=lambda s: s[0], reverse=True)
         floor = min(s for s, _ in top)
         scored = top + [(min(s, floor), r) for s, r in scored[RERANK_TOP_K:]]
-    return sorted(((max(0.0, s - stack_penalty(r["raw"]["stack"])), r) for s, r in scored),
+    return sorted(((max(0.0, s - penalty(r["raw"])), r) for s, r in scored),
                   key=lambda s: s[0], reverse=True)
 
 

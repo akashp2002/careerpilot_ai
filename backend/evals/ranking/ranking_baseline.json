@@ -2,6 +2,7 @@
  "ndcg@10": 0.983,
  "pair_accuracy": 0.993,
  "worst_candidate_ndcg@10": 0.953,
- "real_search_ndcg@10": 0.774,
+ "real_search_ndcg@10": 0.809,
+ "good_jobs_recommended": 23,
  "bad_jobs_recommended": 0
 }

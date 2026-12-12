@@ -138,7 +138,7 @@ flowchart LR
 ### Explainable review
 
 - Job-description analysis checked against the posting, measured on a labelled evaluation set (see Testing)
-- Ranking on detail: each past role and project is embedded on its own, and every requirement is matched to the one that shows it best, alongside skill coverage (by name, alias or mention in the resume), title, experience, seniority, employment type, location and remote preference, and how recent the posting is. A job built on a programming language the candidate doesn't know is never shown as a good or strong match
+- Ranking on detail: each past role and project is embedded on its own, and every requirement is matched to the one that shows it best, alongside skill coverage (by name, alias or mention in the resume), title, experience, seniority, employment type, location and remote preference, and how recent the posting is. A job is never shown as a good or strong match if it's built on a programming language the candidate doesn't know, is far above their level, or lists no skills or duties
 - Weights learned from graded candidate-job pairs and refitted from users' thumbs up/down (see Testing)
 - Matches shown as Strong / Good / Stretch / Weak rather than a percentage the model isn't precise enough to give
 - Grounded explanations: open a job card and a verdict, the strengths (each with a quote from the resume and where it's from) and the gaps (each with a step to close it) stream in
