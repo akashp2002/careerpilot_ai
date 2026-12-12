@@ -16,14 +16,16 @@ test.describe('Missing page files', () => {
   });
 
   test('a file that stays missing gets a message, not endless reloads', async ({ page }) => {
-    let loads = 0;
-    page.on('domcontentloaded', () => loads++);
-    await page.route(AUTH_PAGE_FILE, (route) => route.abort());
+    let requests = 0; // one per page load; load events also count Firefox's blank first page
+    await page.route(AUTH_PAGE_FILE, (route) => {
+      requests++;
+      return route.abort();
+    });
 
     await page.goto('/login');
 
     await expect(page.getByRole('alert')).toContainText("This page didn't load");
     await page.waitForTimeout(1000);
-    expect(loads).toBe(2);
+    expect(requests).toBe(2);
   });
 });
