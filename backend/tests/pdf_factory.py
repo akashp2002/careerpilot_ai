@@ -22,6 +22,13 @@ class PdfPage:
             self.text(x, top_y - i * leading, value, size, color)
         return self
 
+    def latex_line(self, x: float, y: float, words: list[str], size: float = 10, gap: float = 0.28) -> "PdfPage":
+        """Words placed by moving the cursor, with no space characters, as
+        LaTeX does. `gap` is the space between them as a share of the font size."""
+        parts = f" {-round(gap * 1000)} ".join(f"({_escape(word)})" for word in words)
+        self.ops.append(f"BT /F1 {size} Tf 0 0 0 rg {x} {y} Td [{parts}] TJ ET")
+        return self
+
     def rect(self, x: float, y: float, w: float, h: float, color=(0, 0, 0)) -> "PdfPage":
         r, g, b = color
         self.ops.append(f"{r} {g} {b} rg {x} {y} {w} {h} re f")

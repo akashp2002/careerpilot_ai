@@ -22,6 +22,14 @@ def test_single_column_text_keeps_line_order():
     assert text.index("Priya Sharma") < text.index("EXPERIENCE") < text.index("PROJECTS")
 
 
+@pytest.mark.parametrize("size", [9, 10, 12, 25])
+@pytest.mark.parametrize("gap", [0.22, 0.28, 0.35])  # tight, normal and stretched lines
+def test_latex_resumes_keep_the_spaces_between_words(size, gap):
+    line = "Developed FastAPI services with JWT"
+    page = PdfPage().latex_line(40, 700, line.split(), size, gap)
+    assert extract_pdf_text(build_pdf(page)).text == line
+
+
 def test_two_column_layout_is_read_column_by_column():
     page = (
         PdfPage()

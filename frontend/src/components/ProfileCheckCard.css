@@ -4,6 +4,8 @@
   border: 1px solid var(--border-strong);
   border-left: 3px solid var(--warning);
   font-size: 14px;
+  /* Quotes from a resume can hold long unbroken text */
+  overflow-wrap: anywhere;
 }
 
 .profile-check .eyebrow {
@@ -55,6 +57,7 @@
 
 .status-badge {
   flex-shrink: 0;
+  white-space: nowrap;
   padding: 1px 6px;
   font-family: var(--font-sans);
   font-size: 12px;

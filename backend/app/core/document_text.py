@@ -30,6 +30,10 @@ PDF_MIME = "application/pdf"
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 MIN_VISIBLE_FONT_SIZE = 2.0     # points; hidden-text tricks use ~0.1-1pt
+# A gap wider than this share of the font size is a space. pdfplumber's default,
+# a fixed 3 points, is wider than the spaces in a LaTeX resume (2.8 points at
+# 10pt, with no space characters in the file), so whole lines became one word
+WORD_GAP = 0.18
 LIGHT_TEXT_LUMINANCE = 0.92     # text this light is invisible on a white page
 DARK_BACKGROUND_LUMINANCE = 0.6
 MAX_DOCX_XML_BYTES = 20 * 1024 * 1024
@@ -178,10 +182,10 @@ def _page_text(page) -> tuple[str, str]:
     hidden = "".join(c["text"] for c in page.chars if not is_visible(c))
     visible_page = page.filter(is_visible)
 
-    words = visible_page.extract_words()
+    words = visible_page.extract_words(x_tolerance_ratio=WORD_GAP)
     split = _column_split(words, page.width, page.height)
     if split is None:
-        return visible_page.extract_text() or "", hidden
+        return visible_page.extract_text(x_tolerance_ratio=WORD_GAP) or "", hidden
 
     gutter_x, header_bottom = split
     regions = [
@@ -193,7 +197,7 @@ def _page_text(page) -> tuple[str, str]:
     for bbox in regions:
         if bbox[3] - bbox[1] < 1:
             continue
-        text = visible_page.within_bbox(bbox).extract_text()
+        text = visible_page.within_bbox(bbox).extract_text(x_tolerance_ratio=WORD_GAP)
         if text and text.strip():
             parts.append(text.strip())
     return "\n\n".join(parts), hidden
