@@ -13,6 +13,9 @@ AI provider is called: the ranking model runs on this machine.
 - bad_jobs_recommended: jobs graded "not a fit" shown as a good or strong match
 - worst_candidate_ndcg@10: the same as the first, for the candidate served
   worst, so a change can't help most people by failing one
+- real_search_ndcg@10: the same as the first, for 20 jobs from one real search
+  with the sample resume (real_search.json), half of them built on a language
+  the candidate doesn't use; its bad jobs count in bad_jobs_recommended too
 
 The weights were fitted on these same grades, so the scores are for spotting a
 drop, not for judging how good the ranking is. For that, see the held-out
@@ -23,6 +26,7 @@ import argparse
 import json
 import os
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 # The app's modules want these when they load; nothing here uses them
@@ -34,8 +38,21 @@ from app.core.matcher import score_jobs
 from app.ranking.fit_weights import evaluate_orders, load_pairs, ndcg_at
 
 BASELINE = Path(__file__).parent / "ranking" / "ranking_baseline.json"
+REAL_SEARCH = Path(__file__).parent / "ranking" / "real_search.json"
+SAMPLE_RESUME = Path(__file__).parents[1] / "app" / "data" / "demo_profile.json"
 # Other processors round differently, which can swap two nearly equal jobs
-ALLOWED_DROP = {"ndcg@10": 0.01, "pair_accuracy": 0.005, "worst_candidate_ndcg@10": 0.02}
+ALLOWED_DROP = {"ndcg@10": 0.01, "pair_accuracy": 0.005, "worst_candidate_ndcg@10": 0.02,
+                "real_search_ndcg@10": 0.02}
+
+
+def rank_real_search(rank=score_jobs) -> list[dict]:
+    """The real search's jobs in ranked order, each with its grade."""
+    search = json.loads(REAL_SEARCH.read_text(encoding="utf-8"))
+    profile = json.loads(SAMPLE_RESUME.read_text(encoding="utf-8"))
+    now = datetime.now(timezone.utc)
+    # Ages rather than dates, so the scores don't drift as the file gets older
+    jobs = [{**job, "posted_at": (now - timedelta(days=job["days_old"])).isoformat()} for job in search["jobs"]]
+    return rank(profile, jobs, search["preferences"])
 
 
 def measure(rank=score_jobs) -> dict:
@@ -47,8 +64,11 @@ def measure(rank=score_jobs) -> dict:
         bad += sum(job["match_tier"] in ("good", "strong") and grades.get((cid, job["id"]), 0) == 0 for job in ranked)
         if len(ranked) != len(jobs):
             raise SystemExit(f"{cid}: only {len(ranked)} of {len(jobs)} jobs were ranked")
+    real = rank_real_search(rank)
+    bad += sum(job["match_tier"] in ("good", "strong") and job["grade"] == 0 for job in real)
     return {**evaluate_orders(orders),
             "worst_candidate_ndcg@10": round(min(ndcg_at(order) for order in orders.values()), 3),
+            "real_search_ndcg@10": round(ndcg_at([job["grade"] for job in real]), 3),
             "bad_jobs_recommended": bad}
 
 

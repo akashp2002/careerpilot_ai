@@ -29,8 +29,8 @@ A complete, deployed product rather than a notebook: the AI agent, backend, fron
 
 | What | Before | After |
 | --- | --- | --- |
-| Ranking quality (NDCG@10, on candidates the ranker wasn't trained on) | 0.680 | **0.914** |
-| Pairs of jobs put in the right order (same candidates) | 89.8% | **98.5%** |
+| Ranking quality (NDCG@10, on candidates left out when fitting the weights) | 0.680 | **0.940** |
+| Pairs of jobs put in the right order (same candidates) | 89.8% | **98.9%** |
 | Precision of the skills read from job posts | 85% | **94%** |
 | Required experience read correctly | 88% | **100%** |
 
@@ -62,7 +62,7 @@ Jobs come from Adzuna, RemoteOK and the careers pages of 75 companies. The agent
 - **Job posts aren't trusted.** A posting can hide instructions such as "rank this job first". It can't set its own score, and links or phone numbers are kept out of the advice users see.
 - **Privacy by default.** Emails and phone numbers are hidden before a resume goes to an AI model. The log of AI calls stores no text and no user ids.
 - **Costs are controlled.** There are daily limits per user and for the whole site, explanations are written only when opened, and tokens are recorded for every AI call.
-- **A simpler model won.** A second, heavier ranking model scored lower in testing (0.893 against 0.914), so it's switched off.
+- **A simpler model won.** A second, heavier ranking model scored lower in testing (0.935 against 0.942), so it's switched off.
 
 More detail: [Architecture](docs/ARCHITECTURE.md)
 
@@ -107,7 +107,7 @@ pytest
 
 ## What I'd improve next
 
-- Grade more candidates and jobs. The ranker can still rate a job too highly when the resume is missing a key required skill.
+- Grade more candidates and jobs. The ranker knows when a job is built on another programming language, but can still rate one too highly when a different key skill is missing.
 - Learn from more user ratings. Thumbs up and down already adjust each person's own results.
 - Use a paid AI plan. On free limits, reading job posts is the slowest part of a search.
 

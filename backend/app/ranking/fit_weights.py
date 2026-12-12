@@ -56,6 +56,7 @@ from app.core.matcher import (
     linear_score,
     raw_signals,
     rerank_logits,
+    stack_penalty,
 )
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "evals" / "ranking"
@@ -167,7 +168,8 @@ def rank_candidate(rows: list[dict], stage1: dict, stage2: dict | None) -> list[
                      key=lambda s: s[0], reverse=True)
         floor = min(s for s, _ in top)
         scored = top + [(min(s, floor), r) for s, r in scored[RERANK_TOP_K:]]
-    return scored
+    return sorted(((max(0.0, s - stack_penalty(r["raw"]["stack"])), r) for s, r in scored),
+                  key=lambda s: s[0], reverse=True)
 
 
 def cross_validate(rows: list[dict], extra: list[dict], use_rerank: bool, alpha: float, prior_only: bool = False):

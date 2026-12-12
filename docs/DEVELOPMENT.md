@@ -136,10 +136,15 @@ The data is in `backend/evals/ranking`: 55 real postings (analysis only), 6 synt
 | Previous matcher (one MiniLM embedding of the whole resume, fixed weights) | 0.680 | 89.8% |
 | New signals, MiniLM, starting weights | 0.883 | 97.9% |
 | New signals, e5-small, fitted | 0.876 | 97.8% |
-| New signals, bge-small, fitted (used) | **0.914** | **98.5%** |
+| New signals, bge-small, fitted | 0.914 | 98.5% |
 | ... plus cross-encoder re-ranking of the top 20 | 0.893 | 98.3% |
+| The same fitted weights, plus the main-language rule (used) | **0.940** | **98.9%** |
 
-The cross-encoder (ms-marco-MiniLM-L-6-v2) didn't help: it was trained to match search queries to passages, not resumes to jobs. Its pass is fitted and kept, but off by default, which also saves about 90 MB on a small server. The grades are hand-assigned and the set is small, so these numbers compare rankers rather than promise accuracy; thumbs feedback from real searches is how the weights should keep improving. Tier cut-offs are fitted on the held-out scores. With the final weights, none of the 299 pairs graded "not a fit" comes out Good or Strong, and 7 of the 11 jobs rated Good or Strong were graded good or strong (the other 4 a stretch).
+**The main-language rule** (`app/core/stacks.py`). Counting matched skills rated a Ruby on Rails job a strong match for a Python developer, because its title, city and "REST APIs" all fitted. Languages and their frameworks are now grouped, and a job built on a language the candidate doesn't know loses points and can't be shown as Good or Strong; a title such as "Python Developer" counts as the role a Python backend engineer searched for. The weights were fitted without the candidate being scored, but the rule itself was designed with all of them in view, so part of the rise from 0.914 may not carry over to new people. Refitting the weights with the rule in place scored about the same (0.942; 0.935 with the cross-encoder), but its tier cut-offs recommended 2 jobs graded "not a fit", so the earlier weights were kept. Run the ranking check before keeping any refit.
+
+`real_search.json` holds the first 20 results of one real search, rebuilt from the result cards and graded by an AI assistant (not yet reviewed by a person). The size of the penalty was chosen on it. Its NDCG@10 went from 0.352 to 0.774.
+
+The cross-encoder (ms-marco-MiniLM-L-6-v2) didn't help: it was trained to match search queries to passages, not resumes to jobs. Its pass is fitted and kept, but off by default, which also saves about 90 MB on a small server. The grades are hand-assigned and the set is small, so these numbers compare rankers rather than promise accuracy; thumbs feedback from real searches is how the weights should keep improving. Tier cut-offs are fitted on the held-out scores. With the final weights, none of the 299 pairs graded "not a fit" comes out Good or Strong, and 9 of the 13 jobs rated Good or Strong were graded good or strong (the other 4 a stretch).
 
 Ranking check (runs on GitHub before every deploy, and stops it if ranking got worse; no API keys):
 

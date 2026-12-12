@@ -24,6 +24,10 @@ thumbs-up/down feedback (python -m app.ranking.fit_weights); recency is a
 small fixed tie-breaker. The score maps to a tier: strong, good, stretch or
 weak.
 
+A job built on a language the candidate doesn't know (app/core/stacks.py)
+loses points after that and is never shown as a good or strong match, however
+well the rest fits.
+
 The user's own thumbs up/down then move jobs: one they passed on drops to
 the bottom, and jobs resembling ones they liked (or passed on) move up (or
 down) a little. See `personal_adjustments`.
@@ -48,6 +52,7 @@ from app.core.experience import estimate_experience_years
 from app.core.jd_signals import seniority_from_title
 from app.core.job_locations import is_remote_text, location_matches, remote_open_to_market
 from app.core.skills import aliases_for, is_known, normalize_skill
+from app.core.stacks import CandidateStacks, stack_fit, title_is_their_stack
 from app.mcp_servers.job_board_server import role_matches_title
 
 logger = logging.getLogger(__name__)
@@ -68,6 +73,10 @@ RERANK_TOP_K = int(os.getenv("RERANK_TOP_K", "20"))
 # Labels judge fit, not freshness, so recency can't be fitted; it only
 # breaks near-ties
 RECENCY_WEIGHT = 0.04
+# Taken off a job whose main language the candidate doesn't know; half for one
+# they know but don't mainly use. The graded pairs hold too few such jobs to fit
+# it, so it was chosen on those pairs and a real search (evals/ranking)
+OTHER_STACK_PENALTY = 0.25
 
 FEATURES = ["skills", "preferred", "detail", "profile", "title", "experience", "seniority",
             "employment", "location", "completeness"]
@@ -268,6 +277,7 @@ class Candidate:
         self.recent_titles = [e.get("title") for e in profile.get("experience") or [] if e.get("title")][:2]
         self.summary = candidate_summary(profile, self.preferences, self.years)
         self.is_fresher = not profile.get("experience")
+        self.stacks = CandidateStacks(self.skills, self.full_text, self.role, self.preferences.get("must_have_skills"))
 
 
 # ── Signals ───────────────────────────────────────────────────────────────────
@@ -448,7 +458,8 @@ def raw_signals(candidate: Candidate, jobs: list[dict], emb: Embeddings) -> list
             sims = emb.similarity([title], role_texts)[0]
             # The role searched for counts fully; past titles slightly less
             title_sim = max(float(sims[i]) * (1.0 if i == 0 and candidate.role else 0.9) for i in range(len(role_texts)))
-        title_exact = bool(candidate.role) and role_matches_title(candidate.role, title)
+        title_exact = bool(candidate.role) and (role_matches_title(candidate.role, title)
+                                                or title_is_their_stack(title, candidate.stacks))
 
         out.append({
             "skills": NEUTRAL if skills is None else skills,
@@ -457,6 +468,7 @@ def raw_signals(candidate: Candidate, jobs: list[dict], emb: Embeddings) -> list
             "profile_sim": profile,
             "title_sim": title_sim,
             "title_exact": title_exact,
+            "stack": stack_fit(job, candidate.stacks),
             "experience": experience_fit(candidate.years, job.get("min_experience_years"),
                                          job.get("max_experience_years"), title, job.get("description_length", 0)),
             "seniority": seniority_fit(job.get("seniority_level") or seniority_from_title(title), candidate.years),
@@ -489,6 +501,11 @@ def features_from_raw(raw: dict, scales: dict) -> dict:
 def linear_score(features: dict, model: dict) -> float:
     total = model.get("bias", 0.0) + sum(w * features.get(name, NEUTRAL) for name, w in model["weights"].items())
     return min(1.0, max(0.0, total))
+
+
+def stack_penalty(stack: float | None) -> float:
+    """What a job loses for a main language that isn't the candidate's; see `stack_fit`."""
+    return 0.0 if stack is None else OTHER_STACK_PENALTY * (1 - stack)
 
 
 # Shown scores are mapped so each tier starts at the same number whatever
@@ -624,7 +641,10 @@ def score_jobs(candidate_profile: dict, analyzed_jobs: list[dict], preferences: 
     adjustments = personal_adjustments([s["job"] for s in scored], votes or [], emb)
     for item, (change, reason) in zip(scored, adjustments):
         recency_change = RECENCY_WEIGHT * (item["raw"]["recency"] - NEUTRAL)
-        item["score"] = min(1.0, max(0.0, item["score"] + recency_change + change))
+        stack = item["raw"]["stack"]
+        item["score"] = min(1.0, max(0.0, item["score"] + recency_change + change - stack_penalty(stack)))
+        if stack == 0:
+            item["score"] = min(item["score"], weights["tiers"]["good"] - 0.001)
         item["personal"] = (change, reason)
     # A job the user passed on goes to the bottom, whatever it scored
     scored.sort(key=lambda s: (s["personal"][0] <= -VOTED_DOWN_PENALTY, -s["score"]))
@@ -654,6 +674,8 @@ def score_jobs(candidate_profile: dict, analyzed_jobs: list[dict], preferences: 
                 "location_match": round(features["location"] * 100, 1),
                 "data_completeness": round(features["completeness"] * 100, 1),
                 "recency": round(raw["recency"] * 100, 1),
+                # 100 their main language or framework, 50 another they know, 0 neither; null if none is named
+                "stack_match": None if raw["stack"] is None else round(raw["stack"] * 100),
                 "reranked": RERANK_FEATURE in features,
                 # From the user's thumbs up/down; null when they had no effect
                 "your_feedback": ({"change": round(item["personal"][0] * 100, 1), "reason": item["personal"][1]}
