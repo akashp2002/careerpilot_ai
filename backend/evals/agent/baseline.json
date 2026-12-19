@@ -1,9 +1,9 @@
 {
  "task_success": 0.979,
  "constraints_kept": 1.0,
- "good_matches_defensible": 0.929,
+ "good_matches_defensible": 0.969,
  "right_jobs_read": 0.887,
- "right_jobs_in_first_10": 0.867,
+ "right_jobs_in_first_10": 0.889,
  "recovered_from_failures": 1.0,
  "search_or_ask_right": 1.0,
  "searched_again": 11,

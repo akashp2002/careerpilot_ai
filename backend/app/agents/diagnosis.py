@@ -20,7 +20,7 @@ roles didn't help, doing it twice won't.
 import re
 from collections import Counter
 
-from app.core.matcher import SENIORITY_GAP, Candidate, meets_salary_requirement
+from app.core.matcher import ENOUGH_YEARS, SENIORITY_GAP, Candidate, meets_salary_requirement
 from app.core.must_haves import MISSING
 from app.core.stacks import stacks_in_title
 
@@ -29,8 +29,6 @@ MAIN_REASON_SHARE = 0.4
 MIN_JOBS_FOR_A_REASON = 3
 # Fewer jobs than this, with none left to read: there wasn't much to choose from
 FEW_JOBS = 15
-# The years asked for count as too many when theirs are under this share of them
-ENOUGH_YEARS = 0.7
 GOOD_TIERS = ("strong", "good")
 
 _SENIOR_WORDS = ["senior", "sr"]

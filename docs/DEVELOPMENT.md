@@ -162,6 +162,8 @@ The data is in `backend/evals/ranking`: 55 real postings (analysis only), 6 synt
 
 **Never a good match.** Two other kinds of job are also kept out of Good and Strong: ones far above the candidate's level, and postings that list no skills and no duties (Adzuna cuts descriptions at 500 characters, which can leave only a paragraph about the company). `real_search_2.json` holds all 39 results of the search that showed the need, graded the same way as the first. The cut-off and these rules were chosen on it and the graded pairs, so neither search measures how the ranker does on new people.
 
+A job that states far more years than the candidate has (they have under 70% of them, and are more than a year and a half short) is kept out of Good and Strong too: 4 years against 9+, but not against 5+. The agent evaluation showed the need. In the graded pairs every such job was graded a stretch at best, and the rule changes none of the scores of the ranking check. There are few such jobs, so the exact cut-off is a judgement: shares from 50% to 80% did about as well.
+
 The cross-encoder (ms-marco-MiniLM-L-6-v2) didn't help: it was trained to match search queries to passages, not resumes to jobs. Its pass is fitted and kept, but off by default, which also saves about 90 MB on a small server. The grades are hand-assigned and the set is small, so these numbers compare rankers rather than promise accuracy; thumbs feedback from real searches is how the weights should keep improving. The Strong and Stretch cut-offs are fitted on the held-out scores. The fitted Good cut-off (0.871) was too strict: a real search ended with no good match among 39 jobs, so it was lowered by hand to 0.77. None of the 299 pairs graded "not a fit" comes out Good or Strong, and 12 of the 21 jobs rated Good or Strong were graded good or strong (the other 9 a stretch).
 
 **Choosing what to read** (`app/core/shortlist.py`). The model reads 25 jobs in the first round, and which ones used to depend on their ids rather than the resume. On the graded data, jobs graded good or strong that were among the 25 read:
@@ -193,18 +195,18 @@ python -m evals.run_agent_eval --update          # accept the current scores as 
 
 The ranking check grades one step. This one runs the whole agent, from the user's words to the ranked list, through 48 scenarios: first searches, unclear or impossible requests, changes to a search, jobs passed on, and job boards or the AI failing. Only the outside is replaced (`evals/agent/world.py`): the job boards answer from 168 made-up postings, through the same HTTP calls and database rows the app reads, and the AI's replies are recordings. What each request means is written by hand (`scenarios.json`) and which jobs are right follows from the facts of the postings (`postings.txt`), so no AI grades anything. A scenario succeeds when the request was understood, no shown job breaks something the user insisted on, and at least 3 right jobs are in the first 10 (or all of them, if there are fewer).
 
-The first run found four mistakes in the code. "No fintech" in a first message was looked for in job titles only; avoided later, it left the fintech jobs already found, because their text was no longer kept; "only remote" left the jobs in cities; and a city the user took out could come back when the search was widened. Before and after fixing them:
+The first run found four mistakes in the code. "No fintech" in a first message was looked for in job titles only; avoided later, it left the fintech jobs already found, because their text was no longer kept; "only remote" left the jobs in cities; and a city the user took out could come back when the search was widened. It also showed jobs asking for 9 or more years as good matches for someone with 4. Before and after fixing these:
 
 | Metric | Before | After |
 | --- | --- | --- |
 | Scenarios that succeeded | 42 of 48 | 47 of 48 |
 | Shown jobs that break nothing the user insisted on | 95.7% | 100% |
-| Good and Strong matches that are defensible | 93.2% | 92.9% |
+| Good and Strong matches that are defensible | 93.2% | 96.9% |
 | Right jobs that were read | 88.1% | 88.7% |
-| Right jobs in the first 10 | 85.9% | 86.7% |
+| Right jobs in the first 10 | 85.9% | 88.9% |
 | Scenarios with a failing job board or AI that still succeeded | 5 of 5 | 5 of 5 |
 
-The mistakes were found and fixed on these same scenarios, so the rise shows that they are gone, not how the agent does on requests it wasn't tested with. Still open: a job asking for 9 or more years is called a good match for someone with 4, and one search for backend jobs never tried the title "Python Developer".
+The mistakes were found and fixed on these same scenarios, so the rise shows that they are gone, not how the agent does on requests it wasn't tested with. Still open: one search for backend jobs never tried the title "Python Developer", and a few jobs of a neighbouring kind (a QA role, a data entry role) are still called good matches.
 
 What the numbers don't say. The postings are made up and cleaner than real ones, and the scenarios were written by the people who built the agent, so this finds mistakes and compares versions; it doesn't promise a success rate for real users. With recorded replies it tests the code around the AI: after changing a prompt or a model, run it with `--ai`, which asks again only what the change affects (a replay says so when a reply belongs to an older prompt). The recordings come from the app's own models, mostly run by Cloudflare Workers AI and partly by Groq, so the answers can differ a little from production, and the AI times are not Groq's. `--ai` uses `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` from `.env`, which nothing else reads; recording everything took about 7,100 of the 10,000 free units a day. `--host groq` asks Groq instead and takes from the quota the live app uses. The share of wasted job-board calls is high partly because the made-up market is small.
 

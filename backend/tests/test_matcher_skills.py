@@ -250,6 +250,28 @@ def test_a_job_far_above_their_level_is_never_a_good_match(fake_model, monkeypat
     assert tiers == {"lead": "stretch", "entry": "strong"}
 
 
+@pytest.mark.parametrize("years, asked, far_more", [
+    (4, 9, True), (4, 6, True), (0.5, 3, True), (10, 15, True),
+    (4, 5, False),       # a step up
+    (1, 2, False),       # half the years, but only one short
+    (10, 12, False), (4, 4, False), (4, 0, False),
+    (4, None, False),    # not stated
+])
+def test_which_jobs_ask_for_far_more_years(years, asked, far_more):
+    assert matcher.asks_far_more_years(years, asked) is far_more
+
+
+def test_a_job_asking_for_far_more_years_is_never_a_good_match(fake_model, monkeypatch):
+    """Its level alone doesn't show it: "lead" is only a step up from four years."""
+    _loose_tiers(monkeypatch)
+    monkeypatch.setattr(matcher, "estimate_experience_years", lambda *_: 4.0)
+    jobs = [_job(str(asked), "Backend Engineer", "Bangalore", ["Python"], seniority_level="mid", min_experience_years=asked)
+            for asked in (9, 5)]
+    above, step_up = sorted(matcher.score_jobs(PROFILE, jobs, PREFERENCES), key=lambda job: job["id"], reverse=True)
+    assert above["match_tier"] == "stretch" and above["score_breakdown"]["seniority_penalty_applied"] is True
+    assert step_up["match_tier"] == "strong" and step_up["score_breakdown"]["seniority_penalty_applied"] is False
+
+
 def test_votes_move_the_voted_job_and_ones_like_it(fake_model):
     liked = _job("liked", "Backend Engineer", "Bangalore", ["Python", "Django", "PostgreSQL"],
                  key_responsibilities=["Build payment APIs in Python"])

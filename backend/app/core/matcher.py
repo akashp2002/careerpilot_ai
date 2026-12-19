@@ -92,6 +92,10 @@ OTHER_STACK_PENALTY = 0.25
 # fit perfectly while nothing shows that the work does
 NO_DETAILS_PENALTY = 0.03
 SENIORITY_GAP = 0.3  # a seniority signal under this: the job is far above their level
+# A job asks for far more experience than they have when theirs is under this
+# share of the years it states, and more than a small step short of them
+ENOUGH_YEARS = 0.7
+SMALL_STEP_YEARS = 1.5
 
 FEATURES = ["skills", "preferred", "detail", "profile", "title", "experience", "seniority",
             "employment", "location", "completeness"]
@@ -368,6 +372,11 @@ def experience_fit(years: float, min_years, max_years, title: str, description_l
     return NEUTRAL if description_length >= 500 else 0.8
 
 
+def asks_far_more_years(years: float, min_years: int | None) -> bool:
+    """Only for a posting that states the years: "not stated" isn't a mismatch."""
+    return bool(min_years) and years < ENOUGH_YEARS * min_years and min_years - years > SMALL_STEP_YEARS
+
+
 def seniority_fit(level: str | None, years: float) -> float:
     """The job's level against the candidate's years: 1 is right on."""
     if level == "entry":
@@ -498,6 +507,7 @@ def raw_signals(candidate: Candidate, jobs: list[dict], emb: Embeddings) -> list
             "experience": experience_fit(candidate.years, job.get("min_experience_years"),
                                          job.get("max_experience_years"), title, job.get("description_length", 0)),
             "seniority": seniority_fit(job.get("seniority_level") or seniority_from_title(title), candidate.years),
+            "far_more_years": asks_far_more_years(candidate.years, job.get("min_experience_years")),
             "employment": employment_fit(job.get("employment_type"), candidate.preferences, candidate.years),
             "location": location_fit(job, candidate.preferences, (candidate.profile.get("basics") or {}).get("location")),
             "completeness": compute_data_completeness(job),
@@ -536,8 +546,13 @@ def penalty(raw: dict) -> float:
             + (NO_DETAILS_PENALTY if raw["no_details"] else 0.0))
 
 
+def far_above(raw: dict) -> bool:
+    """The job's level, or the years it asks for, are far above the candidate's."""
+    return raw["seniority"] < SENIORITY_GAP or raw["far_more_years"]
+
+
 def cannot_be_good(raw: dict) -> bool:
-    return raw["stack"] == 0 or raw["no_details"] or raw["seniority"] < SENIORITY_GAP
+    return raw["stack"] == 0 or raw["no_details"] or far_above(raw)
 
 
 # Shown scores are mapped so each tier starts at the same number whatever
@@ -732,7 +747,6 @@ def score_jobs(candidate_profile: dict, analyzed_jobs: list[dict], preferences: 
     for item in scored:
         job, raw, features, score = item["job"], item["raw"], item["features"], item["score"]
         tier = tier_for(score, weights["tiers"])
-        seniority_gap = features["seniority"] < SENIORITY_GAP
         ranked.append({
             **{k: v for k, v in job.items() if k != "posting_skills"},
             "match_score": round(display_score(score, weights["tiers"]), 1),
@@ -764,7 +778,7 @@ def score_jobs(candidate_profile: dict, analyzed_jobs: list[dict], preferences: 
                 # From the user's thumbs up/down; null when they had no effect
                 "your_feedback": ({"change": round(item["personal"][0] * 100, 1), "reason": item["personal"][1]}
                                   if item["personal"][1] else None),
-                "seniority_penalty_applied": seniority_gap,
+                "seniority_penalty_applied": far_above(raw),
                 "avoided_skill": item["avoided"],
             },
             # Kept for thumbs feedback: what the job scored on, before scaling
