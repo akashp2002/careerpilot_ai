@@ -17,6 +17,7 @@ user_preferences (app/api/preferences.py).
 import re
 
 from app.core.currency import preference_currency
+from app.core.industries import INDUSTRY_TERMS, industries_of
 from app.core.job_locations import is_remote_text, location_matches, place_key
 from app.core.must_haves import implied_by
 from app.core.skills import normalize_skill
@@ -110,10 +111,8 @@ def offer_for(reason: str | None, job: dict, preferences: dict) -> dict | None:
         parts = [p.strip() for s in job.get("required_skills") or [] for p in _OR.split(s)]
         offer["options"] = list(dict.fromkeys(normalize_skill(p) or p for p in parts if p))
     elif kind == "avoid_industry":
-        from app.agents.job_search import INDUSTRY_TERMS, industry_pattern
-
-        text = f"{job.get('title') or ''}\n{job.get('company') or ''}\n{job.get('description') or ''}".lower()
-        offer["options"] = sorted(INDUSTRY_TERMS, key=lambda name: (not industry_pattern([name]).search(text), name))
+        theirs = industries_of(job)
+        offer["options"] = sorted(INDUSTRY_TERMS, key=lambda name: (name not in theirs, name))
     elif kind == "salary_min":
         currency = preferences.get("salary_currency") or preference_currency()
         offer["currency"] = currency

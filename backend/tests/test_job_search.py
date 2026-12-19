@@ -366,3 +366,26 @@ def test_kept_jobs_follow_the_last_ranking_up_to_the_cap(monkeypatch):
     monkeypatch.setattr(job_search, "MAX_KEPT_JOBS", 2)
     jobs = [_job("c"), _job("a"), _job("b"), _job("unranked")]
     assert _kept(jobs, BEFORE, order=["a", "b", "c"]) == ["a", "b"]
+
+
+def _read(job_id, **extra):
+    """A job as the graph keeps it once it's read: without its text."""
+    return {k: v for k, v in _job(job_id, **extra).items() if k != "description"}
+
+
+def test_only_remote_drops_the_jobs_in_cities():
+    jobs = [_read("pune"), _read("remote", location="Remote", remote=True), _read("nowhere", location="")]
+    assert _kept(jobs, BEFORE | {"locations": ["Remote"], "remote_ok": True}) == ["remote"]
+
+
+def test_an_industry_avoided_later_drops_jobs_already_read():
+    jobs = [_read("lender", industries=["fintech"]), _read("shop", industries=["ecommerce"]), _read("plain", industries=[])]
+    assert _kept(jobs, BEFORE | {"avoid_industries": ["fintech companies"]}) == ["shop", "plain"]
+
+
+def test_a_job_whose_industry_is_not_known_is_looked_at_again():
+    """Dropped, so that the new search finds it with its text."""
+    jobs = [_read("read before industries were noted"), _read("noted", industries=[])]
+    assert _kept(jobs, BEFORE | {"avoid_industries": ["fintech"]}) == ["noted"]
+    assert _kept(jobs, BEFORE | {"avoid_industries": ["real estate"]}) == []
+    assert len(_kept(jobs, BEFORE | {"locations": ["Pune"]})) == 2  # nothing new to check

@@ -32,6 +32,7 @@ from app.core.guardrails import (
     detect_prompt_injection,
     sanitize_text,
 )
+from app.core.industries import split_industries
 from app.core.llm_client import get_structured_completion
 
 logger = logging.getLogger(__name__)
@@ -310,6 +311,7 @@ def build_preferences(
     role_words = set(role.lower().split())
     exclude = [word.lower() for word in _clean_list(raw.get("exclude"), MAX_EXCLUDES, 40)
                if not set(word.lower().split()) & role_words]  # never exclude the role itself
+    industries, exclude = split_industries(exclude, user_text)
 
     must_have = [s for s in _clean_list(raw.get("must_have_skills"), MAX_MUST_HAVE_SKILLS, 40) if _mentioned(s, user_text)]
     insisted = {s.lower() for s in must_have}
@@ -327,6 +329,7 @@ def build_preferences(
         "must_have_skills": must_have,
         "nice_to_have_skills": nice_to_have,
         "exclude": exclude,
+        **({"avoid_industries": industries} if industries else {}),
         "query": message,
     }
 
@@ -484,9 +487,14 @@ async def interpret_refinement(
 
     updated = intent.preferences
     updated["query"] = current.get("query") or message
+    # The model isn't shown the industries already skipped, so it can only add some
+    skipped = current.get("avoid_industries") or []
+    updated["avoid_industries"] = [*skipped, *(i for i in updated.get("avoid_industries") or [] if i not in skipped)]
     keys = ("role", "locations", "remote_ok", "salary_min", "seniority", "must_have_skills", "nice_to_have_skills", "exclude")
     # Searches from before a setting existed don't have it, which is the same as empty
     changes = {k: updated[k] for k in keys if updated[k] != current.get(k, [] if k == "nice_to_have_skills" else None)}
+    if updated["avoid_industries"] != skipped:
+        changes["avoid_industries"] = updated["avoid_industries"]
     if "salary_min" in changes and changes["salary_min"] is None:
         changes["salary_min"] = 0  # "no minimum": 0 survives exclude_none and turns the filter off
     if not changes:

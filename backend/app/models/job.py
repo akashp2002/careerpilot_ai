@@ -20,6 +20,8 @@ class AnalyzedJob(BaseModel):
     description_length: int = 0
     # Every technology the posting names (must_haves.read_posting)
     posting_skills: Optional[dict] = None
+    # The industries it names (industries.industries_of)
+    industries: Optional[list[str]] = None
     # "llm", or "rules" when the model couldn't analyze it (not cached)
     analysis_method: str = "llm"
 

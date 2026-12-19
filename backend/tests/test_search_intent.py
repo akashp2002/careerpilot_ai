@@ -232,3 +232,25 @@ async def test_refinement_keeps_the_current_remote_setting(monkeypatch):
 def test_summary_mentions_mid_level():
     prefs = build_preferences(_raw(seniority="mid"), "backend in bangalore", "INR")
     assert summarize(prefs).startswith("Searching for mid-level Backend Engineer roles")
+
+
+def test_an_industry_to_skip_is_about_the_company():
+    """"No fintech" used to be looked for in job titles only, where it hardly ever is."""
+    prefs = build_preferences(_raw(exclude=["fintech companies", "sales"]), "backend jobs, no fintech companies or sales roles", "INR")
+    assert prefs["avoid_industries"] == ["fintech"] and prefs["exclude"] == ["sales"]
+    assert "skipping sales roles, skipping fintech companies" in summarize(prefs)
+
+
+def test_a_kind_of_job_to_skip_stays_about_the_title():
+    prefs = build_preferences(_raw(exclude=["consulting"]), "backend jobs, no consulting roles", "INR")
+    assert prefs["exclude"] == ["consulting"] and "avoid_industries" not in prefs
+
+
+async def test_a_refinement_adds_to_the_industries_already_skipped(monkeypatch):
+    _fake_model(monkeypatch, _raw(exclude=["crypto"]))
+    current = build_preferences(_raw(), "x", "INR") | {"avoid_industries": ["fintech"]}
+    _, changes = await search_intent.interpret_refinement("no crypto either", current, PROFILE, "INR")
+    assert changes == {"avoid_industries": ["fintech", "crypto"]}
+    _fake_model(monkeypatch, _raw(seniority="senior"))
+    _, changes = await search_intent.interpret_refinement("senior only", current, PROFILE, "INR")
+    assert changes == {"seniority": "senior"}

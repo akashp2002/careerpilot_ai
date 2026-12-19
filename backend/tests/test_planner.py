@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.agents.hitl import removed_places
 from app.agents.state import REPLACE, entries
 from app.agents import planner
 from app.agents.planner import broaden_by_rules, finalize_plan
@@ -301,3 +302,25 @@ def test_experienced_searches_skip_internships():
 
 def is_replace(update) -> bool:
     return isinstance(update, dict) and REPLACE in update
+
+
+def test_a_place_the_user_took_out_is_never_added_back():
+    raw = {"search_terms": [], "extra_locations": ["Secunderabad", "Bengaluru"]}
+    prefs = PREFS | {"locations": ["Hyderabad"], "removed_locations": ["Bangalore"]}
+    previous = {"terms": ["Software Engineer"], "locations": ["Hyderabad", "Bangalore"], "pages": 1}
+    assert finalize_plan(raw, prefs, previous)["locations"] == ["Hyderabad", "Secunderabad"]
+    assert "Bangalore" in planner.build_context(prefs, {})
+    assert "took_out" not in planner.build_context(PREFS, {})
+
+
+def test_only_remote_gets_no_cities():
+    plan = finalize_plan({"extra_locations": ["Pune"]}, PREFS | {"locations": ["Remote"], "remote_ok": True})
+    assert plan["locations"] == ["Remote"]
+
+
+def test_places_taken_out_are_remembered_until_asked_for_again():
+    first = {"locations": ["Hyderabad", "Bangalore"]}
+    second = {"locations": ["Bangalore"], "removed_locations": removed_places(first, {"locations": ["Bangalore"]})}
+    assert second["removed_locations"] == ["Hyderabad"]
+    assert removed_places(second, {"locations": ["Remote"]}) == ["Hyderabad", "Bangalore"]
+    assert removed_places(second, {"locations": ["Bangalore", "hyderabad"]}) == []

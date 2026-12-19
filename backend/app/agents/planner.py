@@ -42,6 +42,7 @@ from app.agents.state import GraphState, replace
 from app.core import ai_log
 from app.core.database import AsyncSessionLocal
 from app.core.guardrails import detect_prompt_injection, sanitize_text
+from app.core.job_locations import location_matches
 from groq import BadRequestError
 
 from app.core.llm_client import get_structured_completion, groq_tool_turn
@@ -69,7 +70,7 @@ MAX_EXCLUDES = 10
 PLAN_CACHE_TTL_HOURS = 6
 # Bump when the rules code applies to a plan change; the prompt, the tools and
 # the model are part of the key already
-PLAN_CACHE_VERSION = "plan3"
+PLAN_CACHE_VERSION = "plan4"
 # Freshers don't need senior roles taking up the analysis slots, and
 # experienced people don't need internships
 _SENIOR_TITLE_WORDS = ["senior", "sr", "lead", "principal", "staff", "manager", "head", "director"]
@@ -216,7 +217,8 @@ def finalize_plan(
     """The plan the search will run, from whatever the model proposed.
 
     The user's request bounds the plan: their role is always the first term,
-    their locations are always searched, remote only when they allow it,
+    their locations are always searched and the ones they took out never are,
+    remote only when they allow it,
     and the model can't exclude words of the role being searched. The model
     may only exclude words it saw in listing titles it probed (or that an
     earlier round already excluded): an exclusion needs evidence, since it
@@ -235,7 +237,11 @@ def finalize_plan(
     user_cities = [loc for loc in preferences.get("locations") or [] if not is_remote_location(loc)]
     previous_cities = [loc for loc in (previous or {}).get("locations") or [] if not is_remote_location(loc)]
     proposed_cities = [loc for loc in _list(raw.get("extra_locations")) if isinstance(loc, str) and not is_remote_location(loc)]
-    cities = _unique([*user_cities, *previous_cities, *proposed_cities], MAX_CITIES, 80)
+    removed = preferences.get("removed_locations") or []
+    # Nearby places only widen a search in a city, and never one the user took out
+    added_cities = [loc for loc in [*previous_cities, *proposed_cities]
+                    if user_cities and not any(location_matches(loc, False, place) for place in removed)]
+    cities = _unique([*user_cities, *added_cities], MAX_CITIES, 80)
 
     allowed = _remote_allowed(preferences)
     if allowed is False:
@@ -434,6 +440,8 @@ def build_context(preferences: dict, profile: dict, previous: dict | None = None
         "avoid": preferences.get("exclude") or [],
         "their_words": preferences.get("query") or "",
     }
+    if preferences.get("removed_locations"):
+        request["places_they_took_out"] = preferences["removed_locations"]
     parts = [
         f"Candidate background:\n{candidate_background(profile)}",
         f"Search request:\n{json.dumps(request)}",

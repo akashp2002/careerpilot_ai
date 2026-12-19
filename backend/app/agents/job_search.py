@@ -23,6 +23,8 @@ import re
 
 from app.agents.state import GraphState
 from app.core.avoid import ruled_out
+from app.core.industries import INDUSTRY_TERMS, company_text, industries_of, industry_name, industry_pattern
+from app.core.industries import word_pattern as exclusion_pattern
 from app.core.job_locations import is_remote_text, location_matches, remote_open_to_market
 from app.mcp_servers.job_board_client import (
     _dedupe_listings,
@@ -62,43 +64,6 @@ def plan_from_preferences(preferences: dict) -> dict:
     }
 
 
-def exclusion_pattern(words: list[str]) -> re.Pattern | None:
-    words = [w.strip().lower() for w in words if w and w.strip()]
-    if not words:
-        return None
-    return re.compile(r"(?<![a-z0-9])(?:" + "|".join(re.escape(w) for w in words) + r")(?![a-z0-9])")
-
-
-# "No fintech": an industry rarely appears in a job title, so these are looked
-# for in the title, the company name and the description, with the words
-# postings use for it. An industry not listed here is matched as written.
-INDUSTRY_TERMS = {
-    "fintech": ["fintech", "financial technology", "neobank", "digital lending", "lending platform",
-                "payment gateway", "payments platform", "digital payments"],
-    "crypto": ["crypto", "cryptocurrency", "blockchain", "web3", "defi", "nft"],
-    "gambling": ["gambling", "betting", "casino", "real money gaming", "fantasy sports"],
-    "edtech": ["edtech", "ed-tech", "education technology", "online learning platform"],
-    "adtech": ["adtech", "ad tech", "advertising technology", "programmatic advertising"],
-    "healthtech": ["healthtech", "health tech", "healthcare technology", "digital health"],
-    "insurance": ["insurance", "insurtech"],
-    "banking": ["banking", "bank"],
-    "consulting": ["consulting", "consultancy"],
-    "staffing": ["staffing", "recruitment agency", "placement agency"],
-    "defense": ["defense", "defence", "military"],
-    "ecommerce": ["e-commerce", "ecommerce", "online retail"],
-    "gaming": ["gaming", "game studio", "video games"],
-}
-INDUSTRY_TEXT_CHARS = 3000
-
-
-def industry_pattern(industries: list[str]) -> re.Pattern | None:
-    words = []
-    for industry in industries or []:
-        key = industry.strip().lower()
-        words += INDUSTRY_TERMS.get(key) or INDUSTRY_TERMS.get(key.removesuffix(" companies")) or [key]
-    return exclusion_pattern(words)
-
-
 def posting_age_days(posted_at, now: datetime | None = None) -> int | None:
     """Days since the posting went up; None when the source gave no usable date."""
     if not posted_at:
@@ -131,13 +96,12 @@ def filter_listings(listings: list[dict], terms: list[str], exclude: list[str],
     kept, excluded, off_target, too_old = [], 0, 0, 0
     for job in listings:
         title = job.get("title") or ""
-        about = f"{title}\n{job.get('company') or ''}\n{(job.get('description') or '')[:INDUSTRY_TEXT_CHARS]}"
         age = posting_age_days(job.get("posted_at"), now)
         if age is not None and age > max_age_days:
             too_old += 1
         elif excluded_re and excluded_re.search(title.lower()):
             excluded += 1
-        elif (industry_re and industry_re.search(about.lower())) or ruled_out(job, preferences or {}):
+        elif (industry_re and industry_re.search(company_text(job))) or ruled_out(job, preferences or {}):
             excluded += 1
         elif job.get("source") == "remoteok" and not remote_open_to_market(job.get("location") or ""):
             off_target += 1
@@ -169,11 +133,17 @@ def jobs_that_still_fit(jobs: list[dict], before: dict, now: dict, exclude: list
     title, is in an avoided industry, or is now past the age limit. Adding a
     place drops nothing. At most MAX_KEPT_JOBS stay, the best ranked first
     (previous_order: job ids in their last ranking).
+
+    These jobs come without their text. When it would be needed to tell the
+    industry (one that wasn't noted on the job), the job is dropped too: the new
+    search finds it again, text included, and checks it like any other.
     """
     if not _same(now.get("role"), before.get("role")):
         return []
     excluded_re = exclusion_pattern(exclude)
-    industry_re = industry_pattern(now.get("avoid_industries") or [])
+    avoided = {industry_name(i) for i in now.get("avoid_industries") or []}
+    industry_re = industry_pattern(sorted(avoided))
+    added = avoided - {industry_name(i) for i in before.get("avoid_industries") or []}
     places = [p for p in now.get("locations") or [] if p and not is_remote_location(p)]
     removed = [p for p in before.get("locations") or []
                if p and not any(_same(p, q) for q in now.get("locations") or [])]
@@ -185,16 +155,19 @@ def jobs_that_still_fit(jobs: list[dict], before: dict, now: dict, exclude: list
     for job in jobs:
         title = job.get("title") or ""
         location = job.get("location") or ""
-        about = f"{title}\n{job.get('company') or ''}\n{(job.get('description') or '')[:INDUSTRY_TEXT_CHARS]}"
         age = posting_age_days(job.get("posted_at"), today)
         if age is not None and age > MAX_POSTING_AGE_DAYS:
             continue
-        if (excluded_re and excluded_re.search(title.lower())) or (industry_re and industry_re.search(about.lower())):
+        if (excluded_re and excluded_re.search(title.lower())) or (industry_re and industry_re.search(company_text(job))):
+            continue
+        if avoided & set(industries_of(job)):
+            continue
+        if "description" not in job and added and (job.get("industries") is None or added - set(INDUSTRY_TERMS)):
             continue
         if job.get("remote") or is_remote_text(location):
             if remote_off:
                 continue
-        elif removed_city and places and not any(location_matches(location, False, p) for p in places):
+        elif removed_city and not any(location_matches(location, False, p) for p in places):
             continue
         kept.append(job)
 
