@@ -1,6 +1,6 @@
 import pytest
 
-from app.core.job_locations import location_matches, open_to_market, remote_open_to_market
+from app.core.job_locations import location_matches, open_to_market, place_key, remote_open_to_market
 
 
 @pytest.mark.parametrize("location, remote, country, expected", [
@@ -44,6 +44,31 @@ def test_open_to_market(location, remote, country, expected):
 ])
 def test_location_matches(job, remote, wanted, expected):
     assert location_matches(job, remote, wanted) is expected
+
+
+@pytest.mark.parametrize("location, remote, expected", [
+    ("Bengaluru, India", False, "bangalore"),
+    ("Bangalore, Karnataka", False, "bangalore"),
+    ("Kenchanahalli, Bangalore", False, "bangalore"),
+    ("IN-Bangalore-MSO", False, "bangalore"),
+    ("Bangalore, India (Office - Bengaluru)", False, "bangalore"),
+    ("Bangalore - Remote", True, "bangalore"),
+    ("New Delhi, India", False, "delhi"),
+    ("Gurugram, Haryana", False, "gurgaon"),
+    ("Mumbai, India; Bengaluru, India", False, "bangalore+mumbai"),
+    ("Bengaluru, Mumbai", False, "bangalore+mumbai"),
+    ("Remote - India", False, "remote"),
+    ("Remote, Global", True, "remote"),
+    ("Worldwide", True, "remote"),
+    ("Remote, United States", True, "remote abroad"),
+    ("Surat, Gujarat", False, "surat"),
+    ("Surat", False, "surat"),
+    ("India", False, ""),
+    ("", False, ""),
+    (None, False, ""),
+])
+def test_place_key(location, remote, expected):
+    assert place_key(location, remote) == expected
 
 
 def test_remote_with_only_work_style_words_is_open():

@@ -7,6 +7,8 @@ and "Remote" often means "remote within the US", so:
 - a job is open to the market if it's in an Indian city, says India, or is
   remote with no country attached ("Remote", "Remote - Anywhere", "Remote,
   APAC") rather than remote somewhere else ("Remote, United Kingdom")
+- two postings are in the same place when they name the same city, however
+  it's spelled (place_key)
 - a city search matches the city's other spellings (Bangalore/Bengaluru,
   Gurgaon/Gurugram) and places within commuting distance are not assumed
 """
@@ -32,6 +34,8 @@ _CITY_GROUPS = [
 _ALIASES = {name: group for group in _CITY_GROUPS for name in group}
 
 _MARKET = re.compile(r"(?<![a-z])(?:india|" + "|".join(sorted({re.escape(n) for g in _CITY_GROUPS for n in g}, key=len, reverse=True)) + r")(?![a-z])")
+_CITY = re.compile(r"(?<![a-z])(?:" + "|".join(map(re.escape, _ALIASES)) + r")(?![a-z])")
+_COUNTRY = re.compile(r"(?<![a-z])(?:india|ind|in)(?![a-z])|[^a-z]+")
 # A remote job that names another country is remote within that country
 _FOREIGN = re.compile(r"(?<![a-z])(?:" + "|".join([
     "united states", "usa", "us", "u\\.s\\.", "canada", "mexico", "brazil", "argentina", "colombia",
@@ -79,6 +83,26 @@ def open_to_market(location: str, is_remote: bool = False, country: str | None =
     if in_market(location) or (country or "").upper() == "IN":
         return True
     return (is_remote or is_remote_text(location)) and remote_open_to_market(location)
+
+
+def place_key(location: str, is_remote: bool = False) -> str:
+    """
+    One name for where a job is, so two postings can be compared.
+
+    "Bengaluru, India", "Bangalore, Karnataka" and "Agara, Bangalore" are all
+    "bangalore"; a job in several cities names them all, in a fixed order.
+    Without a known city it's "remote" (kept apart from a remote job tied to
+    another country), or else the first place named ("Surat, Gujarat" is
+    "surat"), or "" when there is none ("India").
+    """
+    text = (location or "").lower()
+    cities = sorted({_ALIASES[name][0] for name in _CITY.findall(text)})
+    if cities:
+        return "+".join(cities)
+    if is_remote or is_remote_text(text):
+        return "remote" if remote_open_to_market(text) else "remote abroad"
+    places = (" ".join(_COUNTRY.sub(" ", part).split()) for part in re.split(r"[,;(/|]", text))
+    return next((place for place in places if place), "")
 
 
 def location_matches(job_location: str, is_remote: bool, wanted: str) -> bool:

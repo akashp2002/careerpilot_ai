@@ -165,6 +165,56 @@ async def test_cross_posted_jobs_are_deduplicated(monkeypatch):
     assert len(result["raw_listings"]) == 1
 
 
+def _posting(id, location, source="adzuna", company="Infosys", **extra):
+    return {"id": id, "source": source, "title": "AI Engineer", "company": company, "location": location, **extra}
+
+
+async def test_the_same_job_in_two_cities_is_two_jobs(monkeypatch):
+    places = {"Chennai": "Chennai, Tamil Nadu", "Bangalore": "Bangalore, Karnataka"}
+
+    async def by_city(role, location, page):
+        return [_posting(f"a-{location}", places[location])]
+
+    async def company_page(role, location, page):  # Infosys' own page has the Bangalore job too
+        return [_posting("c-1", "Bengaluru, India", source="company")] if location == "Bangalore" else []
+
+    _patch_sources(monkeypatch, adzuna=by_city, companies=company_page)
+    plan = {"terms": ["AI Engineer"], "locations": ["Chennai", "Bangalore"], "sources": ["adzuna", "companies"],
+            "exclude": [], "pages": 1}
+
+    result = await job_search.job_search_node(_state(plan))
+
+    # one per city, and the company's own posting stands for Bangalore
+    assert sorted(j["id"] for j in result["raw_listings"]) == ["a-Chennai", "c-1"]
+    assert len(set(result["seen_listing_keys"])) == 2
+
+
+async def test_a_job_seen_in_one_city_does_not_hide_it_in_another(monkeypatch):
+    async def both(role, location, page):
+        return [_posting("1", "Bangalore, Karnataka"), _posting("2", "Chennai, Tamil Nadu")]
+
+    _patch_sources(monkeypatch, adzuna=both)
+    plan = {"terms": ["AI Engineer"], "locations": ["Chennai"], "sources": ["adzuna"], "exclude": [], "pages": 1}
+    seen = [job_board_client.listing_key(_posting("0", "Bengaluru"))]
+
+    result = await job_search.job_search_node(_state(plan, search_round=1, seen_listing_keys=seen))
+
+    assert [j["id"] for j in result["raw_listings"]] == ["2"]
+
+
+async def test_a_remote_job_abroad_does_not_replace_the_one_open_to_india(monkeypatch):
+    async def remote(role):
+        return [_posting("us", "Remote, United States", source="remoteok", remote=True),
+                _posting("in", "Remote, India", source="remoteok", remote=True)]
+
+    _patch_sources(monkeypatch, remoteok=remote)
+    plan = {"terms": ["AI Engineer"], "locations": ["Remote"], "sources": ["remoteok"], "exclude": [], "pages": 1}
+
+    result = await job_search.job_search_node(_state(plan))
+
+    assert [j["id"] for j in result["raw_listings"]] == ["in"]
+
+
 async def test_client_reuses_a_recent_result(monkeypatch):
     sent = []
 

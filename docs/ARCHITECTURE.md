@@ -121,7 +121,7 @@ flowchart LR
 - Concurrent searches across Adzuna, RemoteOK and the company job index (about 1,500 jobs from 75 companies' own careers boards) through an MCP server
 - City spellings are matched (Bangalore/Bengaluru, Gurgaon/Gurugram), and remote jobs limited to another country are dropped
 - Long postings are analyzed from their requirements, not their "About us", within Groq's per-minute token limit
-- Cross-source deduplication using normalized title and company keys; sources are interleaved so remote listings aren't crowded out
+- Cross-source deduplication on title, company and city (any spelling of it), so the same role in Chennai and in Bangalore stays two jobs; sources are interleaved so remote listings aren't crowded out
 - Salaries carry their currency (INR/GBP/USD/... per source); the salary filter only compares like with like
 - Searches run in the background with live progress over server-sent events; closing the tab doesn't stop them, and reconnecting replays the result
 

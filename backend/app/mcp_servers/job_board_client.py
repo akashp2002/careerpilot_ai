@@ -20,6 +20,7 @@ import time
 
 from fastmcp import Client
 
+from app.core.job_locations import place_key
 from app.mcp_servers.job_board_server import mcp
 
 RESULT_TTL_SECONDS = 10 * 60
@@ -96,12 +97,14 @@ async def search_remoteok_via_mcp(role: str, results_limit: int = 10) -> list[di
 
 
 def listing_key(job: dict) -> str:
-    """Same job posted twice (two sources, or two search terms) -> same key."""
-    return f"{(job.get('title') or '').strip().lower()}|{(job.get('company') or '').strip().lower()}"
+    """Same job posted twice (two sources, or two search terms) -> same key.
+    The same title at the same company in another city is another job."""
+    place = place_key(job.get("location") or "", bool(job.get("remote")))
+    return f"{(job.get('title') or '').strip().lower()}|{(job.get('company') or '').strip().lower()}|{place}"
 
 
 def _dedupe_listings(listings: list[dict]) -> list[dict]:
-    """Dedupes cross-posted jobs by normalized title+company pair, then
+    """Dedupes cross-posted jobs by normalized title, company and city, then
     orders them deterministically so repeated searches with the same
     underlying jobs consistently select the same subset - maximizing JD
     Analysis cache hit rate across runs, since the external APIs don't
