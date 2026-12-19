@@ -12,7 +12,7 @@ import logging
 
 from app.agents.state import GraphState
 from app.core.job_analyzer import analyze_job_batch
-from app.core.job_cache import get_cached_analyses, save_to_cache
+from app.core.job_cache import analysis_fields, analysis_key, get_cached_analyses, save_to_cache
 from app.core.must_haves import posting_skills
 from app.core.shortlist import shortlist
 
@@ -51,11 +51,15 @@ async def jd_analysis_node(state: GraphState) -> dict:
 
     cached_results = []
     needs_analysis = []
+    copies: dict[str, list[dict]] = {}  # the same posting under other ids, by its text
     for job in chosen:
         key = (job.get("id", ""), job.get("source", ""))
         if key in cache_map:
             cached_results.append({**job, **cache_map[key]})
+        elif (text := analysis_key(job)) in copies:
+            copies[text].append(job)
         else:
+            copies[text] = []
             needs_analysis.append(job)
 
     logger.info("%d from cache, analyzing %d fresh (batches of %d)", len(cached_results), len(needs_analysis), BATCH_SIZE)
@@ -75,21 +79,23 @@ async def jd_analysis_node(state: GraphState) -> dict:
             return_exceptions=True,
         )
 
-        fresh_analyzed = []
+        read = []  # (listing, its analysis)
         for batch, result in zip(batches, batch_results):
             if isinstance(result, Exception):
                 # analyze_job_batch falls back to rules itself; this is a bug guard
                 titles = [j.get("title") for j in batch]
                 logger.warning("Batch failed for %s: %r", titles, result)
                 continue
-            fresh_analyzed.extend([r.model_dump() for r in result])
+            read.extend((listing, r.model_dump()) for listing, r in zip(batch, result))
 
-        by_rules = sum(job.get("analysis_method") == "rules" for job in fresh_analyzed)
+        by_rules = sum(job.get("analysis_method") == "rules" for _, job in read)
         if by_rules:
-            logger.warning("%d of %d jobs analyzed by rules only", by_rules, len(fresh_analyzed))
+            logger.warning("%d of %d jobs analyzed by rules only", by_rules, len(read))
         # Rules-only analyses aren't cached, so the model gets another go next time
-        await save_to_cache([job for job in fresh_analyzed if job.get("analysis_method") != "rules"])
-        analyzed.extend(fresh_analyzed)
+        await save_to_cache([pair for pair in read if pair[1].get("analysis_method") != "rules"])
+        for listing, job in read:
+            # A copy keeps its own id, city, salary and link
+            analyzed += [job, *({**copy, **analysis_fields(job)} for copy in copies[analysis_key(listing)])]
 
     # The listings are all new (job_search drops ones seen before), so they're
     # added to the jobs already analyzed. The planner starts that list: empty

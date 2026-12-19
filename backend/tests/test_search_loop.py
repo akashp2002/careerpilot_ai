@@ -21,10 +21,11 @@ def world(monkeypatch):
 
     async def adzuna(role, location, results_limit=10, page=1):
         return [{"id": f"a-{role}-{location}-{page}-{i}", "source": "adzuna", "title": role,
-                 "company": f"{location}-{page}-{i}"} for i in range(3)]
+                 "company": f"{location}-{page}-{i}", "description": f"Posting {location}-{page}-{i}"} for i in range(3)]
 
     async def remoteok(role, results_limit=10):
-        return [{"id": f"r-{role}", "source": "remoteok", "title": role, "company": "Remote Co"}]
+        return [{"id": f"r-{role}", "source": "remoteok", "title": role, "company": "Remote Co",
+                 "description": "Remote posting"}]
 
     async def no_cache(jobs):
         return {}

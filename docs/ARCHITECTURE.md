@@ -162,6 +162,7 @@ flowchart LR
 - Daily ingestion pipeline from three hiring-system APIs into a PostgreSQL index, with whole-word title search, per-board replacement and failure isolation
 - Pooled PostgreSQL connections for LangGraph checkpoints
 - Structured outputs on Groq with schema validation; a schema mismatch or exhausted rate limit falls back to Gemini with the same schema
+- Job analyses cached for 14 days under a hash of the posting's title and text, plus the model, prompt and output format that read it. An edited posting is read again as soon as its new text is fetched, even though its id is the same, and one posting listed under two ids is read once. Location, salary, date and link always come from the listing. Analyses made by rules alone aren't cached (`app/core/job_cache.py`)
 - Search plans cached for 6 hours under a hash of exactly what the planner is told (the request, the user's wording, recent titles, years, city, top skills), its prompt, tools and model (degraded plans aren't cached). A repeated search skips the planner, and two people share a plan only if the planner would be asked the same thing for both
 - Logging out (or an expired login) clears cached API data and the tab's search results
 - Typed React API clients and query-based server state
