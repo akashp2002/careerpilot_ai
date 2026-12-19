@@ -85,6 +85,17 @@ export interface ExplanationStrength {
   resume_quote: string;
   /** Where the quote is: "Backend Engineer at Acme", "Project: Chat app" */
   source: string;
+  /** strong: at work, in production or with a result. moderate: at work, or in a project */
+  evidence?: "strong" | "moderate";
+}
+
+/** Something the resume mentions without showing it was done */
+export interface ExplanationWeak {
+  requirement: string;
+  /** null: it's only in the skills list */
+  resume_quote: string | null;
+  source: string | null;
+  how_to_close: string | null;
 }
 
 export interface ExplanationGap {
@@ -95,11 +106,12 @@ export interface ExplanationGap {
 export type ExplanationEvent =
   | { type: "status"; message: string }
   | ({ type: "strength" } & ExplanationStrength)
+  | ({ type: "weak" } & ExplanationWeak)
   | ({ type: "gap" } & ExplanationGap)
   | { type: "verdict"; text: string }
   | {
       type: "complete";
-      explanation: { verdict: string; strengths: ExplanationStrength[]; gaps: ExplanationGap[] };
+      explanation: { verdict: string; strengths: ExplanationStrength[]; weak?: ExplanationWeak[]; gaps: ExplanationGap[] };
       /** Claims left out because the resume or the job didn't back them */
       dropped: number;
       cached: boolean;

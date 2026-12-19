@@ -88,6 +88,7 @@ def replay(cached: dict):
     """The events of a cached explanation, in the order they were streamed."""
     explanation = cached["explanation"]
     events = [{"type": "strength", **s} for s in explanation["strengths"]]
+    events += [{"type": "weak", **w} for w in explanation["weak"]]
     events += [{"type": "gap", **g} for g in explanation["gaps"]]
     events.append({"type": "verdict", "text": explanation["verdict"]})
     events.append({"type": "complete", **cached, "cached": True})
@@ -122,7 +123,8 @@ class ExplanationRuns:
                 async for event in explain_stream(job, profile):
                     if event["type"] == "complete":
                         result = {"explanation": event["explanation"], "dropped": event["dropped"]}
-                        await store(key, result)
+                        if event["checked"]:  # otherwise opening it again gives the check another go
+                            await store(key, result)
                         await run.add({**event, "cached": False}, done=True)
                     else:
                         await run.add(event)

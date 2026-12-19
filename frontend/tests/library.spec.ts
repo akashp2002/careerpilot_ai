@@ -156,3 +156,29 @@ test('jobs missing a must-have skill are set apart and not counted', async ({ pa
   await expect(lacking).toBeVisible();
   await expect(page.getByText('FastAPI: not mentioned')).toBeVisible();
 });
+
+test('an explanation keeps weak evidence apart from what backs the match up', async ({ page }) => {
+  const explanation = {
+    verdict: 'Your Python work fits; Kubernetes is the part to build.',
+    strengths: [{ requirement: 'Python', resume_quote: 'Built payment APIs in Python', source: 'Engineer at Acme', evidence: 'moderate' }],
+    weak: [
+      { requirement: 'Kubernetes', resume_quote: 'Completed a Kubernetes workshop', source: 'Engineer at Acme', how_to_close: 'Run a small cluster' },
+      { requirement: 'Docker', resume_quote: null, source: null, how_to_close: null },
+    ],
+    gaps: [],
+  };
+  await page.route(/\/explanation$/, (route) => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' }, contentType: 'text/event-stream',
+    body: `data: ${JSON.stringify({ type: 'complete', explanation, dropped: 0, cached: true })}\n\n`,
+  }));
+  await page.goto('/searches');
+  await page.getByRole('link', { name: 'Backend Engineer' }).click();
+  const card = page.locator('.job-card').first();
+  await card.getByRole('button', { name: 'Why this match?' }).click();
+
+  await expect(card.locator('section', { hasText: 'What backs it up' })).toContainText('Moderate evidence');
+  const weak = card.locator('section', { hasText: 'Mentioned, but weak' });
+  await expect(weak).toContainText('Completed a Kubernetes workshop');
+  await expect(weak).toContainText("It's in your skills list, but no job or project shows it.");
+  await expect(card.locator('section', { hasText: 'What backs it up' })).not.toContainText('Kubernetes');
+});

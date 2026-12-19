@@ -95,6 +95,17 @@
   color: var(--success);
 }
 
+.explanation-requirement--weak {
+  color: var(--text-secondary);
+}
+
+.explanation-evidence {
+  margin-left: 10px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
 .explanation-requirement--gap {
   color: var(--warning);
 }

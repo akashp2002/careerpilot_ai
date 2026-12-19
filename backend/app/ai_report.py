@@ -20,7 +20,8 @@ from app.core import ai_log, usage
 from app.models.db_models import AICall, UsageCounter
 
 STEPS = {"resume": "Reading resumes", "chat": "Chat and refinements", "plan": "Planning searches",
-         "job_analysis": "Reading job posts", "explanation": "Match explanations"}
+         "job_analysis": "Reading job posts", "explanation": "Match explanations",
+         "evidence": "Checking evidence"}
 PROBLEMS = {ai_log.RATE_LIMITED: "asked to slow down", ai_log.DAILY_QUOTA: "daily quota used up",
             ai_log.BAD_ANSWER: "unusable answer", ai_log.TIMEOUT: "too slow", ai_log.CANCELLED: "stopped early",
             ai_log.ERROR: "other error"}

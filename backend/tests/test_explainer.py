@@ -55,11 +55,12 @@ def test_objects_are_found_by_braces_not_newlines():
 
 
 def test_quotes_must_be_in_the_resume():
-    assert find_quote("Built payment APIs in Python and Django", EVIDENCE) == (
+    assert find_quote("Built payment APIs in Python and Django", EVIDENCE)[:2] == (
         "Built payment APIs in Python and Django", "Backend Engineer at Fintech")
     # Different punctuation and spacing: the resume's own words are shown
-    quote, where = find_quote("Cut p95 latency by 40%  with Redis caching, and query tuning", EVIDENCE)
+    quote, where, line = find_quote("Cut p95 latency by 40%  with Redis caching, and query tuning", EVIDENCE)
     assert quote == "Cut p95 latency by 40% with Redis caching and query tuning" and where.startswith("Backend")
+    assert line == "Cut p95 latency by 40% with Redis caching and query tuning on PostgreSQL"
     assert find_quote("Realtime chat with WebSockets", EVIDENCE)[1] == "Project: Chat app"
     # Reworded, invented, or stitched from two lines
     assert find_quote("Built payment APIs in Go and Kafka", EVIDENCE) is None
@@ -87,13 +88,13 @@ def test_a_named_skill_must_be_in_its_quote():
 
 # ── The verifier over a whole reply ───────────────────────────────────────────
 
-def _verify(*items):
-    verifier = Verifier(JOB, PROFILE)
+def _verify(*items, job=JOB, profile=PROFILE):
+    verifier = Verifier(job, profile)
     events = [verifier.check(parse_line(_line(**item))) for item in items]
     return verifier, events
 
 
-def test_verifier_keeps_backed_claims_and_drops_the_rest():
+async def test_verifier_keeps_backed_claims_and_drops_the_rest():
     verifier, events = _verify(
         {"type": "strength", "requirement": "Python", "resume_quote": "Built payment APIs in Python and Django"},
         {"type": "strength", "requirement": "Docker", "resume_quote": "Built payment APIs in Python and Django"},
@@ -104,23 +105,124 @@ def test_verifier_keeps_backed_claims_and_drops_the_rest():
         {"type": "gap", "requirement": "Docker", "how_to_close": "Learn Docker"},
         {"type": "verdict", "text": "A good fit: your Python payments work matches, Kafka is the gap."},
     )
-    assert [e and e["type"] for e in events] == ["strength", None, None, None, None, "gap", None, "verdict"]
+    assert [e and e["type"] for e in events] == ["strength", None, None, None, None, "gap", "weak", None]
+    assert (await verifier.finish())[-1]["type"] == "verdict"
     reasons = [d["reason"] for d in verifier.dropped]
     assert reasons == ["quote doesn't mention the skill", "not a requirement of this job",
-                       "quote not found in the resume", "requirement already covered",
-                       "the resume shows this skill"]
+                       "quote not found in the resume", "requirement already covered"]
     result = verifier.result()
     assert result.strengths[0].source == "Backend Engineer at Fintech"
+    assert result.strengths[0].evidence == "strong"  # at work, serving 2M requests a day
     assert [g.requirement for g in result.gaps] == ["Kafka"]
+    # Docker is in the skills list, and nothing else on the resume shows it
+    assert [(w.requirement, w.resume_quote, w.how_to_close) for w in result.weak] == [("Docker", None, "Learn Docker")]
 
 
-def test_a_verdict_naming_skills_from_nowhere_is_replaced():
+async def test_a_verdict_naming_skills_from_nowhere_is_replaced():
     verifier, events = _verify(
         {"type": "strength", "requirement": "Python", "resume_quote": "Built payment APIs in Python and Django"},
         {"type": "verdict", "text": "Great fit thanks to your Kubernetes and Terraform experience."},
     )
-    assert events[1]["text"] == "Good match: 1 requirement backed by your resume, no clear gaps."
+    assert (await verifier.finish())[-1]["text"] == \
+        "Good match: 1 requirement backed by your resume, 1 with only weak evidence."
     assert verifier.dropped[0]["reason"] == "names a skill in neither the resume nor the job"
+
+
+# ── How much a quote proves ───────────────────────────────────────────────────
+
+LEARNER = {
+    "skills": ["Python", "Kubernetes", "Docker", "Terraform"], "education": [],
+    "experience": [{"title": "Intern", "company": "Acme", "bullets": [
+        "Completed an introductory Kubernetes workshop", "Wrote Python scripts for the support team",
+        "Shadowed senior engineers during production incident calls"]}],
+    "projects": [{"name": "Notes", "description": "Notes app built with Docker while following a tutorial",
+                  "technologies": ["Docker"]}],
+}
+OPS_JOB = {"title": "Platform Engineer", "company": "X", "required_skills": ["Kubernetes", "Docker", "Terraform", "Python"],
+           "key_responsibilities": ["Operate production clusters"], "match_tier": "stretch",
+           "score_breakdown": {"matched_skills": ["Kubernetes", "Docker", "Terraform", "Python"]}}
+
+
+def _checker(monkeypatch, *grades, error=None):
+    asked = []
+
+    async def grade(pairs):
+        asked.append(pairs)
+        if error:
+            raise error
+        return list(grades)
+
+    monkeypatch.setattr(explainer.ev, "grade_with_model", grade)
+    return asked
+
+
+async def test_a_workshop_is_weak_evidence_and_can_be_a_gap(monkeypatch):
+    asked = _checker(monkeypatch)
+    quote = {"type": "strength", "requirement": "Kubernetes", "resume_quote": "Completed an introductory Kubernetes workshop"}
+    _, events = _verify(quote, job=OPS_JOB, profile=LEARNER)
+    assert events[0]["type"] == "weak" and events[0]["source"] == "Intern at Acme"
+    # The word is on the resume, which used to be enough to throw the gap away
+    verifier, events = _verify({"type": "gap", "requirement": "Kubernetes", "how_to_close": "Run a small cluster"},
+                               job=OPS_JOB, profile=LEARNER)
+    assert events[0]["type"] == "weak" and events[0]["how_to_close"] == "Run a small cluster"
+    closing = await verifier.finish()
+    assert [e.get("requirement") for e in closing] == ["Terraform", None]  # listed only; Docker has a project
+    assert asked == []  # the rules settled it all
+
+
+async def test_duties_and_unclear_lines_are_asked_about_together(monkeypatch):
+    asked = _checker(monkeypatch, "none", "weak")
+    verifier, events = _verify(
+        {"type": "strength", "requirement": "Operate production clusters",
+         "resume_quote": "Shadowed senior engineers during production incident calls"},
+        {"type": "strength", "requirement": "Docker", "resume_quote": "Notes app built with Docker"},
+        {"type": "strength", "requirement": "Python", "resume_quote": "Wrote Python scripts for the support team"},
+        {"type": "verdict", "text": "You know Docker well, and Python."}, job=OPS_JOB, profile=LEARNER)
+    assert [e and e["type"] for e in events] == [None, None, "strength", None]
+    closing = await verifier.finish()
+    assert len(asked) == 1 and [p[0] for p in asked[0]] == ["Operate production clusters", "Docker"]
+    assert asked[0][1][2].endswith("while following a tutorial")  # the whole line, not only the part quoted
+    assert [(e["type"], e.get("requirement")) for e in closing] == [("weak", "Docker"), ("weak", "Terraform"), ("verdict", None)]
+    assert [d["reason"] for d in verifier.dropped] == ["the quote doesn't show this", "praises a skill with only weak evidence"]
+    assert closing[-1]["text"] == "Stretch: 1 requirement backed by your resume, 2 with only weak evidence."
+
+
+async def test_when_the_check_fails_nothing_unproven_is_shown_as_a_strength(monkeypatch):
+    _checker(monkeypatch, error=RuntimeError("model down"))
+    verifier, _ = _verify(
+        {"type": "strength", "requirement": "Operate production clusters",
+         "resume_quote": "Shadowed senior engineers during production incident calls"},
+        {"type": "strength", "requirement": "Docker", "resume_quote": "Notes app built with Docker"},
+        job=OPS_JOB, profile=LEARNER)
+    await verifier.finish()
+    assert verifier.unchecked and verifier.strengths == []
+    assert [w.requirement for w in verifier.weak] == ["Docker", "Terraform"]
+
+
+def test_a_better_line_on_the_resume_replaces_a_weak_quote():
+    profile = {**LEARNER, "experience": [{"title": "Intern", "company": "Acme", "bullets": [
+        "Completed an introductory Kubernetes workshop", "Deployed the search service to Kubernetes"]}]}
+    _, events = _verify({"type": "strength", "requirement": "Kubernetes",
+                         "resume_quote": "Completed an introductory Kubernetes workshop"}, job=OPS_JOB, profile=profile)
+    assert (events[0]["type"], events[0]["resume_quote"], events[0]["evidence"]) == (
+        "strength", "Deployed the search service to Kubernetes", "moderate")
+
+
+@pytest.mark.parametrize("text, praised", [
+    ("You have strong skills in Python and Docker.", True),
+    ("Your Python work fits, but you need more Docker experience.", False),
+    ("Docker is the main gap; your Python work fits.", False),
+    ("Your Python work fits the role.", False),
+])
+def test_a_verdict_may_name_a_weak_skill_only_as_one(text, praised):
+    assert explainer.praises_weak_skill(text, ["Docker"]) is praised
+
+
+def test_the_prompt_marks_lines_that_only_show_learning():
+    prompt = explainer.build_prompt(OPS_JOB, LEARNER, "stretch")
+    assert "[Intern at Acme | learning or helping only] Completed an introductory" in prompt
+    assert "[Intern at Acme] Wrote Python scripts" in prompt
+    assert "[Project: Notes | involves learning or helping] Notes app built with Docker" in prompt
 
 
 def test_prompt_contains_only_quotable_lines_and_requirements():
@@ -160,23 +262,23 @@ async def test_stream_emits_verified_items_as_lines_complete(monkeypatch):
     monkeypatch.setattr(explainer, "stream_completion", _fake_model())
     events = await _collect(explainer.explain_stream(JOB, PROFILE))
 
-    assert [e["type"] for e in events] == ["strength", "gap", "verdict", "complete"]
+    assert [e["type"] for e in events] == ["strength", "gap", "weak", "verdict", "complete"]
     complete = events[-1]
     assert complete["dropped"] == 1  # the invented Kafka quote; prose isn't a claim
-    assert set(complete["explanation"]) == {"verdict", "strengths", "gaps"}
+    assert set(complete["explanation"]) == {"verdict", "strengths", "weak", "gaps"}
 
 
 async def test_objects_on_one_line_still_stream(monkeypatch):
     monkeypatch.setattr(explainer, "stream_completion", _fake_model(REPLY.replace("\n", "")))
     events = await _collect(explainer.explain_stream(JOB, PROFILE))
-    assert [e["type"] for e in events] == ["strength", "gap", "verdict", "complete"]
+    assert [e["type"] for e in events] == ["strength", "gap", "weak", "verdict", "complete"]
 
 
 async def test_a_reply_without_a_verdict_gets_one_from_the_tier(monkeypatch):
     reply = _line(type="gap", requirement="Kafka", how_to_close="Build a small Kafka pipeline")
     monkeypatch.setattr(explainer, "stream_completion", _fake_model(reply))
     events = await _collect(explainer.explain_stream(JOB, PROFILE))
-    assert events[-2] == {"type": "verdict", "text": "Good match: 0 requirements backed by your resume, 1 gap to close."}
+    assert events[-2] == {"type": "verdict", "text": "Good match: 0 requirements backed by your resume, 1 with only weak evidence, 1 gap to close."}
 
 
 @pytest.fixture
@@ -195,11 +297,22 @@ async def test_runs_are_cached_by_job_and_resume_version(monkeypatch, runs):
     assert len(calls) == 1
     assert first[-1]["cached"] is False and again[-1]["cached"] is True
     strip = lambda events: [e for e in events if e["type"] != "status"]  # noqa: E731
-    assert [e["type"] for e in strip(first)] == [e["type"] for e in again]
+    assert sorted(e["type"] for e in strip(first)) == sorted(e["type"] for e in again)
 
     edited = {**PROFILE, "skills": [*PROFILE["skills"], "Kafka"]}
     await _collect(runs.stream(JOB, edited))
     assert len(calls) == 2  # a changed resume is a new explanation
+
+
+async def test_an_explanation_that_could_not_be_checked_is_not_kept(monkeypatch, runs):
+    calls = []
+    _checker(monkeypatch, error=RuntimeError("model down"))
+    duty = _line(type="strength", requirement="Design and build payment APIs", resume_quote="Built payment APIs in Python")
+    monkeypatch.setattr(explainer, "stream_completion", _fake_model(duty, calls=calls))
+    first = await _collect(runs.stream(JOB, PROFILE))
+    assert first[-1]["explanation"]["strengths"] == []
+    await _collect(runs.stream(JOB, PROFILE))
+    assert len(calls) == 2
 
 
 async def test_viewers_of_the_same_job_share_one_model_call(monkeypatch, runs):

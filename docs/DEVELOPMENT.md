@@ -120,6 +120,22 @@ It scores the analyzer on 8 hand-labelled postings written to cover the hard cas
 | Seniority | 50% | 88% |
 | Employment type | 62% | 100% |
 
+Resume evidence evaluation (the rules part also runs as a unit test):
+
+```powershell
+cd backend
+python -m evals.run_evidence_eval         # the rules alone, no API keys
+python -m evals.run_evidence_eval --ai    # with the model for the pairs the rules leave open
+```
+
+It grades 60 requirement and resume line pairs, written and labelled by hand for this check, not taken from real resumes. Half were used to write the rules and the prompt; these are the results on the other 30:
+
+| Metric | Quote check only (before) | Rules and model |
+| --- | --- | --- |
+| Weak evidence shown as proof | 11 of 11 | 0 of 11 |
+| Real proof called weak | 0 of 19 | 1 of 19 |
+| Same grade as the label | - | 28 of 30 |
+
 Ranking evaluation and weight fitting (runs the models locally, no API keys):
 
 ```powershell

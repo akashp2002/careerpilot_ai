@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { streamJobExplanation } from "../api/jobsApi";
-import type { ExplanationGap, ExplanationStrength } from "../api/types";
+import type { ExplanationGap, ExplanationStrength, ExplanationWeak } from "../api/types";
 import "./MatchExplanation.css";
 
 interface State {
   status: string | null;
   verdict: string | null;
   strengths: ExplanationStrength[];
+  weak: ExplanationWeak[];
   gaps: ExplanationGap[];
   dropped: number | null;
   error: string | null;
@@ -17,6 +18,7 @@ const EMPTY: State = {
   status: null,
   verdict: null,
   strengths: [],
+  weak: [],
   gaps: [],
   dropped: null,
   error: null,
@@ -51,6 +53,8 @@ export default function MatchExplanation({ sessionId, jobId }: { sessionId: stri
               return { ...s, status: event.message };
             case "strength":
               return { ...s, strengths: [...s.strengths, event] };
+            case "weak":
+              return { ...s, weak: [...s.weak, event] };
             case "gap":
               return { ...s, gaps: [...s.gaps, event] };
             case "verdict":
@@ -60,6 +64,7 @@ export default function MatchExplanation({ sessionId, jobId }: { sessionId: stri
                 ...s,
                 verdict: event.explanation.verdict,
                 strengths: event.explanation.strengths,
+                weak: event.explanation.weak ?? [],
                 gaps: event.explanation.gaps,
                 dropped: event.dropped,
                 status: null,
@@ -114,11 +119,50 @@ export default function MatchExplanation({ sessionId, jobId }: { sessionId: stri
               <ul className="explanation-list">
                 {state.strengths.map((s) => (
                   <li key={s.requirement} className="explanation-item">
-                    <span className="explanation-requirement">✓ {s.requirement}</span>
+                    <span className="explanation-requirement">
+                      ✓ {s.requirement}
+                      {s.evidence && (
+                        <span
+                          className="explanation-evidence"
+                          title={
+                            s.evidence === "strong"
+                              ? "Done at work, in production or with a result"
+                              : "Done at work or in a project, without a result to show"
+                          }
+                        >
+                          {s.evidence === "strong" ? "Strong evidence" : "Moderate evidence"}
+                        </span>
+                      )}
+                    </span>
                     <blockquote className="explanation-quote">
                       “{s.resume_quote}”
                       <cite>— your resume, {s.source}</cite>
                     </blockquote>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {state.weak.length > 0 && (
+            <section>
+              <h4>Mentioned, but weak</h4>
+              <ul className="explanation-list">
+                {state.weak.map((w) => (
+                  <li key={w.requirement} className="explanation-item">
+                    <span className="explanation-requirement explanation-requirement--weak">{w.requirement}</span>
+                    {w.resume_quote ? (
+                      <>
+                        <blockquote className="explanation-quote">
+                          “{w.resume_quote}”
+                          <cite>— your resume, {w.source}</cite>
+                        </blockquote>
+                        <p className="explanation-advice">This doesn't show you did it yourself.</p>
+                      </>
+                    ) : (
+                      <p className="explanation-advice">It's in your skills list, but no job or project shows it.</p>
+                    )}
+                    {w.how_to_close && <p className="explanation-advice">{w.how_to_close}</p>}
                   </li>
                 ))}
               </ul>

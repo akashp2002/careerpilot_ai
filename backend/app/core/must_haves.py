@@ -53,6 +53,11 @@ def _canonical(skill: str) -> str:
     return normalize_skill(skill) or skill.strip()
 
 
+def implied_by(skill: str) -> list[str]:
+    """Skills that can't be used without this one: FastAPI for Python."""
+    return _IMPLIED_BY.get(skill, [])
+
+
 def read_posting(title: str, text: str, whole: bool) -> dict:
     """The technologies a posting names, kept with the job: its text isn't."""
     both = f"{title or ''}\n{text or ''}"
@@ -74,7 +79,7 @@ def posting_skills(listing: dict, asked_for: list[str] | None = None) -> dict:
 
 
 def _state_of_one(skill: str, named: set[str], read: dict) -> str:
-    if skill.lower() in named or any(other.lower() in named for other in _IMPLIED_BY.get(skill, [])):
+    if skill.lower() in named or any(other.lower() in named for other in implied_by(skill)):
         return MET
     if skill in (read.get("doubtful") or []):
         return UNKNOWN
