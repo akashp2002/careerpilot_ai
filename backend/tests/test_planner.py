@@ -227,11 +227,40 @@ async def test_degraded_plans_are_not_cached(monkeypatch):
     assert saved == []
 
 
-def test_cache_key_depends_on_request_and_skills():
-    a = planner.plan_cache_key(PREFS, ["Python"])
-    assert a == planner.plan_cache_key(dict(PREFS), ["python "])
-    assert a != planner.plan_cache_key(PREFS | {"remote_ok": True}, ["Python"])
-    assert a != planner.plan_cache_key(PREFS, ["Java"])
+def _worked(start, title="Backend Developer", **extra):
+    return PROFILE | {"experience": [{"title": title, "start_date": start, "end_date": "Dec 2025"}]} | extra
+
+
+def test_a_plan_is_reused_only_for_the_same_question():
+    key = planner.plan_cache_key(PREFS, _worked("Jul 2025"))
+    assert key == planner.plan_cache_key(dict(PREFS), _worked("Jul 2025"))
+    assert key == planner.plan_cache_key(PREFS | {"role": "software  engineer"}, _worked("Jul 2025"))  # case and spaces
+
+    different = [
+        (PREFS, _worked("Jan 2019")),                                        # seven years, not six months
+        (PREFS, _worked("Jul 2025", title="Data Engineer")),
+        (PREFS, _worked("Jul 2025", basics={"location": "Delhi"})),
+        (PREFS, _worked("Jul 2025", skills=["Java"])),
+        (PREFS | {"query": "software jobs at early startups"}, _worked("Jul 2025")),
+        (PREFS | {"remote_ok": True}, _worked("Jul 2025")),
+        (PREFS | {"locations": ["Delhi"]}, _worked("Jul 2025")),
+        (PREFS | {"seniority": "senior"}, _worked("Jul 2025")),
+        (PREFS | {"exclude": ["sales"]}, _worked("Jul 2025")),
+        (PREFS | {"must_have_skills": ["Django"]}, _worked("Jul 2025")),
+    ]
+    keys = {planner.plan_cache_key(*args) for args in different}
+    assert key not in keys and len(keys) == len(different)
+
+
+def test_changing_the_planner_retires_old_plans(monkeypatch):
+    key = planner.plan_cache_key(PREFS, PROFILE)
+    monkeypatch.setattr(planner, "SYSTEM_PROMPT", planner.SYSTEM_PROMPT + " New rule.")
+    assert planner.plan_cache_key(PREFS, PROFILE) != key
+
+
+def test_settings_the_planner_never_sees_keep_the_plan():
+    # Pay only affects ranking, so it shouldn't cost a new plan
+    assert planner.plan_cache_key(PREFS | {"salary_min": 1500000}, PROFILE) == planner.plan_cache_key(PREFS, PROFILE)
 
 
 async def test_a_rejected_tool_call_is_retried_once(monkeypatch):

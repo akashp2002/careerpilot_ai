@@ -34,7 +34,7 @@ import os
 import re
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.agents.job_search import exclusion_pattern, is_remote_location, jobs_that_still_fit
 from app.agents.state import GraphState, replace
@@ -66,7 +66,9 @@ MAX_CITIES = 5
 MAX_PAGES = 3
 MAX_EXCLUDES = 10
 PLAN_CACHE_TTL_HOURS = 6
-PLAN_CACHE_VERSION = "plan2"  # bumped when plans gained the company index
+# Bump when the rules code applies to a plan change; the prompt, the tools and
+# the model are part of the key already
+PLAN_CACHE_VERSION = "plan3"
 # Freshers don't need senior roles taking up the analysis slots, and
 # experienced people don't need internships
 _SENIOR_TITLE_WORDS = ["senior", "sr", "lead", "principal", "staff", "manager", "head", "director"]
@@ -485,10 +487,15 @@ async def make_plan(
 
 # ── Plan cache ────────────────────────────────────────────────────────────────
 
-def plan_cache_key(preferences: dict, skills: list[str]) -> str:
-    fields = {k: preferences.get(k) for k in ("role", "locations", "remote_ok", "seniority", "exclude", "must_have_skills")}
-    fields["skills"] = sorted({s.strip().lower() for s in skills[:15] if s and s.strip()})
-    digest = hashlib.sha256(json.dumps(fields, sort_keys=True, default=str).lower().encode()).hexdigest()[:32]
+def plan_cache_key(preferences: dict, profile: dict) -> str:
+    """A hash of exactly what the planner is told, so a plan is reused only when
+    it would be asked the same thing.
+
+    Built from the planner's own input rather than a list of fields: the list
+    once left out years of experience, job titles, city and the user's wording.
+    Only case and spacing are ignored. The text itself isn't stored."""
+    asked = [PLANNER_MODEL, SYSTEM_PROMPT, json.dumps(TOOLS, sort_keys=True), build_context(preferences, profile)]
+    digest = hashlib.sha256(" ".join("\n".join(asked).lower().split()).encode()).hexdigest()[:32]
     return f"{PLAN_CACHE_VERSION}:{digest}"
 
 
@@ -502,7 +509,9 @@ async def _get_cached_plan(key: str) -> dict | None:
 
 
 async def _save_cached_plan(key: str, value: dict) -> None:
+    expired = datetime.utcnow() - timedelta(hours=PLAN_CACHE_TTL_HOURS)
     async with AsyncSessionLocal() as session:
+        await session.execute(delete(SearchTermCache).where(SearchTermCache.cached_at < expired))
         existing = await session.get(SearchTermCache, key)
         if existing:
             existing.expanded_terms = value
@@ -537,7 +546,7 @@ async def planner_node(state: GraphState) -> dict:
     that a refinement keeps the jobs already found that still fit."""
     preferences = state.get("preferences", {})
     profile = state.get("candidate_profile", {})
-    key = plan_cache_key(preferences, profile.get("skills") or [])
+    key = plan_cache_key(preferences, profile)
 
     cached = None
     try:

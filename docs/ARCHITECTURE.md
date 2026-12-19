@@ -158,7 +158,7 @@ flowchart LR
 - Daily ingestion pipeline from three hiring-system APIs into a PostgreSQL index, with whole-word title search, per-board replacement and failure isolation
 - Pooled PostgreSQL connections for LangGraph checkpoints
 - Structured outputs on Groq with schema validation; a schema mismatch or exhausted rate limit falls back to Gemini with the same schema
-- Search plans cached per request and skill set (degraded plans aren't cached), so repeated searches skip the planner and different candidates never share plans
+- Search plans cached for 6 hours under a hash of exactly what the planner is told (the request, the user's wording, recent titles, years, city, top skills), its prompt, tools and model (degraded plans aren't cached). A repeated search skips the planner, and two people share a plan only if the planner would be asked the same thing for both
 - Logging out (or an expired login) clears cached API data and the tab's search results
 - Typed React API clients and query-based server state
 - LangGraph checkpointing for resumable search sessions, with interrupted runs continued on startup
