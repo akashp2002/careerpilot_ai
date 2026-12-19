@@ -7,6 +7,7 @@ const PLAN_MODE_LABEL: Record<string, string> = {
   "single-shot": "planned in one step (the agent was unavailable)",
   rules: "planned by fixed rules (the AI was unavailable)",
   cached: "reused a plan from a recent identical search",
+  retry: "the same searches again",
 };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -80,6 +81,22 @@ const SOURCE_NAMES: Record<string, string> = {
   company: "company careers pages",
 };
 
+type ReflectEntry = Extract<SearchLogEntry, { step: "reflect" }>;
+
+/** Why the assistant searched again, from the counts it made. */
+function whyAgain(entry: ReflectEntry): string {
+  const { problem, counts } = entry;
+  if (problem === "too_senior" && counts && entry.skip_titles) {
+    return `${counts.too_senior} others ask for more experience than you have, so I skipped ${list(entry.skip_titles)} titles`;
+  }
+  if (problem === "other_language" && counts && entry.add_title) {
+    return `${counts.other_language} others use a language you don't list, so I added ${entry.add_title}`;
+  }
+  if (problem === "board_failed") return "a job board didn't answer, so I asked it again";
+  if (problem === "few_jobs") return "few jobs were found, so I searched wider";
+  return `fewer than ${entry.needed}, so I searched wider`;
+}
+
 function describe(entry: SearchLogEntry) {
   switch (entry.step) {
     case "plan":
@@ -115,8 +132,9 @@ function describe(entry: SearchLogEntry) {
     case "reflect": {
       const outcome = {
         enough: "enough to show you",
-        broaden: `fewer than ${entry.needed}, so I searched wider`,
+        broaden: whyAgain(entry),
         limit: "the best available after searching wider twice",
+        stalled: "searching wider added no good match, so I stopped",
       }[entry.decision];
       return (
         <p className="trace-title">

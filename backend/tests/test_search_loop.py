@@ -83,7 +83,8 @@ def _initial():
 
 async def test_too_few_strong_matches_broadens_twice_then_stops(world):
     seen, monkeypatch = world
-    monkeypatch.setattr(matching, "score_jobs", _ranker(lambda n: 1))
+    # One more good match each round: 4, 7, then 10 jobs ranked
+    monkeypatch.setattr(matching, "score_jobs", _ranker(lambda n: {4: 1, 7: 2}.get(n, 3)))
     graph = builder.compile(checkpointer=MemorySaver())
     config = {"configurable": {"thread_id": "t1"}}
 
@@ -103,6 +104,20 @@ async def test_too_few_strong_matches_broadens_twice_then_stops(world):
     assert len(values["ranked_jobs"]) == len(seen["analyzed"]) == (3 + 1) + 3 + 3  # page 1 + RemoteOK, page 2, page 3
     assert values["plan"]["pages"] == 3
     assert values["explanations"] == {}  # written on demand when a card is opened, not here
+
+
+async def test_a_wider_round_that_adds_nothing_ends_the_search(world):
+    _, monkeypatch = world
+    monkeypatch.setattr(matching, "score_jobs", _ranker(lambda n: 1))
+    graph = builder.compile(checkpointer=MemorySaver())
+    config = {"configurable": {"thread_id": "t8"}}
+
+    values = await _run(graph, config, _initial())
+
+    reflections = [e for e in values["search_log"] if e["step"] == "reflect"]
+    assert [e["decision"] for e in reflections] == ["broaden", "stalled"]
+    assert reflections[0]["problem"] == "few_jobs"
+    assert [s["text"] for s in reflections[1]["suggestions"]] == ["Add another city"]  # remote is searched already
 
 
 async def test_enough_strong_matches_stops_after_one_round(world):

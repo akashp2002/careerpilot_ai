@@ -152,12 +152,18 @@ export interface PlanProbe {
   sample_titles: string[];
 }
 
+export interface SearchSuggestion {
+  text: string;
+  /** The change to send for it, or null when the user has to say more */
+  request: string | null;
+}
+
 /** One step of how the assistant searched, in order. */
 export type SearchLogEntry =
   | {
       step: "plan";
       round: number;
-      mode: "agent" | "single-shot" | "rules" | "cached";
+      mode: "agent" | "single-shot" | "rules" | "cached" | "retry";
       terms: string[];
       locations: string[];
       exclude: string[];
@@ -196,7 +202,14 @@ export type SearchLogEntry =
       strong_matches: number;
       threshold: number;
       needed: number;
-      decision: "enough" | "broaden" | "limit";
+      decision: "enough" | "broaden" | "limit" | "stalled";
+      /** Why the round fell short; newer runs that searched again only */
+      problem?: "board_failed" | "too_senior" | "other_language" | "few_jobs" | "unclear";
+      counts?: { missed: number; too_senior: number; other_language: number; little_detail: number };
+      skip_titles?: string[];
+      add_title?: string;
+      /** What the user could change, when the search ended short */
+      suggestions?: SearchSuggestion[];
     }
   | { step: "feedback"; round: number; message: string; changed: string[] };
 

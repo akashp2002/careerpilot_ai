@@ -158,6 +158,9 @@ export default function ReviewPage() {
   }, {});
   const goodCount = (tierCounts.strong ?? 0) + (tierCounts.good ?? 0);
 
+  const lastCheck = [...(result.search_log ?? [])].reverse().find((entry) => entry.step === "reflect");
+  const suggestions = isPaused && lastCheck?.step === "reflect" ? (lastCheck.suggestions ?? []) : [];
+
   return (
     <div className="review-page">
       <header className="review-header">
@@ -208,6 +211,24 @@ export default function ReviewPage() {
           </div>
         )}
       </header>
+
+      {suggestions.length > 0 && !refineOpen && !mutation.isPending && (
+        <div className="search-suggestions">
+          <p>I couldn't find many good matches with these settings. You could try:</p>
+          <div className="refine-suggestions">
+            {suggestions.map(({ text, request }) => (
+              <button
+                key={text}
+                type="button"
+                className="refine-suggestion"
+                onClick={() => (request ? handleRefine(request) : setRefineOpen(true))}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {isPaused && refineOpen && (
         <form

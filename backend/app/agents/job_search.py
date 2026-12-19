@@ -61,7 +61,7 @@ def plan_from_preferences(preferences: dict) -> dict:
     }
 
 
-def _exclusion_pattern(words: list[str]) -> re.Pattern | None:
+def exclusion_pattern(words: list[str]) -> re.Pattern | None:
     words = [w.strip().lower() for w in words if w and w.strip()]
     if not words:
         return None
@@ -95,7 +95,7 @@ def industry_pattern(industries: list[str]) -> re.Pattern | None:
     for industry in industries or []:
         key = industry.strip().lower()
         words += INDUSTRY_TERMS.get(key) or INDUSTRY_TERMS.get(key.removesuffix(" companies")) or [key]
-    return _exclusion_pattern(words)
+    return exclusion_pattern(words)
 
 
 def posting_age_days(posted_at, now: datetime | None = None) -> int | None:
@@ -122,7 +122,7 @@ def filter_listings(listings: list[dict], terms: list[str], exclude: list[str],
     India can't take them. Too old: posted more than max_age_days ago, and
     so most likely filled; a posting without a date is kept.
     """
-    excluded_re = _exclusion_pattern(exclude)
+    excluded_re = exclusion_pattern(exclude)
     industry_re = industry_pattern(avoid_industries or [])
     now = datetime.now(timezone.utc)
     kept, excluded, off_target, too_old = [], 0, 0, 0
@@ -169,7 +169,7 @@ def jobs_that_still_fit(jobs: list[dict], before: dict, now: dict, exclude: list
     """
     if not _same(now.get("role"), before.get("role")):
         return []
-    excluded_re = _exclusion_pattern(exclude)
+    excluded_re = exclusion_pattern(exclude)
     industry_re = industry_pattern(now.get("avoid_industries") or [])
     places = [p for p in now.get("locations") or [] if p and not is_remote_location(p)]
     removed = [p for p in before.get("locations") or []
@@ -259,10 +259,11 @@ async def job_search_node(state: GraphState) -> dict:
         return_exceptions=True,
     )
 
-    fetched, failed = [], 0
-    for result in results:
+    sources_called = ["adzuna"] * len(adzuna_calls) + ["remoteok"] * len(remoteok_terms) + ["company"] * len(company_calls)
+    fetched, failures = [], Counter()
+    for source, result in zip(sources_called, results):
         if isinstance(result, Exception):
-            failed += 1
+            failures[source] += 1
             logger.warning("A job board search failed: %r", result)
             continue
         fetched.extend(result)
@@ -281,7 +282,9 @@ async def job_search_node(state: GraphState) -> dict:
             "step": "search",
             "round": search_round,
             "calls": len(adzuna_calls) + len(remoteok_terms) + len(company_calls),
-            "failed_calls": failed,
+            "failed_calls": sum(failures.values()),
+            # The boards that answered none of their calls
+            "failed_sources": [s for s, count in failures.items() if count == sources_called.count(s)],
             "fetched": len(unique),
             "excluded": excluded,
             "off_target": off_target,

@@ -92,6 +92,14 @@
   border-bottom-color: var(--accent);
 }
 
+.search-suggestions {
+  margin-top: 18px;
+  padding: 12px 16px;
+  border-left: 3px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
 .assistant-reply {
   margin-top: 18px;
   padding: 12px 16px;

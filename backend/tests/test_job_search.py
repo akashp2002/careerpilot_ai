@@ -56,7 +56,7 @@ async def test_runs_every_term_and_city_and_remoteok_once_per_term(monkeypatch):
     assert [term for term, _ in calls["remoteok"]] == ["AI Engineer", "ML Engineer"]
     assert len(result["raw_listings"]) == 6
     assert result["search_log"][-1] | {} == {
-        "step": "search", "round": 0, "calls": 6, "failed_calls": 0,
+        "step": "search", "round": 0, "calls": 6, "failed_calls": 0, "failed_sources": [],
         "fetched": 6, "excluded": 0, "off_target": 0, "too_old": 0, "max_age_days": job_search.MAX_POSTING_AGE_DAYS,
         "new": 6, "new_by_source": {"adzuna": 4, "remoteok": 2},
     }
@@ -140,6 +140,7 @@ async def test_one_failing_source_keeps_the_other_results(monkeypatch):
 
     assert [job["source"] for job in result["raw_listings"]] == ["remoteok"]
     assert result["search_log"][-1]["failed_calls"] == 1
+    assert result["search_log"][-1]["failed_sources"] == ["adzuna"]
 
 
 async def test_old_checkpoints_without_a_plan_still_search(monkeypatch):

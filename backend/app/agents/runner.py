@@ -54,12 +54,28 @@ def _join(items: list[str]) -> str:
 SOURCE_NAMES = {"adzuna": "Adzuna", "remoteok": "RemoteOK", "company": "company careers pages"}
 
 
+def _next_move(reflection: dict) -> str:
+    counts = reflection.get("counts") or {}
+    problem = reflection.get("problem")
+    if problem == "too_senior":
+        return (f"{counts['too_senior']} others ask for more experience than you have, "
+                f"so I'm skipping {_join(reflection['skip_titles'])} titles...")
+    if problem == "other_language":
+        return (f"{counts['other_language']} others use a language you don't list, "
+                f"so I'm adding {reflection['add_title']}...")
+    if problem == "board_failed":
+        return "A job board didn't answer, so I'm asking it again..."
+    return "Broadening the search..."
+
+
 def describe_step(node: str, update: dict | None) -> str:
     """Progress message for a finished node, using what it logged."""
     log = entries((update or {}).get("search_log"))  # nodes return only their own entries
     last = log[-1] if log else {}
 
     if node in ("planner", "broaden") and last.get("step") == "plan":
+        if last.get("mode") == "retry":
+            return "Searching job boards again..."
         probes = len(last.get("probes") or [])
         tested = f" after testing {probes} search{'es' if probes != 1 else ''}" if probes else ""
         verb = "Broadened the search" if node == "broaden" else "Planned the search"
@@ -81,7 +97,7 @@ def describe_step(node: str, update: dict | None) -> str:
     if node == "reflect" and last.get("step") == "reflect":
         strong = last.get("strong_matches", 0)
         if last.get("decision") == "broaden":
-            return f"Only {strong} good match{'es' if strong != 1 else ''} so far. Broadening the search..."
+            return f"Only {strong} good match{'es' if strong != 1 else ''} so far. {_next_move(last)}"
         return f"{strong} good match{'es' if strong != 1 else ''} or better. Preparing your results..."
     return NEXT_STEP_LABELS.get(node, "Working...")
 

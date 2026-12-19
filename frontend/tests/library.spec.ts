@@ -40,7 +40,13 @@ async function signedInWithASearch(page: Page) {
     if (path === `/api/searches/${SESSION}/ratings`) return answer({ j2: -1 });
     if (path === `/api/jobs/sessions/${SESSION}/events`) {
       const result = { session_id: SESSION, status: 'awaiting_review', ranked_jobs: jobs, explanations: {},
-        preferences: { role: 'Backend Engineer', locations: ['Pune', 'Remote'] }, iteration: 0, search_log: [] };
+        preferences: { role: 'Backend Engineer', locations: ['Pune', 'Remote'] }, iteration: 0,
+        search_log: [
+          { step: 'reflect', round: 0, ranked: 20, strong_matches: 1, threshold: 60, needed: 4, decision: 'broaden', problem: 'too_senior',
+            counts: { missed: 19, too_senior: 12, other_language: 2, little_detail: 0 }, skip_titles: ['lead', 'staff'] },
+          { step: 'reflect', round: 1, ranked: 30, strong_matches: 1, threshold: 60, needed: 4, decision: 'stalled',
+            suggestions: [{ text: 'Include remote jobs', request: 'include remote jobs too' }, { text: 'Add another city', request: null }] },
+        ] };
       return route.fulfill({ headers, contentType: 'text/event-stream', body: `data: ${JSON.stringify({ type: 'complete', result })}\n\n` });
     }
     if (path.startsWith('/api/searches/') && method === 'DELETE') {
@@ -111,4 +117,18 @@ test('the menu fits a phone', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   const wrapped = await page.locator('.app-nav-link').evaluateAll((links) => links.map((l) => (l as HTMLElement).innerText.includes('\n')));
   expect(wrapped).not.toContain(true);
+});
+
+test('a search that ended short says why it searched again and what to change', async ({ page }) => {
+  await page.goto('/searches');
+  await page.getByRole('link', { name: 'Backend Engineer' }).click();
+  await expect(page.getByRole('button', { name: 'Include remote jobs' })).toBeVisible();
+
+  await page.getByRole('button', { name: /How I searched/ }).click();
+  await expect(page.getByText('12 others ask for more experience than you have, so I skipped lead, staff titles')).toBeVisible();
+  await expect(page.getByText('searching wider added no good match, so I stopped')).toBeVisible();
+
+  // Needs more from the user, so it opens the box instead of sending anything
+  await page.getByRole('button', { name: 'Add another city' }).click();
+  await expect(page.getByLabel('Tell me what to change, in your own words')).toBeVisible();
 });
