@@ -23,6 +23,7 @@ from app.core.currency import REMOTEOK_CURRENCY, currency_for_adzuna_country
 from app.core.database import AsyncSessionLocal
 from app.core.job_analyzer import analysis_excerpt
 from app.core.job_locations import location_matches
+from app.core.must_haves import read_posting
 from app.models.db_models import CompanyJob
 
 load_dotenv()
@@ -63,7 +64,7 @@ def _http() -> httpx.AsyncClient:
     return _http_client
 
 
-def clean_description(text: str | None, max_chars: int = MAX_DESCRIPTION_CHARS) -> str:
+def clean_description(text: str | None, max_chars: int | None = MAX_DESCRIPTION_CHARS) -> str:
     """Plain text from a listing description.
 
     RemoteOK descriptions are HTML and Adzuna's contain HTML entities;
@@ -284,6 +285,7 @@ async def search_remoteok_jobs(role: str, results_limit: int = 10) -> list[dict]
             "company": job.get("company"),
             "location": job.get("location") or "Remote",
             "description": clean_description(job.get("description")),
+            "posting_skills": read_posting(title, clean_description(job.get("description"), None), whole=True),
             "salary_min": job.get("salary_min") or None,
             "salary_max": job.get("salary_max") or None,
             "salary_currency": REMOTEOK_CURRENCY,
@@ -342,6 +344,7 @@ async def search_company_jobs(role: str, location: str, results_limit: int = 10,
             "location": row.location or ("Remote" if row.is_remote else ""),
             # Same cap as the other sources, starting at the role's details
             "description": analysis_excerpt(row.description, MAX_DESCRIPTION_CHARS),
+            "posting_skills": read_posting(row.title, row.description, whole=True),
             "salary_min": row.salary_min,
             "salary_max": row.salary_max,
             "salary_currency": row.salary_currency,

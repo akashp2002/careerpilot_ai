@@ -147,6 +147,30 @@
   min-height: 300px;
 }
 
+.job-group {
+  margin-top: 28px;
+}
+
+.job-group h2,
+.job-group summary {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.job-group summary {
+  padding: 12px 0;
+  cursor: pointer;
+}
+
+.job-group > p {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
 .job-list {
   display: flex;
   flex-direction: column;

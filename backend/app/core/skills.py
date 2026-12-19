@@ -136,7 +136,7 @@ ChromaDB|chroma db|chroma
 Weaviate
 MLOps
 MLflow
-Docker
+Docker|dockers
 Kubernetes|k8s
 Helm
 Terraform

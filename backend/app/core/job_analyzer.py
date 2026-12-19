@@ -261,6 +261,7 @@ def _build_job(raw_job: dict, analysis: dict, method: str = "llm") -> AnalyzedJo
         posted_at=str(raw_job["posted_at"]) if raw_job.get("posted_at") else None,
         remote=bool(raw_job.get("remote")),
         description_length=len(description),
+        posting_skills=raw_job.get("posting_skills"),
         required_skills=required,
         preferred_skills=preferred,
         seniority_level=(seniority_from_title(title) or _model_seniority(analysis.get("seniority_level"))

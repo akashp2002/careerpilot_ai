@@ -117,6 +117,31 @@
   color: var(--accent);
 }
 
+.asked-for {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 14px;
+  font-size: 13px;
+}
+
+.asked-for-label {
+  color: var(--text-muted);
+}
+
+.asked-for-item--met {
+  color: var(--success);
+  font-weight: 500;
+}
+
+.asked-for-item--unknown {
+  color: var(--text-secondary);
+}
+
+.asked-for-item--missing {
+  color: var(--warning);
+}
+
 .skills-row {
   display: flex;
   flex-wrap: wrap;

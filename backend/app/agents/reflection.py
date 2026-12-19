@@ -4,7 +4,7 @@ not, why (see diagnosis.py).
 
 If fewer than MIN_STRONG_MATCHES jobs are a good match or better (a shown
 score of STRONG_MATCH_SCORE: the matcher maps scores so the "good" tier
-starts at 60), the graph loops back to the planner with the main reason the
+starts at 60) and have every skill the user insists on, the graph loops back to the planner with the main reason the
 other jobs missed, at most MAX_BROADEN_ROUNDS times. It stops sooner when a
 wider round added no good match, since another is unlikely to: each costs AI
 calls and the user's time. A search that ends short says what the user could
@@ -18,6 +18,7 @@ import os
 
 from app.agents.diagnosis import diagnose, suggestions
 from app.agents.state import GraphState
+from app.core.must_haves import lacks_must_have
 
 STRONG_MATCH_SCORE = float(os.getenv("STRONG_MATCH_SCORE", "60"))
 MIN_STRONG_MATCHES = int(os.getenv("MIN_STRONG_MATCHES", "4"))
@@ -39,7 +40,7 @@ def _added_nothing(log: list[dict], strong: int) -> bool:
 
 def reflect_node(state: GraphState) -> dict:
     ranked = state.get("ranked_jobs") or []
-    strong = sum(1 for job in ranked if job.get("match_score", 0) >= STRONG_MATCH_SCORE)
+    strong = sum(1 for job in ranked if job.get("match_score", 0) >= STRONG_MATCH_SCORE and not lacks_must_have(job))
     search_round = state.get("search_round", 0)
     log = state.get("search_log") or []
 

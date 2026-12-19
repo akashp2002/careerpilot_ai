@@ -50,7 +50,7 @@ INTENT_SCHEMA = {
     "additionalProperties": False,
     "required": [
         "action", "question", "role", "locations", "remote", "salary_min",
-        "seniority", "must_have_skills", "exclude", "note",
+        "seniority", "must_have_skills", "nice_to_have_skills", "exclude", "note",
     ],
     "properties": {
         "action": {"type": "string", "enum": ["search", "clarify"]},
@@ -61,6 +61,7 @@ INTENT_SCHEMA = {
         "salary_min": {"type": "integer"},
         "seniority": {"type": "string", "enum": list(SENIORITY_LEVELS)},
         "must_have_skills": {"type": "array", "items": {"type": "string"}},
+        "nice_to_have_skills": {"type": "array", "items": {"type": "string"}},
         "exclude": {"type": "array", "items": {"type": "string"}},
         "note": {"type": "string"},
     },
@@ -80,7 +81,10 @@ _FIELD_RULES = """Fields:
   a maximum, not a minimum, so it gives 0.
 - seniority: "internship", "entry" (fresher, junior, 0-2 years), "mid", "senior",
   or "any".
-- must_have_skills: technologies they insist on ("must use Python"), else [].
+- must_have_skills: technologies they insist on ("must use Python", "only jobs
+  using Go"), else [].
+- nice_to_have_skills: technologies they'd like but don't insist on ("prefer AWS",
+  "ideally Docker"), else [].
 - exclude: kinds of job or title words they want to avoid ("no sales roles" gives
   ["sales"]), else [].
 - note: one short sentence about any assumption you made ("I used Pune from your
@@ -204,6 +208,7 @@ def settings_from_preferences(preferences: dict) -> dict:
         "salary_min": preferences.get("salary_min") or 0,
         "seniority": preferences.get("seniority") or "any",
         "must_have_skills": preferences.get("must_have_skills") or [],
+        "nice_to_have_skills": preferences.get("nice_to_have_skills") or [],
         "exclude": preferences.get("exclude") or [],
     }
 
@@ -243,6 +248,8 @@ def summarize(preferences: dict) -> str:
         sentence += f", paying at least {_format_salary(preferences['salary_min'], preferences['salary_currency'])} a year"
     if preferences.get("must_have_skills"):
         sentence += f", that use {_join(preferences['must_have_skills'], 'and')}"
+    if preferences.get("nice_to_have_skills"):
+        sentence += f", ideally with {_join(preferences['nice_to_have_skills'], 'and')}"
     if preferences.get("exclude"):
         sentence += f", skipping {_join(preferences['exclude'], 'and')} roles"
     if preferences.get("avoid_industries"):
@@ -269,7 +276,7 @@ def build_preferences(
     """Validated search preferences from the model's output.
 
     `message` is where the salary is read from; `user_text` is everything
-    the user wrote, which must-have skills have to come from (the model
+    the user wrote, which the skills have to come from (the model
     tends to copy the resume's skills in). Raises IntentError when the
     output can't be used, e.g. no role.
     """
@@ -304,6 +311,11 @@ def build_preferences(
     exclude = [word.lower() for word in _clean_list(raw.get("exclude"), MAX_EXCLUDES, 40)
                if not set(word.lower().split()) & role_words]  # never exclude the role itself
 
+    must_have = [s for s in _clean_list(raw.get("must_have_skills"), MAX_MUST_HAVE_SKILLS, 40) if _mentioned(s, user_text)]
+    insisted = {s.lower() for s in must_have}
+    nice_to_have = [s for s in _clean_list(raw.get("nice_to_have_skills"), MAX_MUST_HAVE_SKILLS, 40)
+                    if _mentioned(s, user_text) and s.lower() not in insisted]
+
     return {
         "role": role,
         "locations": locations or ["Remote"],
@@ -312,8 +324,8 @@ def build_preferences(
         "salary_max": None,
         "salary_currency": currency,
         "seniority": seniority,
-        "must_have_skills": [s for s in _clean_list(raw.get("must_have_skills"), MAX_MUST_HAVE_SKILLS, 40)
-                             if _mentioned(s, user_text)],
+        "must_have_skills": must_have,
+        "nice_to_have_skills": nice_to_have,
         "exclude": exclude,
         "query": message,
     }
@@ -462,8 +474,9 @@ async def interpret_refinement(
         f"Message:\n{message}"
     )
     raw = await _ask_model(REFINE_PROMPT, user_content, currency)
-    # Skills already required, or named in this message, can stay
-    allowed = " ".join([message, *(f"[{s}]" for s in current.get("must_have_skills") or [])])
+    # Skills already asked for, or named in this message, can stay
+    asked_for = [*(current.get("must_have_skills") or []), *(current.get("nice_to_have_skills") or [])]
+    allowed = " ".join([message, *(f"[{s}]" for s in asked_for)])
     intent = _result(raw, message, currency, user_text=allowed,
                      current_remote=settings_from_preferences(current)["remote"])
     if intent.action != "search":
@@ -471,8 +484,9 @@ async def interpret_refinement(
 
     updated = intent.preferences
     updated["query"] = current.get("query") or message
-    keys = ("role", "locations", "remote_ok", "salary_min", "seniority", "must_have_skills", "exclude")
-    changes = {k: updated[k] for k in keys if updated[k] != current.get(k)}
+    keys = ("role", "locations", "remote_ok", "salary_min", "seniority", "must_have_skills", "nice_to_have_skills", "exclude")
+    # Searches from before a setting existed don't have it, which is the same as empty
+    changes = {k: updated[k] for k in keys if updated[k] != current.get(k, [] if k == "nice_to_have_skills" else None)}
     if "salary_min" in changes and changes["salary_min"] is None:
         changes["salary_min"] = 0  # "no minimum": 0 survives exclude_none and turns the filter off
     if not changes:

@@ -36,6 +36,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import delete, select
 
+from app.agents.diagnosis import only_missing
 from app.agents.job_search import exclusion_pattern, is_remote_location, jobs_that_still_fit
 from app.agents.state import GraphState, replace
 from app.core import ai_log
@@ -620,6 +621,10 @@ async def broaden_node(state: GraphState) -> dict:
             for j in (state.get("ranked_jobs") or [])[:5]
         ],
     }
+
+    kept_out = only_missing(state.get("ranked_jobs") or [])
+    if kept_out:
+        feedback["good_jobs_without_a_must_have_skill"] = dict(kept_out)
 
     plan, probes, mode = await make_plan(preferences, state.get("candidate_profile", {}), previous, feedback)
     plan = apply_fixes(plan, reflections)

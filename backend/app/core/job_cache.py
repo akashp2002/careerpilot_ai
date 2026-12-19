@@ -19,7 +19,7 @@ CACHE_TIMEOUT_SECONDS = 5
 # these are always taken fresh from the job board, never from the cache.
 _LISTING_FIELDS = (
     "id", "source", "title", "company", "location", "redirect_url",
-    "salary_min", "salary_max", "salary_currency", "posted_at", "remote",
+    "salary_min", "salary_max", "salary_currency", "posted_at", "remote", "posting_skills",
 )
 
 # Async Upstash client: cache lookups are network calls (REST), so a sync

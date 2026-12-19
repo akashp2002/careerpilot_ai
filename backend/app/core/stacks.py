@@ -31,6 +31,9 @@ _STACKS = {
     "Elixir": ["Elixir"],
     "Haskell": ["Haskell"],
 }
+# Language -> what is written in it ("FastAPI" for Python). Objective-C isn't Swift.
+FRAMEWORKS_OF = {stack: [s for s in skills if s != stack] for stack, skills in _STACKS.items()
+                 if stack in skills and stack not in ("Swift", ".NET") and len(skills) > 1}
 _STACK_OF = {skill: stack for stack, skills in _STACKS.items() for skill in skills}
 _SEPARATORS = re.compile(r"\s+or\s+|/", re.IGNORECASE)
 
@@ -64,9 +67,13 @@ def _stacks_in_text(text: str) -> set[str]:
     return set(_each_stack(find_skills_in_text(text or "")))
 
 
+def technologies_in_title(title: str) -> list[str]:
+    """The ones that are ordinary words elsewhere: "Go" in "Go Developer"."""
+    return [a or b for a, b in _TITLE_ONLY.findall(title or "")]
+
+
 def stacks_in_title(title: str) -> set[str]:
-    named = [a or b for a, b in _TITLE_ONLY.findall(title or "")]
-    return _stacks_in_text(title) | set(_each_stack(named))
+    return _stacks_in_text(title) | set(_each_stack(technologies_in_title(title)))
 
 
 class CandidateStacks:

@@ -13,6 +13,7 @@ import logging
 from app.agents.state import GraphState
 from app.core.job_analyzer import analyze_job_batch
 from app.core.job_cache import get_cached_analyses, save_to_cache
+from app.core.must_haves import posting_skills
 from app.core.shortlist import shortlist
 
 MAX_LISTINGS_TO_ANALYZE = 25
@@ -31,8 +32,11 @@ logger = logging.getLogger(__name__)
 async def jd_analysis_node(state: GraphState) -> dict:
     search_round = state.get("search_round", 0)
     limit = MAX_LISTINGS_TO_ANALYZE if search_round == 0 else MAX_NEW_LISTINGS_PER_BROADEN
-    # This round's listings and any left unread by earlier ones
-    found = [*(state.get("raw_listings") or []), *(state.get("pending_listings") or [])]
+    must_have = (state.get("preferences") or {}).get("must_have_skills")
+    # This round's listings and any left unread by earlier ones, each with the
+    # technologies it names: the text itself isn't kept once it's analyzed
+    found = [{**job, "posting_skills": posting_skills(job, must_have)}
+             for job in [*(state.get("raw_listings") or []), *(state.get("pending_listings") or [])]]
     # Embedding is CPU work, so it runs in a worker thread
     chosen, waiting = await asyncio.to_thread(
         shortlist, state.get("candidate_profile") or {}, found, state.get("preferences") or {}, limit,

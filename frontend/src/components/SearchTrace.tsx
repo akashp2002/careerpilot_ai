@@ -18,6 +18,7 @@ const FIELD_LABELS: Record<string, string> = {
   salary_max: "maximum salary",
   seniority: "level",
   must_have_skills: "required skills",
+  nice_to_have_skills: "preferred skills",
   exclude: "roles to skip",
 };
 

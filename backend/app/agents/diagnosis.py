@@ -21,6 +21,7 @@ import re
 from collections import Counter
 
 from app.core.matcher import SENIORITY_GAP, Candidate
+from app.core.must_haves import MISSING
 from app.core.stacks import stacks_in_title
 
 # A reason is the main one when it covers this share of the jobs that missed
@@ -63,6 +64,16 @@ def reasons_missed(ranked: list[dict]) -> dict:
         "other_language": sum(s.get("stack") == 0 for s in signals),
         "little_detail": sum(bool(s.get("no_details")) for s in signals),
     }
+
+
+def only_missing(ranked: list[dict]) -> Counter:
+    """Must-have skill -> the good matches it alone keeps out."""
+    out = Counter()
+    for job in ranked:
+        missing = [check["name"] for check in job.get("must_haves") or [] if check["state"] == MISSING]
+        if job.get("match_tier") in GOOD_TIERS and len(missing) == 1:
+            out[missing[0]] += 1
+    return out
 
 
 def titles_to_skip(ranked: list[dict]) -> list[str]:
@@ -133,6 +144,9 @@ def suggestions(state: dict) -> list[dict]:
     out = []
     if "Remote" not in ((state.get("plan") or {}).get("locations") or []):
         out.append({"text": "Include remote jobs", "request": "include remote jobs too"})
+    for skill, jobs in only_missing(state.get("ranked_jobs") or []).most_common(1):
+        out.append({"text": f"Don't insist on {skill} ({jobs} more good match{'es' if jobs != 1 else ''})",
+                    "request": f"{skill} is no longer a must-have skill"})
     hidden = len(state.get("analyzed_jobs") or []) - len(state.get("ranked_jobs") or [])
     if preferences.get("salary_min") and hidden > 0:
         out.append({"text": f"Remove the minimum salary (it hides {hidden} job{'s' if hidden != 1 else ''})",

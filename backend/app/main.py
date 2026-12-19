@@ -313,6 +313,7 @@ class PreferenceUpdate(BaseModel):
     remote_ok: Optional[bool] = None
     seniority: Optional[str] = None
     must_have_skills: Optional[list[str]] = None
+    nice_to_have_skills: Optional[list[str]] = None
     exclude: Optional[list[str]] = None
     avoid_industries: Optional[list[str]] = Field(default=None, max_length=5)
     prefer_remote: Optional[bool] = None

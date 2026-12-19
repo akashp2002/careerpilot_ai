@@ -18,6 +18,8 @@ class AnalyzedJob(BaseModel):
     employment_type: Optional[str] = None        # e.g. "full-time", "contract"
     key_responsibilities: list[str] = Field(default_factory=list)
     description_length: int = 0
+    # Every technology the posting names (must_haves.read_posting)
+    posting_skills: Optional[dict] = None
     # "llm", or "rules" when the model couldn't analyze it (not cached)
     analysis_method: str = "llm"
 

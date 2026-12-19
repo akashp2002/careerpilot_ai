@@ -192,6 +192,13 @@ def test_assumption_notes():
     )
 
 
+def test_preferred_skills_are_kept_apart_from_must_haves():
+    raw = _raw(must_have_skills=["Python"], nice_to_have_skills=["AWS", "Python", "Docker"])
+    prefs = build_preferences(raw, "backend jobs in Bangalore, must use Python, prefer AWS", "INR")
+    assert (prefs["must_have_skills"], prefs["nice_to_have_skills"]) == (["Python"], ["AWS"])
+    assert "that use Python, ideally with AWS" in search_intent.summarize(prefs)
+
+
 def test_must_have_skills_come_from_the_users_words_not_the_resume():
     raw = _raw(must_have_skills=["Python", "FastAPI", "Django", "C++"])
     prefs = build_preferences(raw, "python backend roles, must know C++", "INR")

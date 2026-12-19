@@ -106,6 +106,14 @@ export type ExplanationEvent =
     }
   | { type: "error"; message: string };
 
+/** "unknown": the posting is cut short, or doesn't say */
+export type CheckState = "met" | "unknown" | "missing";
+
+export interface SkillCheck {
+  name: string;
+  state: CheckState;
+}
+
 export interface RankedJob {
   id: string;
   source?: string;
@@ -128,6 +136,12 @@ export interface RankedJob {
   match_score: number;
   /** Missing on results saved before tiers existed */
   match_tier?: MatchTier;
+  /** The skills the user insists on, together and one by one; null when there are none */
+  must_have_state?: CheckState | null;
+  must_haves?: SkillCheck[];
+  nice_to_haves?: SkillCheck[];
+  /** Whether the listed pay reaches the minimum asked for; null without a minimum */
+  pay_state?: CheckState | null;
   score_breakdown: ScoreBreakdown;
   /** The thumbs up or down given before, on a search opened again */
   your_vote?: MatchVerdict;

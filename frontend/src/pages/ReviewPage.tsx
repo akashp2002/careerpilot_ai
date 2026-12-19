@@ -9,7 +9,7 @@ import JobCard from "../components/JobCard";
 import SearchTrace from "../components/SearchTrace";
 import { useSavedJobs } from "../hooks/useSavedJobs";
 import IterationChanges from "../components/IterationChanges";
-import type { JobResumeRequest, JobSearchResponse, MatchVerdict } from "../api/types";
+import type { JobResumeRequest, JobSearchResponse, MatchVerdict, RankedJob } from "../api/types";
 import { LAST_RESULT_KEY as RESULT_STORAGE_KEY } from "../sessionStorageKeys";
 import "./ReviewPage.css";
 
@@ -151,12 +151,36 @@ export default function ReviewPage() {
   const prefs = result.preferences as { role?: string; locations?: string[] };
   const searchedFor = [prefs.role, (prefs.locations ?? []).join(", ")].filter(Boolean).join(" · ");
   const total = result.ranked_jobs.length;
-  const tierCounts = result.ranked_jobs.reduce<Record<string, number>>((counts, job) => {
+  // Skills the user insists on: jobs missing one are listed last, closed, and aren't counted as matches
+  const lacking = result.ranked_jobs.filter((job) => job.must_have_state === "missing");
+  const listed = result.ranked_jobs.filter((job) => job.must_have_state !== "missing");
+  const confirmed = listed.filter((job) => job.must_have_state === "met");
+  const unconfirmed = listed.filter((job) => job.must_have_state === "unknown");
+  const mustHaves = (result.ranked_jobs[0]?.must_haves ?? []).map((check) => check.name).join(", ");
+  const tierCounts = listed.reduce<Record<string, number>>((counts, job) => {
     const tier = job.match_tier ?? "weak";
     counts[tier] = (counts[tier] ?? 0) + 1;
     return counts;
   }, {});
   const goodCount = (tierCounts.strong ?? 0) + (tierCounts.good ?? 0);
+
+  const ranks = new Map(result.ranked_jobs.map((job, i) => [job.id, i + 1]));
+  const cards = (jobs: RankedJob[]) => (
+    <div className="job-list">
+      {jobs.map((job) => (
+        <JobCard
+          key={job.id}
+          job={job}
+          rank={ranks.get(job.id)}
+          sessionId={sessionId}
+          change={jobChanges.get(job.id)}
+          onVote={isPaused ? handleVote : undefined}
+          saved={savedIds.has(job.id)}
+          onToggleSave={handleToggleSave}
+        />
+      ))}
+    </div>
+  );
 
   const lastCheck = [...(result.search_log ?? [])].reverse().find((entry) => entry.step === "reflect");
   const suggestions = isPaused && lastCheck?.step === "reflect" ? (lastCheck.suggestions ?? []) : [];
@@ -306,20 +330,32 @@ export default function ReviewPage() {
             </div>
           )}
 
-          <div className="job-list">
-            {result.ranked_jobs.map((job, i) => (
-              <JobCard
-                key={job.id}
-                job={job}
-                rank={i + 1}
-                sessionId={sessionId}
-                change={jobChanges.get(job.id)}
-                onVote={isPaused ? handleVote : undefined}
-                saved={savedIds.has(job.id)}
-                onToggleSave={handleToggleSave}
-              />
-            ))}
-          </div>
+          {mustHaves ? (
+            <>
+              {confirmed.length > 0 && (
+                <section className="job-group">
+                  <h2>Has everything you asked for · {confirmed.length}</h2>
+                  <p>These postings name {mustHaves}.</p>
+                  {cards(confirmed)}
+                </section>
+              )}
+              {unconfirmed.length > 0 && (
+                <section className="job-group">
+                  <h2>Couldn't confirm · {unconfirmed.length}</h2>
+                  <p>Often because the job board shows only the start of the posting. Open it to check.</p>
+                  {cards(unconfirmed)}
+                </section>
+              )}
+              {lacking.length > 0 && (
+                <details className="job-group" open={listed.length === 0}>
+                  <summary>Missing something you asked for · {lacking.length}</summary>
+                  {cards(lacking)}
+                </details>
+              )}
+            </>
+          ) : (
+            cards(listed)
+          )}
 
           <div className="review-footer">
             {isPaused ? (

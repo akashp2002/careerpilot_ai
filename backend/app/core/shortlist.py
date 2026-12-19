@@ -21,7 +21,8 @@ MIN_PER_SOURCE = 3
 
 
 def quick_order(profile: dict, listings: list[dict], preferences: dict) -> list[dict]:
-    """The listings, best fit first. Any the ranker leaves out (pay below the
+    """The listings, best fit first (and after them, any missing a skill the
+    user insists on). Any the ranker leaves out (pay below the
     minimum) come last: they're read only if there's room."""
     # Numbered, since ids come from several job boards
     analyzed = [{**rules_analysis(job).model_dump(), "id": str(i)} for i, job in enumerate(listings)]

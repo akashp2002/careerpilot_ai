@@ -9,6 +9,7 @@ const FIELD_LABELS: Record<string, string> = {
   salary_min: "Minimum pay",
   seniority: "Level",
   must_have_skills: "Must-have skills",
+  nice_to_have_skills: "Preferred skills",
   exclude: "Skipped roles",
   avoid_industries: "Skipped industries",
 };

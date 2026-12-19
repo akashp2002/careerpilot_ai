@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { rateMatch } from "../api/jobsApi";
-import type { MatchTier as Tier, MatchVerdict, RankedJob } from "../api/types";
+import type { CheckState, MatchTier as Tier, MatchVerdict, RankedJob } from "../api/types";
 import MatchExplanation from "./MatchExplanation";
 import MatchTier from "./MatchTier";
 import { formatSalaryRange, postedAgo } from "../lib/jobText";
@@ -47,6 +47,30 @@ function requirementSummary(job: RankedJob): string {
   else if (min != null) parts.push(`${min}+ yrs`);
   if (job.employment_type) parts.push(job.employment_type.charAt(0).toUpperCase() + job.employment_type.slice(1));
   return parts.join(" · ");
+}
+
+const CHECK_LABELS: Record<CheckState, string> = {
+  met: "✓",
+  unknown: "can't tell",
+  missing: "not mentioned",
+};
+
+/** What the user asked for, against this posting: "Python ✓", "FastAPI: not mentioned" */
+function YouAskedFor({ job }: { job: RankedJob }) {
+  const checks = [...(job.must_haves ?? []), ...(job.nice_to_haves ?? []).filter((c) => c.state === "met")];
+  const payUnknown = job.pay_state === "unknown";
+  if (checks.length === 0 && !payUnknown) return null;
+  return (
+    <p className="asked-for">
+      <span className="asked-for-label">You asked for</span>
+      {checks.map(({ name, state }) => (
+        <span key={name} className={`asked-for-item asked-for-item--${state}`}>
+          {state === "met" ? `${name} ${CHECK_LABELS.met}` : `${name}: ${CHECK_LABELS[state]}`}
+        </span>
+      ))}
+      {payUnknown && <span className="asked-for-item asked-for-item--unknown">Your minimum pay: can't tell</span>}
+    </p>
+  );
 }
 
 // Where a listing came from, when it's worth saying
@@ -142,6 +166,8 @@ export default function JobCard({ job, sessionId, change, rank, onVote, saved = 
           )}
         </div>
       )}
+
+      <YouAskedFor job={job} />
 
       {(score_breakdown.matched_skills.length > 0 || score_breakdown.missing_skills.length > 0) && (
         <div className="skills-row">

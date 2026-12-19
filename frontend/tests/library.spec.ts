@@ -12,8 +12,7 @@ const job = (id: string, title: string, postedDaysAgo: number) => ({
   match_score: 80, match_tier: 'good', score_breakdown: { matched_skills: ['Python'], missing_skills: [], data_completeness: 100 },
 });
 
-async function signedInWithASearch(page: Page) {
-  const jobs = [job('j1', 'Backend Engineer', 3), job('j2', 'Python Developer', 75)];
+async function signedInWithASearch(page: Page, jobs: ReturnType<typeof job>[] = [job('j1', 'Backend Engineer', 3), job('j2', 'Python Developer', 75)]) {
   const now = new Date().toISOString();
   let searches = [
     { session_id: SESSION, status: 'awaiting_review', updated_at: now, role: 'Backend Engineer', locations: ['Pune', 'Remote'], good: 2, total: 2 },
@@ -131,4 +130,29 @@ test('a search that ended short says why it searched again and what to change', 
   // Needs more from the user, so it opens the box instead of sending anything
   await page.getByRole('button', { name: 'Add another city' }).click();
   await expect(page.getByLabel('Tell me what to change, in your own words')).toBeVisible();
+});
+
+test('jobs missing a must-have skill are set apart and not counted', async ({ page }) => {
+  const checked = (id: string, title: string, fastapi: string) => ({
+    ...job(id, title, 3), must_have_state: fastapi, pay_state: 'unknown',
+    must_haves: [{ name: 'Python', state: 'met' }, { name: 'FastAPI', state: fastapi }],
+    nice_to_haves: [{ name: 'AWS', state: 'missing' }],
+  });
+  await page.unrouteAll();
+  await signedInWithASearch(page, [
+    checked('a', 'API Engineer', 'met'), checked('b', 'Cloud Engineer', 'unknown'), checked('c', 'Web Engineer', 'missing'),
+  ]);
+  await page.goto('/searches');
+  await page.getByRole('link', { name: 'Backend Engineer' }).click();
+
+  await expect(page.locator('h1')).toHaveText('2 good matches out of 3 roles');
+  await expect(page.getByRole('heading', { name: 'Has everything you asked for · 1' })).toBeVisible();
+  const unsure = page.locator('.job-card', { hasText: 'Cloud Engineer' });
+  await expect(unsure.locator('.asked-for')).toHaveText(/Python ✓FastAPI: can't tellYour minimum pay: can't tell/);
+
+  const lacking = page.getByRole('heading', { name: 'Web Engineer' });
+  await expect(lacking).toBeHidden();
+  await page.getByText('Missing something you asked for · 1').click();
+  await expect(lacking).toBeVisible();
+  await expect(page.getByText('FastAPI: not mentioned')).toBeVisible();
 });

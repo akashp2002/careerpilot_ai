@@ -29,6 +29,10 @@ fits (see `cannot_be_good`): ones built on a language the candidate doesn't
 know (app/core/stacks.py), far above their level, or whose posting says too
 little to tell. The first and last also lose points.
 
+Skills the user insists on are checked against each posting
+(app/core/must_haves.py): jobs that have them all come first, then those that
+can't be told, then those missing one. Skills they'd only like add a little.
+
 The user's own thumbs up/down then move jobs: one they passed on drops to
 the bottom, and jobs resembling ones they liked (or passed on) move up (or
 down) a little. See `personal_adjustments`.
@@ -51,6 +55,7 @@ from sentence_transformers.util import cos_sim
 from app.core.currency import preference_currency
 from app.core.experience import estimate_experience_years
 from app.core.jd_signals import seniority_from_title
+from app.core.must_haves import MET, MISSING, UNKNOWN, check_skills, overall
 from app.core.job_locations import is_remote_text, location_matches, remote_open_to_market
 from app.core.skills import aliases_for, is_known, normalize_skill
 from app.core.stacks import CandidateStacks, stack_fit, title_is_their_stack
@@ -108,6 +113,8 @@ DEFAULT_WEIGHTS = {
 # unrelated ~0.64, so resemblance runs from 0 at 0.66 to 1 at 0.82
 VOTE_SIMILAR_WEIGHT = 0.08
 VOTE_RESEMBLANCE_RANGE = (0.66, 0.82)
+# A job with every skill the user would like ("ideally AWS") gains this much
+NICE_TO_HAVE_BONUS = 0.04
 VOTED_DOWN_PENALTY = 0.35     # the job itself: out of the way
 VOTED_UP_BONUS = 0.03
 
@@ -616,6 +623,16 @@ def meets_salary_requirement(job: dict, preferences: dict) -> bool:
     return True
 
 
+def pay_state(job: dict, preferences: dict) -> str | None:
+    """For a job the salary filter kept: whether its pay is known to reach the
+    minimum. None without a minimum."""
+    if not preferences.get("salary_min"):
+        return None
+    listed = job.get("salary_max") is not None or job.get("salary_min") is not None
+    currency = preferences.get("salary_currency") or preference_currency()
+    return MET if listed and (job.get("salary_currency") or currency) == currency else UNKNOWN
+
+
 def score_jobs(candidate_profile: dict, analyzed_jobs: list[dict], preferences: dict = None,
                votes: list[dict] | None = None) -> list[dict]:
     if not analyzed_jobs:
@@ -656,12 +673,19 @@ def score_jobs(candidate_profile: dict, analyzed_jobs: list[dict], preferences: 
     adjustments = personal_adjustments([s["job"] for s in scored], votes or [], emb)
     for item, (change, reason) in zip(scored, adjustments):
         recency_change = RECENCY_WEIGHT * (item["raw"]["recency"] - NEUTRAL)
-        item["score"] = min(1.0, max(0.0, item["score"] + recency_change + change - penalty(item["raw"])))
+        item["must"] = check_skills(item["job"], preferences.get("must_have_skills"))
+        item["nice"] = check_skills(item["job"], preferences.get("nice_to_have_skills"))
+        share = sum(c["state"] == MET for c in item["nice"]) / len(item["nice"]) if item["nice"] else 0.0
+        total = item["score"] + recency_change + change + NICE_TO_HAVE_BONUS * share - penalty(item["raw"])
+        item["score"] = min(1.0, max(0.0, total))
         if cannot_be_good(item["raw"]):
             item["score"] = min(item["score"], weights["tiers"]["good"] - 0.001)
         item["personal"] = (change, reason)
-    # A job the user passed on goes to the bottom, whatever it scored
-    scored.sort(key=lambda s: (s["personal"][0] <= -VOTED_DOWN_PENALTY, -s["score"]))
+    # Jobs missing a must-have come last and those that can't be told after
+    # those that have them all; a job the user passed on goes to the bottom
+    # of its part, whatever it scored
+    scored.sort(key=lambda s: (overall(s["must"]) == MISSING, s["personal"][0] <= -VOTED_DOWN_PENALTY,
+                               overall(s["must"]) == UNKNOWN, -s["score"]))
 
     ranked = []
     for item in scored:
@@ -669,9 +693,14 @@ def score_jobs(candidate_profile: dict, analyzed_jobs: list[dict], preferences: 
         tier = tier_for(score, weights["tiers"])
         seniority_gap = features["seniority"] < SENIORITY_GAP
         ranked.append({
-            **job,
+            **{k: v for k, v in job.items() if k != "posting_skills"},
             "match_score": round(display_score(score, weights["tiers"]), 1),
             "match_tier": tier,
+            # What the user asked for, each "met", "unknown" or "missing"
+            "must_have_state": overall(item["must"]),
+            "must_haves": item["must"],
+            "nice_to_haves": item["nice"],
+            "pay_state": pay_state(job, preferences),
             "score_breakdown": {
                 "tier": tier,
                 "tier_label": TIER_LABELS[tier],

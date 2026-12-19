@@ -67,6 +67,23 @@ def test_locations_and_title_words():
     assert changes == {"locations": ["Hyderabad"], "exclude": ["sales"]}  # never the role's own words
 
 
+def test_a_preferred_skill_only_reranks():
+    changes, notes = _apply("prefer AWS", add_nice_to_have_skills=["AWS", "Docker"])  # Docker wasn't said
+    assert changes == {"nice_to_have_skills": ["AWS"]}
+    assert notes == ["AWS preferred, not required"]
+    assert route_after_hitl({"user_feedback": {"approved": False, "updated_preferences": changes}}) == "matching_ranking"
+
+
+def test_a_must_have_can_become_a_preference_or_be_dropped():
+    current = {**CURRENT, "must_have_skills": ["AWS", "golang"]}
+    changes, _ = apply_update(SearchUpdate(add_nice_to_have_skills=["AWS"]), current, "AWS is only a preference", "INR", [])
+    assert changes == {"must_have_skills": ["golang"], "nice_to_have_skills": ["AWS"]}
+    changes, notes = apply_update(SearchUpdate(remove_must_have_skills=["Go"]), current, "Go is no longer a must-have skill",
+                                  "INR", [])
+    assert changes == {"must_have_skills": ["AWS"]}
+    assert notes == ["golang no longer required"]
+
+
 def test_must_have_skills_need_to_be_named():
     changes, _ = _apply("must use Kafka", add_must_have_skills=["Kafka", "Python"])
     assert changes == {"must_have_skills": ["Kafka"]}

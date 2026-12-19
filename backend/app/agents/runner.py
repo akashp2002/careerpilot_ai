@@ -24,6 +24,7 @@ from typing import Any, AsyncIterator
 from langgraph.types import Command
 
 from app.agents.state import entries
+from app.core.must_haves import lacks_must_have
 
 logger = logging.getLogger(__name__)
 
@@ -151,7 +152,7 @@ def summarize(result: dict | None) -> dict | None:
     return {
         "role": preferences.get("role"),
         "locations": preferences.get("locations") or [],
-        "good": sum(1 for job in jobs if job.get("match_tier") in ("strong", "good")),
+        "good": sum(1 for job in jobs if job.get("match_tier") in ("strong", "good") and not lacks_must_have(job)),
         "total": len(jobs),
     }
 
