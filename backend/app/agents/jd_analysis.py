@@ -1,13 +1,27 @@
+"""
+Reads the job postings: what each one requires.
+
+A search can find more jobs than the model may read, so the ones that look
+closest to the resume are read first (app/core/shortlist.py). The rest wait in
+`pending_listings`; a broadened round chooses from them and its new listings
+together.
+"""
+
 import asyncio
 import logging
 
 from app.agents.state import GraphState
 from app.core.job_analyzer import analyze_job_batch
 from app.core.job_cache import get_cached_analyses, save_to_cache
+from app.core.shortlist import shortlist
 
 MAX_LISTINGS_TO_ANALYZE = 25
 # A broadened round adds this many more, so a search analyzes at most 25 + 2 * 15
 MAX_NEW_LISTINGS_PER_BROADEN = 15
+# Jobs beyond the limit whose analysis is already cached: they cost no AI call
+MAX_EXTRA_CACHED = 15
+# Waiting jobs are saved in every checkpoint, so only the most promising are kept
+MAX_PENDING_LISTINGS = 100
 BATCH_SIZE = 5
 MAX_CONCURRENT_BATCHES = 5
 
@@ -17,13 +31,23 @@ logger = logging.getLogger(__name__)
 async def jd_analysis_node(state: GraphState) -> dict:
     search_round = state.get("search_round", 0)
     limit = MAX_LISTINGS_TO_ANALYZE if search_round == 0 else MAX_NEW_LISTINGS_PER_BROADEN
-    raw_listings = state.get("raw_listings", [])[:limit]
+    # This round's listings and any left unread by earlier ones
+    found = [*(state.get("raw_listings") or []), *(state.get("pending_listings") or [])]
+    # Embedding is CPU work, so it runs in a worker thread
+    chosen, waiting = await asyncio.to_thread(
+        shortlist, state.get("candidate_profile") or {}, found, state.get("preferences") or {}, limit,
+    )
 
-    cache_map = await get_cached_analyses(raw_listings)
+    cache_map = await get_cached_analyses([*chosen, *waiting])
+    extra = [job for job in waiting if (job.get("id", ""), job.get("source", "")) in cache_map][:MAX_EXTRA_CACHED]
+    if extra:
+        added = {id(job) for job in extra}
+        chosen = [*chosen, *extra]
+        waiting = [job for job in waiting if id(job) not in added]
 
     cached_results = []
     needs_analysis = []
-    for job in raw_listings:
+    for job in chosen:
         key = (job.get("id", ""), job.get("source", ""))
         if key in cache_map:
             cached_results.append({**job, **cache_map[key]})
@@ -66,4 +90,10 @@ async def jd_analysis_node(state: GraphState) -> dict:
     # The listings are all new (job_search drops ones seen before), so they're
     # added to the jobs already analyzed. The planner starts that list: empty
     # for a new search, or the jobs a refinement keeps.
-    return {"analyzed_jobs": analyzed}
+    update = {"analyzed_jobs": analyzed, "pending_listings": waiting[:MAX_PENDING_LISTINGS]}
+    if len(found) > len(chosen):
+        logger.info("Read %d of %d listings; %d wait for a wider search", len(chosen), len(found), len(waiting))
+        update["search_log"] = [{
+            "step": "read", "round": search_round, "found": len(found), "read": len(chosen), "waiting": len(waiting),
+        }]
+    return update

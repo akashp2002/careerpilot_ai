@@ -75,6 +75,9 @@ def describe_step(node: str, update: dict | None) -> str:
                             for source, count in (last.get("new_by_source") or {}).items())
         sources = f" ({sources})" if sources else ""
         return f"Found {last.get('new', 0)} new listings{sources}{note}. Analyzing job requirements..."
+    if node == "jd_analysis" and last.get("step") == "read":
+        return (f"Read the {last['read']} of {last['found']} jobs that looked closest to your resume. "
+                "Ranking matches against your profile...")
     if node == "reflect" and last.get("step") == "reflect":
         strong = last.get("strong_matches", 0)
         if last.get("decision") == "broaden":

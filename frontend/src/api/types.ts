@@ -182,6 +182,14 @@ export type SearchLogEntry =
       new_by_source?: Record<string, number>;
     }
   | {
+      /** Only when more jobs were found than could be read */
+      step: "read";
+      round: number;
+      found: number;
+      read: number;
+      waiting: number;
+    }
+  | {
       step: "reflect";
       round: number;
       ranked: number;

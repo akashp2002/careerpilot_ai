@@ -184,6 +184,9 @@ class Embeddings:
     (refinements and broadened rounds re-rank mostly the same jobs)."""
 
     MAX_CACHED = 6000
+    # Every text in a batch is padded to its longest. Next to a whole resume, 64
+    # skill names took five times as long as they do in batches of 8
+    BATCH_SIZE = 8
     _shared: "OrderedDict[tuple[str, str], torch.Tensor]" = OrderedDict()
     _shared_lock = threading.Lock()
 
@@ -207,7 +210,7 @@ class Embeddings:
         if not missing:
             return
         encoded = self.model.encode([self.prefix + t for t in missing], convert_to_tensor=True,
-                                    normalize_embeddings=True, batch_size=64, show_progress_bar=False)
+                                    normalize_embeddings=True, batch_size=self.BATCH_SIZE, show_progress_bar=False)
         with self._shared_lock:
             for text, vector in zip(missing, encoded):
                 self.vectors[text] = vector

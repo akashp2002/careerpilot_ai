@@ -106,6 +106,12 @@ function describe(entry: SearchLogEntry) {
         </p>
       );
     }
+    case "read":
+      return (
+        <p className="trace-title">
+          Read the {entry.read} of {entry.found} jobs that looked closest to your resume
+        </p>
+      );
     case "reflect": {
       const outcome = {
         enough: "enough to show you",

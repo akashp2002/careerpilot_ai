@@ -148,6 +148,15 @@ The data is in `backend/evals/ranking`: 55 real postings (analysis only), 6 synt
 
 The cross-encoder (ms-marco-MiniLM-L-6-v2) didn't help: it was trained to match search queries to passages, not resumes to jobs. Its pass is fitted and kept, but off by default, which also saves about 90 MB on a small server. The grades are hand-assigned and the set is small, so these numbers compare rankers rather than promise accuracy; thumbs feedback from real searches is how the weights should keep improving. The Strong and Stretch cut-offs are fitted on the held-out scores. The fitted Good cut-off (0.871) was too strict: a real search ended with no good match among 39 jobs, so it was lowered by hand to 0.77. None of the 299 pairs graded "not a fit" comes out Good or Strong, and 12 of the 21 jobs rated Good or Strong were graded good or strong (the other 9 a stretch).
 
+**Choosing what to read** (`app/core/shortlist.py`). The model reads 25 jobs in the first round, and which ones used to depend on their ids rather than the resume. On the graded data, jobs graded good or strong that were among the 25 read:
+
+| Order | 6 candidates, 55 jobs each | Second real search, 39 jobs |
+| --- | --- | --- |
+| By job id (before) | 6 of 14 | 4 of 7 |
+| Quick score (used) | 14 of 14 | 7 of 7 |
+
+The quick score uses the ranker whose weights were fitted on these grades, and the first set mixes six kinds of role, which makes it easier than a real search. Most Adzuna texts weren't kept, so they were rebuilt from the analysis. Read it as a large improvement over the old order, not as proof that no good job is missed. The check below watches a harder version (15 places) as `good_jobs_read`.
+
 Ranking check (runs on GitHub before every deploy, and stops it if ranking got worse; no API keys):
 
 ```powershell

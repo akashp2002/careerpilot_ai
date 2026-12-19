@@ -49,9 +49,10 @@ class GraphState(TypedDict, total=False):
     plan: dict                    # the planner's current search plan
     search_round: int             # 0 for the first search, +1 per broadening
     seen_listing_keys: Annotated[list[str], merge_unique]  # listings found in earlier rounds
-    search_log: Annotated[list[dict], append]  # plan / search / reflect / feedback steps, shown to the user
+    search_log: Annotated[list[dict], append]  # plan / search / read / reflect / feedback steps, shown to the user
     next_step: str                # reflection's decision
-    raw_listings: list[dict]
+    raw_listings: list[dict]      # this round's new listings
+    pending_listings: list[dict]  # found but not read yet; a broadened round chooses from these too
     analyzed_jobs: Annotated[list[dict], append]
     ranked_jobs: list[dict]
     explanations: dict[str, str]  # unused since explanations are written on demand; kept for old checkpoints

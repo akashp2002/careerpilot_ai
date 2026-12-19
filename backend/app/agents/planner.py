@@ -546,6 +546,7 @@ async def planner_node(state: GraphState) -> dict:
         "search_round": 0,
         "seen_listing_keys": replace([listing_key(job) for job in kept]),
         "raw_listings": [],
+        "pending_listings": [],
         "analyzed_jobs": replace(kept),
         "ranked_jobs": [],
         "search_log": replace([*carried, entry]),

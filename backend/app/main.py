@@ -378,6 +378,7 @@ def _initial_state(profile_row: CandidateProfile, preferences: dict) -> GraphSta
         "seen_listing_keys": [],
         "search_log": [],
         "raw_listings": [],
+        "pending_listings": [],
         "analyzed_jobs": [],
         "ranked_jobs": [],
         "explanations": {},
