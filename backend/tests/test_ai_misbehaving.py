@@ -4,6 +4,7 @@ The fakes replace the providers themselves, so everything the app does with a
 reply is real. No quota is used.
 """
 
+import asyncio
 import json
 from types import SimpleNamespace
 
@@ -136,6 +137,26 @@ async def test_an_unusable_explanation_is_an_error_not_an_empty_card(ai_says, re
     with pytest.raises(ValueError):
         await _explain({**POSTING, "required_skills": ["Python"], "match_tier": "good"})
     assert "explanation" in _recorded(ai_log.BAD_ANSWER)
+
+
+async def test_an_ai_that_never_answers_keeps_nobody_waiting(monkeypatch):
+    async def never(*args, **kwargs):
+        await asyncio.Event().wait()
+    monkeypatch.setattr(llm_client.groq_client.chat.completions, "create", never)
+    monkeypatch.setattr(llm_client.gemini_client.aio.models, "generate_content", never)
+    for module, name in ((search_intent, "GROQ_SECONDS"), (search_intent, "REPLY_SECONDS"), (refine_tool, "GROQ_SECONDS"),
+                         (parser, "GROQ_SECONDS"), (parser, "READ_SECONDS")):
+        monkeypatch.setattr(module, name, 0.02 if name == "GROQ_SECONDS" else 0.06)
+
+    async with asyncio.timeout(5):
+        with pytest.raises(IntentError):  # shown as "try again"
+            await search_intent.interpret_new_search("python jobs in pune", [], PROFILE, "INR")
+        with pytest.raises(IntentError):
+            await refine_tool.refine_with_tool("higher pay", REQUEST, PROFILE, "INR", [])
+        with pytest.raises(IntentError):
+            await search_intent.interpret_refinement("higher pay", REQUEST, PROFILE, "INR")
+        with pytest.raises(ValueError):
+            await parser.parse_resume_text(RESUME)
 
 
 async def test_a_blank_groq_reply_goes_to_gemini(ai_says, monkeypatch):

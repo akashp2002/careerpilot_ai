@@ -19,10 +19,11 @@ groq_client = AsyncGroq(api_key=os.getenv("GROQ_API_KEY"), max_retries=0)
 gemini_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 GEMINI_FALLBACK_MODEL = "gemini-flash-latest"
-# For short answers someone is watching load: about a second, where the one
-# above can take over a minute when it's busy
+# For answers someone is waiting for: a second or two, where the one above can
+# take over a minute when it's busy
 GEMINI_QUICK_MODEL = "gemini-flash-lite-latest"
 MAX_RETRY_DELAY_SECONDS = 10.0
+SCAN_SECONDS = 20  # reading a scanned resume usually takes one or two
 
 
 def _retry_after_seconds(error: RateLimitError) -> float | None:
@@ -52,12 +53,15 @@ async def get_structured_completion(
     schema_name: str = "result",
     step: str = "other",
     gemini_model: str = GEMINI_FALLBACK_MODEL,
+    groq_seconds: float | None = None,
 ) -> str:
     """
     Calls Groq with backoff retry for transient (per-minute) rate limits.
     Falls back to Gemini if: the daily quota is exhausted (no point
     retrying), OR Groq retries are exhausted without success (sustained
-    limiting Groq itself couldn't recover from in time).
+    limiting Groq itself couldn't recover from in time), OR Groq hasn't
+    answered within `groq_seconds`, when given. Gemini has no time limit of
+    its own, so a caller with someone waiting sets one around this call.
 
     Fully async: waiting on the network or on a retry backoff never
     blocks the event loop, so other users' requests keep being served.
@@ -83,18 +87,19 @@ async def get_structured_completion(
     for attempt in range(max_groq_retries + 1):
         try:
             with ai_log.call(step, "groq", groq_model) as record:
-                response = await groq_client.chat.completions.create(
-                    model=groq_model,
-                    messages=[
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_content},
-                    ],
-                    temperature=temperature,
-                    reasoning_effort="low",
-                    include_reasoning=False,
-                    max_completion_tokens=max_completion_tokens,
-                    **groq_extra,
-                )
+                async with asyncio.timeout(groq_seconds):
+                    response = await groq_client.chat.completions.create(
+                        model=groq_model,
+                        messages=[
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": user_content},
+                        ],
+                        temperature=temperature,
+                        reasoning_effort="low",
+                        include_reasoning=False,
+                        max_completion_tokens=max_completion_tokens,
+                        **groq_extra,
+                    )
                 record.groq_usage(response)
             text = (response.choices[0].message.content or "").strip()
             if text:
@@ -102,6 +107,10 @@ async def get_structured_completion(
             # Usually the reasoning used up the whole token limit
             logger.warning("Groq sent an empty answer - falling back to Gemini")
             ai_log.bad_answer(step)
+            break
+
+        except TimeoutError:
+            logger.warning("Groq took over %s seconds - falling back to Gemini", groq_seconds)
             break
 
         except BadRequestError as e:
@@ -240,18 +249,20 @@ async def transcribe_pdf(contents: bytes) -> str:
     """Text of a scanned (image-only) PDF, read by Gemini's vision model.
 
     Used only when a PDF has no text layer, so there is nothing to extract
-    locally; the caller decides when that is and tells the user.
+    locally; the caller decides when that is and tells the user. Raises
+    TimeoutError after SCAN_SECONDS.
     """
     from google.genai import types
 
-    with ai_log.call("resume", "gemini", GEMINI_FALLBACK_MODEL) as record:
-        response = await gemini_client.aio.models.generate_content(
-            model=GEMINI_FALLBACK_MODEL,
-            contents=[
-                types.Part.from_bytes(data=contents, mime_type="application/pdf"),
-                TRANSCRIBE_PROMPT,
-            ],
-            config={"temperature": 0},
-        )
+    with ai_log.call("resume", "gemini", GEMINI_QUICK_MODEL) as record:
+        async with asyncio.timeout(SCAN_SECONDS):
+            response = await gemini_client.aio.models.generate_content(
+                model=GEMINI_QUICK_MODEL,
+                contents=[
+                    types.Part.from_bytes(data=contents, mime_type="application/pdf"),
+                    TRANSCRIBE_PROMPT,
+                ],
+                config={"temperature": 0},
+            )
         record.gemini_usage(response)
     return (response.text or "").strip()

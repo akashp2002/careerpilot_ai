@@ -1,10 +1,11 @@
+import asyncio
 from types import SimpleNamespace
 
 import httpx
 import pytest
 from groq import BadRequestError, RateLimitError
 
-from app.core import llm_client
+from app.core import ai_log, llm_client
 
 
 def _rate_limit_error(message: str, retry_after: str | None = None) -> RateLimitError:
@@ -88,6 +89,28 @@ async def test_a_caller_can_choose_the_quick_gemini_model(monkeypatch):
     await llm_client.get_structured_completion("s", "u", groq_model="m", gemini_model=quick)
     assert [t async for t in llm_client.stream_completion("s", "u", "m", gemini_model=quick)] == ["{}"]
     assert asked == [quick, quick]
+
+
+async def _never(**kwargs):
+    await asyncio.Event().wait()
+
+
+async def test_a_silent_groq_is_given_up_on_when_the_caller_sets_a_limit(monkeypatch):
+    ai_log._waiting.clear()
+    _install_fakes(monkeypatch, [])
+    monkeypatch.setattr(llm_client.groq_client.chat.completions, "create", _never)
+    async with asyncio.timeout(5):
+        reply = await llm_client.get_structured_completion("s", "u", groq_model="m", groq_seconds=0.02)
+    assert reply == "from gemini"
+    assert [(c["provider"], c["outcome"]) for c in ai_log._waiting] == [("groq", "timeout"), ("gemini", "ok")]
+
+
+async def test_reading_a_scan_has_a_limit(monkeypatch):
+    _install_fakes(monkeypatch, [])
+    monkeypatch.setattr(llm_client.gemini_client.aio.models, "generate_content", _never)
+    monkeypatch.setattr(llm_client, "SCAN_SECONDS", 0.02)
+    with pytest.raises(TimeoutError):
+        await llm_client.transcribe_pdf(b"%PDF")
 
 
 async def test_falls_back_to_gemini_after_retries_run_out(monkeypatch):

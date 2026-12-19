@@ -1,16 +1,22 @@
+import asyncio
 import json
 import re
 
 from langsmith import traceable
 
 from app.core import ai_log
-from app.core.llm_client import get_structured_completion
+from app.core.llm_client import GEMINI_QUICK_MODEL, get_structured_completion
 from app.core.pii import first_of, mask_contact_details, restore_contact_details
 from app.models.resume import ParsedResume
 
 # Bump when the prompt, schema or post-processing changes, so a re-uploaded
 # resume is parsed again instead of reusing the stored result.
 PARSER_VERSION = "2"
+
+# Someone is watching the upload. With a scan's SCAN_SECONDS before it, this
+# still ends inside the minute a web server usually waits for an answer.
+GROQ_SECONDS = 20  # then Gemini is asked instead
+READ_SECONDS = 35  # for every attempt together
 
 SYSTEM_PROMPT = """You are a resume parsing engine. Extract the candidate's basics,
 skills, work experience, education and projects from the provided resume text.
@@ -86,11 +92,20 @@ async def parse_resume_text(raw_text: str, max_retries: int = 2) -> ParsedResume
 
     Email addresses and phone numbers are masked before the text leaves the
     server and restored in the result: the LLM providers never see them.
+    Raises ValueError if it can't be read, or not within READ_SECONDS.
     """
+    try:
+        async with asyncio.timeout(READ_SECONDS):
+            return await _parse(raw_text, max_retries)
+    except TimeoutError:
+        raise ValueError(f"Failed to parse resume within {READ_SECONDS} seconds")
+
+
+async def _parse(raw_text: str, max_retries: int) -> ParsedResume:
     cleaned, contact_details = mask_contact_details(clean_text(raw_text))
 
     last_error = None
-    for _ in range(max_retries + 1):
+    for attempt in range(max_retries + 1):
         content = None
         try:
             content = await get_structured_completion(
@@ -104,6 +119,10 @@ async def parse_resume_text(raw_text: str, max_retries: int = 2) -> ParsedResume
                 json_schema=RESUME_SCHEMA,
                 schema_name="parsed_resume",
                 step="resume",
+                gemini_model=GEMINI_QUICK_MODEL,
+                groq_seconds=GROQ_SECONDS,
+                # Waiting for Groq is worth it only once Gemini has failed too
+                max_groq_retries=attempt,
             )
             parsed_json, _ = json.JSONDecoder().raw_decode(content.strip())
             parsed_json = restore_contact_details(parsed_json, contact_details)

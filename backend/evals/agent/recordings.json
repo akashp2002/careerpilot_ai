@@ -1535,16 +1535,16 @@
   },
   "5c9788969917b292": {
    "step": "settings",
-   "prompt": "1d3d9a2a2fc16703",
+   "prompt": "a687c7cd50f0e11f",
    "used_by": [
     "groq_down/gemini/settings/1"
    ],
    "content": "{\n  \"action\": \"search\",\n  \"question\": \"\",\n  \"role\": \"Backend Engineer\",\n  \"locations\": [\n    \"Bangalore\"\n  ],\n  \"remote\": \"yes\",\n  \"salary_min\": 0,\n  \"seniority\": \"mid\",\n  \"must_have_skills\": [],\n  \"nice_to_have_skills\": [],\n  \"exclude\": [],\n  \"note\": \"\"\n}",
    "tokens": [
     652,
-    499
+    102
    ],
-   "seconds": 5.73
+   "seconds": 0.86
   },
   "5f3531e05dbc8a4b": {
    "step": "settings",

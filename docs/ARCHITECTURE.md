@@ -119,7 +119,7 @@ Only "not a good match" and "wrong technology" are used when the ranking weights
 - Email/password registration and JWT-based login
 - PDF and Word (.docx) upload, file type checked from the file's bytes; two-column PDF layouts are read column by column
 - Hidden-text defense: white-on-white or microscopic text (a known trick for gaming AI screeners) is left out and reported, and hidden instructions are rejected
-- Scanned, image-only PDFs are read with Gemini's vision model
+- Scanned, image-only PDFs are read with Gemini Flash-Lite's vision
 - Prompt-injection checks that survive look-alike letters, zero-width characters and spaced-out words
 - Email and phone are masked before resume text is sent to an LLM, then restored from local extraction
 - Structured extraction of basics, skills, experience, education, and projects (JSON-schema constrained LLM output)
@@ -176,6 +176,7 @@ Only "not a good match" and "wrong technology" are used when the ranking weights
 - Daily ingestion pipeline from three hiring-system APIs into a PostgreSQL index, with whole-word title search, per-board replacement and failure isolation
 - Pooled PostgreSQL connections for LangGraph checkpoints
 - Structured outputs on Groq with schema validation; a schema mismatch or exhausted rate limit falls back to Gemini with the same schema
+- Where someone is waiting for the answer (chat, refining, reading a resume, explanations), Groq gets a few seconds and isn't waited for when it's busy; Gemini Flash-Lite is asked instead, and the whole step has a time limit (chat 15 seconds, a resume 35, a scan 20 more), after which the user is asked to try again
 - Job analyses cached for 14 days under a hash of the posting's title and text, plus the model, prompt and output format that read it. An edited posting is read again as soon as its new text is fetched, even though its id is the same, and one posting listed under two ids is read once. Location, salary, date and link always come from the listing. Analyses made by rules alone aren't cached (`app/core/job_cache.py`)
 - Search plans cached for 6 hours under a hash of exactly what the planner is told (the request, the user's wording, recent titles, years, city, top skills), its prompt, tools and model (degraded plans aren't cached). A repeated search skips the planner, and two people share a plan only if the planner would be asked the same thing for both
 - Logging out (or an expired login) clears cached API data and the tab's search results

@@ -17,6 +17,7 @@ The same module interprets refinements ("add Hyderabad", "only remote")
 against the settings of a search that is already running.
 """
 
+import asyncio
 import json
 import logging
 import re
@@ -33,7 +34,7 @@ from app.core.guardrails import (
     sanitize_text,
 )
 from app.core.industries import split_industries
-from app.core.llm_client import get_structured_completion
+from app.core.llm_client import GEMINI_QUICK_MODEL, get_structured_completion
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,9 @@ MAX_HISTORY_TURNS = 8
 MAX_EXCLUDES = 8
 MAX_MUST_HAVE_SKILLS = 10
 INTENT_MODEL = "openai/gpt-oss-20b"
+# Someone is waiting for a reply that usually takes a second or two
+GROQ_SECONDS = 8    # then Gemini is asked instead
+REPLY_SECONDS = 15  # for both; then they're asked to try again
 
 SENIORITY_LEVELS = ("any", "internship", "entry", "mid", "senior")
 REMOTE_CHOICES = ("only", "yes", "no", "unspecified")
@@ -356,15 +360,19 @@ _FIELD_TYPES = {"string": str, "array": list, "integer": int}
 
 async def _ask_model(system_prompt: str, user_content: str, currency: str) -> dict:
     try:
-        content = await get_structured_completion(
-            system_prompt=system_prompt.replace("{currency}", currency),
-            user_content=user_content,
-            groq_model=INTENT_MODEL,
-            temperature=0,
-            json_schema=INTENT_SCHEMA,
-            schema_name="search_settings",
-            step="chat",
-        )
+        async with asyncio.timeout(REPLY_SECONDS):
+            content = await get_structured_completion(
+                system_prompt=system_prompt.replace("{currency}", currency),
+                user_content=user_content,
+                groq_model=INTENT_MODEL,
+                temperature=0,
+                max_groq_retries=0,  # Gemini answers sooner than a wait would end
+                json_schema=INTENT_SCHEMA,
+                schema_name="search_settings",
+                step="chat",
+                gemini_model=GEMINI_QUICK_MODEL,
+                groq_seconds=GROQ_SECONDS,
+            )
         raw = json.loads(content)
         if not isinstance(raw, dict):
             raise ValueError(f"expected an object, got {type(raw).__name__}")
