@@ -6,6 +6,7 @@ import {
   DashboardPage,
   NotFoundPage,
   OpenSearchPage,
+  PreferencesPage,
   ReviewPage,
   SavedJobsPage,
   SearchesPage,
@@ -68,6 +69,14 @@ export default function App() {
           element={
             <AppShell>
               <SavedJobsPage />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/preferences"
+          element={
+            <AppShell>
+              <PreferencesPage />
             </AppShell>
           }
         />

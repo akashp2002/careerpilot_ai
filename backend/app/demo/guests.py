@@ -41,7 +41,7 @@ from sqlalchemy import func, select, update
 from app.core import ai_log, usage
 from app.core.rate_limit import client_ip
 from app.core.security import create_access_token, get_password_hash
-from app.models.db_models import CandidateProfile, MatchFeedback, SearchRun, User
+from app.models.db_models import CandidateProfile, MatchFeedback, SearchRun, User, UserPreference
 
 logger = logging.getLogger(__name__)
 
@@ -162,9 +162,9 @@ async def charge(db, user: User, action: str) -> None:
 async def keep_as_account(db, user: User, email: str, password: str, checkpointer=None) -> bool:
     """Turns a guest into a registered account with this email and password.
 
-    Their own resume, searches and ratings stay. With only the sample resume,
-    the sample, the ratings made against it and its searches are deleted, so
-    the account starts like a new one. Returns whether the guest had their
+    Their own resume, searches, ratings and preferences stay. With only the
+    sample resume, the sample, what was rated and remembered with it and its
+    searches are deleted, so the account starts like a new one. Returns whether the guest had their
     own resume. The caller checks the email is free.
     """
     from sqlalchemy import delete
@@ -180,6 +180,7 @@ async def keep_as_account(db, user: User, email: str, password: str, checkpointe
                 logger.warning("Couldn't delete checkpoints of a sample search: %r", e)
         await db.execute(delete(SearchRun).where(SearchRun.user_id == user.id))
         await db.execute(delete(MatchFeedback).where(MatchFeedback.user_id == user.id))
+        await db.execute(delete(UserPreference).where(UserPreference.user_id == user.id))
         if profile is not None:
             await db.delete(profile)
 

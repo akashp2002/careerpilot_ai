@@ -80,12 +80,17 @@ def load_pairs():
 
 
 async def load_feedback() -> list[dict]:
-    from sqlalchemy import select
+    from sqlalchemy import and_, or_, select
+    from app.core.avoid import NOT_A_MATCH, WRONG_TECHNOLOGY
     from app.core.database import AsyncSessionLocal
     from app.models.db_models import MatchFeedback
 
     async with AsyncSessionLocal() as session:
-        rows = (await session.scalars(select(MatchFeedback).where(MatchFeedback.verdict != 0))).all()
+        # "Pay too low", or no reason at all, doesn't say the ranking was wrong
+        rows = (await session.scalars(select(MatchFeedback).where(or_(
+            MatchFeedback.verdict > 0,
+            and_(MatchFeedback.verdict < 0, MatchFeedback.reason.in_((NOT_A_MATCH, WRONG_TECHNOLOGY))),
+        )))).all()
     return [{"search": row.session_id, "signals": row.signals, "grade": 3 if row.verdict > 0 else 0}
             for row in rows if row.signals]
 

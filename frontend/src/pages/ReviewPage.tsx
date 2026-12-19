@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { followJobSearch, getIterationChanges, isLimitError, resumeJobSearch, searchErrorMessage } from "../api/jobsApi";
+import { followJobSearch, getIterationChanges, isLimitError, isRefused, resumeJobSearch, searchErrorMessage } from "../api/jobsApi";
 import { useSession } from "../context/SessionContext";
 import { useAuth } from "../context/AuthContext";
 import CreateAccountButton from "../components/CreateAccountButton";
 import JobCard from "../components/JobCard";
 import SearchTrace from "../components/SearchTrace";
 import { useSavedJobs } from "../hooks/useSavedJobs";
+import { describe, settingsWith, settingsWithout, skippedIn, type Skip } from "../lib/preferences";
 import IterationChanges from "../components/IterationChanges";
 import type { JobResumeRequest, JobSearchResponse, MatchVerdict, RankedJob } from "../api/types";
 import { LAST_RESULT_KEY as RESULT_STORAGE_KEY } from "../sessionStorageKeys";
@@ -60,6 +61,8 @@ export default function ReviewPage() {
   // Votes cast on this page since the last ranking; re-ranking uses all of them
   const [newVotes, setNewVotes] = useState<Record<string, MatchVerdict>>({});
   const voteCount = Object.values(newVotes).filter((v) => v !== 0).length;
+  // Chosen on a card for this search ("skip Hyderabad"); used at the next update
+  const [newSkips, setNewSkips] = useState<Skip[]>([]);
 
   // Approving or refining resumes the paused search on the server; a
   // refinement can re-run the whole search, so follow its progress. A
@@ -80,6 +83,11 @@ export default function ReviewPage() {
       setRefineOpen(false);
       setRefineText("");
       setNewVotes({});
+      setNewSkips([]);
+    },
+    onError: (error) => {
+      // The server turned the new settings down, so they'd fail again
+      if (isRefused(error)) setNewSkips([]);
     },
     // A demo guest's searches left, whether a search ran or not
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["currentUser"] }),
@@ -123,7 +131,20 @@ export default function ReviewPage() {
   const handleRerank = () => {
     if (!sessionId) return;
     setAssistantReply(null);
-    mutation.mutate({ session_id: sessionId, approved: false, rerank: true });
+    mutation.mutate({
+      session_id: sessionId,
+      approved: false,
+      rerank: true,
+      ...(newSkips.length > 0 && { updated_preferences: settingsWith(newSkips, result.preferences) }),
+    });
+  };
+
+  const handleSkip = (skip: Skip) => setNewSkips((skips) => [...skips, skip]);
+
+  const handleStopSkipping = (skip: Skip) => {
+    if (!sessionId) return;
+    setAssistantReply(null);
+    mutation.mutate({ session_id: sessionId, approved: false, updated_preferences: settingsWithout(skip, result.preferences) });
   };
 
   const handleToggleSave = (jobId: string) => {
@@ -151,6 +172,8 @@ export default function ReviewPage() {
   const prefs = result.preferences as { role?: string; locations?: string[] };
   const searchedFor = [prefs.role, (prefs.locations ?? []).join(", ")].filter(Boolean).join(" · ");
   const total = result.ranked_jobs.length;
+  const currency = String(result.preferences.salary_currency ?? "INR");
+  const skipped = skippedIn(result.preferences);
   // Skills the user insists on: jobs missing one are listed last, closed, and aren't counted as matches
   const lacking = result.ranked_jobs.filter((job) => job.must_have_state === "missing");
   const listed = result.ranked_jobs.filter((job) => job.must_have_state !== "missing");
@@ -169,12 +192,13 @@ export default function ReviewPage() {
     <div className="job-list">
       {jobs.map((job) => (
         <JobCard
-          key={job.id}
+          key={`${job.id}-${result.iteration}`} // a new ranking starts the card's questions over
           job={job}
           rank={ranks.get(job.id)}
           sessionId={sessionId}
           change={jobChanges.get(job.id)}
           onVote={isPaused ? handleVote : undefined}
+          onSkip={isPaused ? handleSkip : undefined}
           saved={savedIds.has(job.id)}
           onToggleSave={handleToggleSave}
         />
@@ -199,6 +223,31 @@ export default function ReviewPage() {
               : `${total} ${total === 1 ? "role" : "roles"} ranked, none a close fit yet`}
           </h1>
           {searchedFor && <p className="review-query">{searchedFor}</p>}
+          {skipped.length > 0 && (
+            <ul className="review-skips" aria-label="What this search leaves out">
+              {skipped.map((skip) => {
+                const text = describe(skip.kind, skip.value, currency);
+                return (
+                  <li key={text} className="chip">
+                    {text}
+                    {skip.saved && <span className="review-skip-saved">saved</span>}
+                    {isPaused && (
+                      <button
+                        type="button"
+                        aria-label={`Don't use “${text}” in this search`}
+                        title="Don't use it in this search"
+                        disabled={mutation.isPending}
+                        onClick={() => handleStopSkipping(skip)}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+              <li><Link to="/preferences">What I remember</Link></li>
+            </ul>
+          )}
           <div className="tier-summary" aria-label="Matches by tier">
             {(["strong", "good", "stretch", "weak"] as const).map((tier) =>
               tierCounts[tier] ? (
@@ -318,14 +367,19 @@ export default function ReviewPage() {
 
       <div className="review-layout">
         <div className="review-main">
-          {isPaused && voteCount > 0 && (
+          {isPaused && (voteCount > 0 || newSkips.length > 0) && (
             <div className="rerank-bar">
               <span>
-                You rated {voteCount} {voteCount === 1 ? "job" : "jobs"}. Jobs like the ones you liked move up, and
-                ones like those you passed on move down.
+                {voteCount > 0 && (
+                  <>
+                    You rated {voteCount} {voteCount === 1 ? "job" : "jobs"}. Ones you passed on go to the bottom, and
+                    jobs like the ones you liked move up.{" "}
+                  </>
+                )}
+                {newSkips.map((skip) => `${describe(skip.kind, skip.value, currency)}.`).join(" ")}
               </span>
               <button type="button" className="btn btn-primary btn-sm" onClick={handleRerank} disabled={mutation.isPending}>
-                Re-rank with my ratings
+                {newSkips.length > 0 ? "Update the list" : "Re-rank with my ratings"}
               </button>
             </div>
           )}
@@ -380,7 +434,7 @@ export default function ReviewPage() {
           {comparison && !mutation.isPending && (
             <IterationChanges
               comparison={comparison}
-              currency={String(result.preferences.salary_currency ?? "INR")}
+              currency={currency}
             />
           )}
           <SearchTrace log={result.search_log ?? []} />
@@ -389,7 +443,7 @@ export default function ReviewPage() {
               <p className="review-tip-title">Tips</p>
               <ul>
                 <li>Open “Why this match?” on any job to see the resume lines behind it.</li>
-                <li>Mark jobs “Good fit” or “Not for me”, then re-rank with your ratings.</li>
+                <li>Mark jobs “Good fit” or “Not for me”, say why if you like, then re-rank with your ratings.</li>
                 <li>Refine in plain words, like “more remote roles, no fintech”.</li>
               </ul>
             </div>

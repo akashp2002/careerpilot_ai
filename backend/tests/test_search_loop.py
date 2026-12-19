@@ -178,6 +178,24 @@ async def test_adding_a_place_keeps_the_jobs_already_found(world):
     assert plan_entry["kept"] == len(old_ids)
 
 
+async def test_a_skipped_company_is_not_read_and_comes_back_when_allowed(world):
+    seen, monkeypatch = world
+    monkeypatch.setattr(matching, "score_jobs", _ranker(lambda n: n))
+    monkeypatch.setattr(reflection, "MIN_STRONG_MATCHES", 3)
+    graph = builder.compile(checkpointer=MemorySaver())
+    config = {"configurable": {"thread_id": "skip"}}
+    skipped, other = "a-Data Engineer-Pune-1-0", "a-Data Engineer-Pune-1-1"
+    await _run(graph, config, {**_initial(), "preferences": {**PREFS, "avoid_companies": ["Pune-1-0"]}})
+    assert skipped not in seen["analyzed"] and other in seen["analyzed"]
+
+    plans = len(seen["plans"])
+    await _run(graph, config, Command(resume={
+        "approved": False, "rerank": True, "updated_preferences": {"avoid_companies": ["Pune-1-0", "Pune-1-1"]}}))
+    assert len(seen["plans"]) == plans  # only hides a job already found
+    await _run(graph, config, Command(resume={"approved": False, "updated_preferences": {"avoid_companies": []}}))
+    assert len(seen["plans"]) > plans and skipped in seen["analyzed"]
+
+
 def test_salary_change_only_reranks():
     assert route_after_hitl({"user_feedback": {"approved": False, "updated_preferences": {"salary_min": 0}}}) == "matching_ranking"
     assert route_after_hitl({"user_feedback": {"approved": False, "updated_preferences": {"remote_ok": False}}}) == "planner"

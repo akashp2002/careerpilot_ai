@@ -15,7 +15,8 @@ from app.core.matcher import meets_salary_requirement
 
 HISTORY_LIMIT = 120          # checkpoints read; a session writes ~6-14 per iteration
 PREFERENCE_FIELDS = ("role", "locations", "remote_ok", "prefer_remote", "salary_min", "seniority",
-                     "must_have_skills", "nice_to_have_skills", "exclude", "avoid_industries")
+                     "must_have_skills", "nice_to_have_skills", "exclude", "avoid_industries", "avoid_locations",
+                     "avoid_companies", "avoid_skills", "max_experience_years")
 MIN_RANK_MOVE = 1
 
 

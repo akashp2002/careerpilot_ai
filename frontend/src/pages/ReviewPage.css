@@ -20,6 +20,39 @@
   color: var(--text-secondary);
 }
 
+.review-skips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  list-style: none;
+  font-size: 13px;
+}
+
+.review-skips .chip {
+  white-space: normal;
+}
+
+.review-skips .chip button {
+  min-width: 24px;
+  min-height: 24px;
+  color: var(--text-muted);
+}
+
+.review-skips .chip button:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.review-skips a {
+  color: var(--text-secondary);
+}
+
+.review-skip-saved {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
 .tier-summary {
   display: flex;
   flex-wrap: wrap;

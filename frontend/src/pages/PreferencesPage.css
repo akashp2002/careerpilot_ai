@@ -1,0 +1,17 @@
+.preference--off h3 {
+  color: var(--text-muted);
+}
+
+.preference-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.preference-edit .text-input {
+  width: 220px;
+  padding: 8px 10px;
+}

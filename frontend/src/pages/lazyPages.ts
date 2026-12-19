@@ -11,6 +11,7 @@ const loadAuth = () => import("./AuthPage");
 const loadSearches = () => import("./SearchesPage");
 const loadOpenSearch = () => import("./OpenSearchPage");
 const loadSavedJobs = () => import("./SavedJobsPage");
+const loadPreferences = () => import("./PreferencesPage");
 const loadAccount = () => import("./AccountPage");
 const loadNotFound = () => import("./NotFoundPage");
 
@@ -42,6 +43,7 @@ export const AuthPage = lazyPage("auth", loadAuth);
 export const SearchesPage = lazyPage("searches", loadSearches);
 export const OpenSearchPage = lazyPage("open-search", loadOpenSearch);
 export const SavedJobsPage = lazyPage("saved-jobs", loadSavedJobs);
+export const PreferencesPage = lazyPage("preferences", loadPreferences);
 export const AccountPage = lazyPage("account", loadAccount);
 export const NotFoundPage = lazyPage("not-found", loadNotFound);
 

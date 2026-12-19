@@ -34,8 +34,12 @@ Skills the user insists on are checked against each posting
 can't be told, then those missing one. Skills they'd only like add a little.
 
 The user's own thumbs up/down then move jobs: one they passed on drops to
-the bottom, and jobs resembling ones they liked (or passed on) move up (or
-down) a little. See `personal_adjustments`.
+the bottom, and jobs resembling ones they liked move up a little. Jobs
+resembling one they passed on move down only if it was passed on for what it
+is, not for its city, pay or company. See `personal_adjustments`.
+
+Jobs in a place or company the user skips aren't ranked at all, and one that
+needs a technology they avoid ranks lower (app/core/avoid.py).
 """
 
 import json
@@ -52,6 +56,7 @@ import torch
 from sentence_transformers import CrossEncoder, SentenceTransformer
 from sentence_transformers.util import cos_sim
 
+from app.core.avoid import APPLIED, NOT_A_MATCH, REASONS, WRONG_TECHNOLOGY, avoided_skill, needs_skill, ruled_out
 from app.core.currency import preference_currency
 from app.core.experience import estimate_experience_years
 from app.core.jd_signals import seniority_from_title
@@ -113,6 +118,11 @@ DEFAULT_WEIGHTS = {
 # unrelated ~0.64, so resemblance runs from 0 at 0.66 to 1 at 0.82
 VOTE_SIMILAR_WEIGHT = 0.08
 VOTE_RESEMBLANCE_RANGE = (0.66, 0.82)
+# With no reason given, a thumbs down may be about the city or the pay, so it
+# says half as much about similar jobs; a reason like "pay too low" says nothing
+UNEXPLAINED_VOTE = 0.5
+# A job that needs a technology the user asked to avoid
+AVOIDED_SKILL_PENALTY = 0.15
 # A job with every skill the user would like ("ideally AWS") gains this much
 NICE_TO_HAVE_BONUS = 0.04
 VOTED_DOWN_PENALTY = 0.35     # the job itself: out of the way
@@ -558,6 +568,25 @@ def rerank_logits(reranker: CrossEncoder, candidate: Candidate, jobs: list[dict]
 
 # ── Ranking ───────────────────────────────────────────────────────────────────
 
+def _says_about_similar(vote: dict) -> float:
+    """How much a thumbs down says about jobs that resemble the one passed on."""
+    reason = vote.get("reason")
+    if reason == NOT_A_MATCH:
+        return 1.0
+    if reason == WRONG_TECHNOLOGY and vote.get("detail"):
+        return 0.0  # the jobs that need that technology move instead
+    return 0.0 if reason and reason != WRONG_TECHNOLOGY else UNEXPLAINED_VOTE
+
+
+def _own_vote(vote: dict) -> tuple[float, str]:
+    if vote["verdict"] > 0:
+        return VOTED_UP_BONUS, "You liked this job"
+    if vote.get("reason") == APPLIED:
+        return -VOTED_DOWN_PENALTY, "You already applied for this job"
+    why = REASONS.get(vote.get("reason") or "")
+    return -VOTED_DOWN_PENALTY, "You passed on this job" + (f": {why}" if why else "")
+
+
 def personal_adjustments(jobs: list[dict], votes: list[dict], emb: Embeddings) -> list[tuple[float, str | None]]:
     """(score change, reason) per job, from the user's thumbs up/down."""
     if not votes:
@@ -566,7 +595,11 @@ def personal_adjustments(jobs: list[dict], votes: list[dict], emb: Embeddings) -
     for vote in votes:  # newest first: the latest vote on a job wins
         by_id.setdefault(vote["job_id"], vote)
     liked = [v["job"] for v in by_id.values() if v["verdict"] > 0]
-    passed = [v["job"] for v in by_id.values() if v["verdict"] < 0]
+    passed_votes = [v for v in by_id.values() if v["verdict"] < 0]
+    telling = [(v["job"], _says_about_similar(v)) for v in passed_votes if _says_about_similar(v)]
+    passed = [job for job, _ in telling]
+    unwanted = list(dict.fromkeys(v["detail"] for v in passed_votes
+                                  if v.get("reason") == WRONG_TECHNOLOGY and v.get("detail")))
     voted_texts = [build_job_text(j) for j in liked + passed]
     job_texts = [build_job_text(j) for j in jobs]
     emb.add(voted_texts + job_texts)
@@ -577,19 +610,24 @@ def personal_adjustments(jobs: list[dict], votes: list[dict], emb: Embeddings) -
     for i, job in enumerate(jobs):
         own = by_id.get(job.get("id"))
         if own is not None:
-            out.append((VOTED_UP_BONUS, "You liked this job") if own["verdict"] > 0
-                       else (-VOTED_DOWN_PENALTY, "You passed on this job"))
+            out.append(_own_vote(own))
             continue
         best_like = best_pass = (0.0, None)
         for k, voted in enumerate(liked + passed):
             resemblance = min(1.0, max(0.0, (float(sims[i, k]) - low) / (high - low)))
             if k < len(liked) and resemblance > best_like[0]:
                 best_like = (resemblance, voted)
-            elif k >= len(liked) and resemblance > best_pass[0]:
-                best_pass = (resemblance, voted)
+            elif k >= len(liked) and resemblance * telling[k - len(liked)][1] > best_pass[0]:
+                best_pass = (resemblance * telling[k - len(liked)][1], voted)
+        skill = next((s for s in unwanted if needs_skill(job, s)), None)
+        if skill:
+            best_pass = (1.0, None)
         change = VOTE_SIMILAR_WEIGHT * (best_like[0] - best_pass[0])
         if abs(change) < 0.01:
             out.append((0.0, None))
+            continue
+        if change < 0 and skill:
+            out.append((change, f"Needs {skill}, which you passed on"))
             continue
         voted = best_like[1] if change > 0 else best_pass[1]
         name = " at ".join(x for x in (voted.get("title"), voted.get("company")) if x)
@@ -638,7 +676,8 @@ def score_jobs(candidate_profile: dict, analyzed_jobs: list[dict], preferences: 
     if not analyzed_jobs:
         return []
     preferences = preferences or {}
-    jobs = [job for job in analyzed_jobs if meets_salary_requirement(job, preferences)]
+    jobs = [job for job in analyzed_jobs
+            if meets_salary_requirement(job, preferences) and not ruled_out(job, preferences)]
     if not jobs:
         return []
 
@@ -676,9 +715,11 @@ def score_jobs(candidate_profile: dict, analyzed_jobs: list[dict], preferences: 
         item["must"] = check_skills(item["job"], preferences.get("must_have_skills"))
         item["nice"] = check_skills(item["job"], preferences.get("nice_to_have_skills"))
         share = sum(c["state"] == MET for c in item["nice"]) / len(item["nice"]) if item["nice"] else 0.0
-        total = item["score"] + recency_change + change + NICE_TO_HAVE_BONUS * share - penalty(item["raw"])
+        item["avoided"] = avoided_skill(item["job"], preferences)
+        total = (item["score"] + recency_change + change + NICE_TO_HAVE_BONUS * share - penalty(item["raw"])
+                 - (AVOIDED_SKILL_PENALTY if item["avoided"] else 0.0))
         item["score"] = min(1.0, max(0.0, total))
-        if cannot_be_good(item["raw"]):
+        if cannot_be_good(item["raw"]) or item["avoided"]:
             item["score"] = min(item["score"], weights["tiers"]["good"] - 0.001)
         item["personal"] = (change, reason)
     # Jobs missing a must-have come last and those that can't be told after
@@ -724,6 +765,7 @@ def score_jobs(candidate_profile: dict, analyzed_jobs: list[dict], preferences: 
                 "your_feedback": ({"change": round(item["personal"][0] * 100, 1), "reason": item["personal"][1]}
                                   if item["personal"][1] else None),
                 "seniority_penalty_applied": seniority_gap,
+                "avoided_skill": item["avoided"],
             },
             # Kept for thumbs feedback: what the job scored on, before scaling
             "ranking_signals": {k: v for k, v in raw.items() if not k.startswith("_")},

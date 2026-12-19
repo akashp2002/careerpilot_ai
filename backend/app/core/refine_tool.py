@@ -58,7 +58,7 @@ from app.core.skills import normalize_skill
 logger = logging.getLogger(__name__)
 
 RAISE_FACTOR = 1.2
-MAX_AVOIDED_INDUSTRIES = 5
+MAX_AVOIDED_INDUSTRIES = 20  # with the ones saved for every search
 MIN_SALARIES_FOR_MEDIAN = 3
 
 

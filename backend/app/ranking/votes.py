@@ -48,7 +48,8 @@ async def _query(user_id: str) -> list[dict]:
             .order_by(MatchFeedback.updated_at.desc())
             .limit(MAX_VOTES)
         )).all()
-    return [{"job_id": row.job_id, "session_id": row.session_id, "verdict": row.verdict, "job": row.job}
+    return [{"job_id": row.job_id, "session_id": row.session_id, "verdict": row.verdict, "job": row.job,
+             "reason": row.reason, "detail": row.reason_detail}
             for row in rows if row.job]
 
 

@@ -73,11 +73,36 @@ export interface ScoreBreakdown {
   recency?: number;
   reranked?: boolean;
   seniority_penalty_applied: boolean;
+  /** A technology the user asked to avoid, when the job needs it */
+  avoided_skill?: string | null;
   /** How the user's thumbs up/down moved this job (points on the 0-100 score) */
   your_feedback?: { change: number; reason: string } | null;
 }
 
 export type MatchVerdict = -1 | 0 | 1;
+
+/** Why a job was passed on */
+export type FeedbackReason =
+  | "not_a_match"
+  | "wrong_technology"
+  | "pay"
+  | "location"
+  | "experience"
+  | "company"
+  | "industry"
+  | "applied";
+
+/** A setting that would keep such jobs away, for the user to accept or not */
+export interface PreferenceOffer {
+  kind: "avoid_location" | "avoid_company" | "avoid_skill" | "avoid_industry" | "salary_min" | "max_experience";
+  /** What to choose from; empty for a number */
+  options: string[];
+  /** A suggested number */
+  value: number | null;
+  currency: string | null;
+  /** False when it would leave this search with nowhere to look */
+  this_search: boolean;
+}
 
 /** A requirement backed by a quote the server found in the resume */
 export interface ExplanationStrength {
@@ -273,6 +298,12 @@ export interface JobResumeRequest {
     salary_min?: number;
     salary_max?: number;
     remote_ok?: boolean;
+    avoid_locations?: string[];
+    avoid_companies?: string[];
+    avoid_skills?: string[];
+    avoid_industries?: string[];
+    /** -1 for no limit */
+    max_experience_years?: number;
   };
 }
 

@@ -182,3 +182,65 @@ test('an explanation keeps weak evidence apart from what backs the match up', as
   await expect(weak).toContainText("It's in your skills list, but no job or project shows it.");
   await expect(card.locator('section', { hasText: 'What backs it up' })).not.toContainText('Kubernetes');
 });
+
+test('"Not for me" asks why, and a place can be skipped now or always', async ({ page }) => {
+  const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+  let resumed: Record<string, unknown> | null = null;
+  let remembered: Record<string, unknown>[] = [];
+  await page.route(/\/api\/(jobs\/(feedback|resume)|preferences)/, (route) => {
+    const request = route.request();
+    const answer = (json: unknown) => route.fulfill({ headers, json });
+    if (new URL(request.url()).pathname.startsWith('/src/')) return route.continue();
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith('/feedback')) {
+      const isPlace = request.postDataJSON().reason === 'location';
+      return answer({ applied: false, offer: isPlace ? { kind: 'avoid_location', options: ['Pune'], value: null, currency: null, this_search: true } : null });
+    }
+    if (path.endsWith('/resume')) {
+      resumed = request.postDataJSON();
+      return answer({ session_id: null, reply: 'Updated.' });
+    }
+    if (request.method() === 'POST') {
+      remembered = [{ id: 1, currency: null, on: true, from_job: { title: 'Backend Engineer', company: 'Northwind' }, ...request.postDataJSON() }];
+      return answer(remembered[0]);
+    }
+    if (request.method() === 'PATCH') {
+      remembered = [{ ...remembered[0], ...request.postDataJSON() }];
+      return answer(remembered[0]);
+    }
+    if (request.method() === 'DELETE') {
+      remembered = [];
+      return route.fulfill({ status: 204, headers });
+    }
+    return answer({ preferences: remembered, suggestions: [{ kind: 'avoid_company', value: 'Acme', count: 2 }] });
+  });
+
+  await page.goto('/searches');
+  await page.getByRole('link', { name: 'Backend Engineer' }).click();
+  const [first, second] = [page.locator('.job-card').first(), page.locator('.job-card').nth(1)];
+
+  await first.getByRole('button', { name: 'Not a good match' }).click();
+  await first.getByRole('button', { name: 'Wrong location' }).click();
+  await expect(first.getByText('Skip jobs in Pune?')).toBeVisible();
+  await first.getByRole('button', { name: 'This search' }).click();
+  await page.getByRole('button', { name: 'Update the list' }).click();
+  await expect.poll(() => resumed).toMatchObject({ rerank: true, updated_preferences: { avoid_locations: ['Pune'] } });
+
+  // The second was passed on before, without a reason
+  await second.getByRole('button', { name: 'Say why' }).click();
+  await second.getByRole('button', { name: 'Wrong location' }).click();
+  await second.getByRole('button', { name: 'Always' }).click();
+  await second.getByRole('link', { name: 'What I remember' }).click();
+
+  await expect(page.getByText('You passed on 2 jobs there')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Skip jobs in Pune' })).toBeVisible();
+  await expect(page.getByText('From “Backend Engineer at Northwind”')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit “Skip jobs in Pune”' }).click();
+  await page.getByRole('textbox').fill('Delhi');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Turn off “Skip jobs in Delhi”' }).click();
+  await expect(page.getByText('Turned off')).toBeVisible();
+  await page.getByRole('button', { name: 'Delete “Skip jobs in Delhi”' }).click();
+  await expect(page.getByText('Nothing yet.')).toBeVisible();
+});

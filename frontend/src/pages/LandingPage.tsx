@@ -44,7 +44,7 @@ const FEATURES = [
   },
   {
     title: "Learns from your ratings",
-    body: "Thumbs up or down moves similar jobs up or down in later rankings, with the reason shown on each card.",
+    body: "Like a job and similar ones move up. Pass on one, say why, and choose what to skip in later searches.",
   },
   {
     title: "Ranking you can trust",

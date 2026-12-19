@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { rateMatch } from "../api/jobsApi";
 import type { CheckState, MatchTier as Tier, MatchVerdict, RankedJob } from "../api/types";
+import type { Skip } from "../lib/preferences";
+import WhyNot from "./WhyNot";
 import MatchExplanation from "./MatchExplanation";
 import MatchTier from "./MatchTier";
 import { formatSalaryRange, postedAgo } from "../lib/jobText";
@@ -16,17 +18,23 @@ interface JobCardProps {
   rank?: number;
   /** Told the vote that was saved (and the one it replaced) */
   onVote?: (jobId: string, verdict: MatchVerdict, previous: MatchVerdict) => void;
+  /** Use a setting chosen on the card in this search; missing once it's approved */
+  onSkip?: (skip: Skip) => void;
   saved?: boolean;
   /** Saves the job, or takes it off the saved list */
   onToggleSave?: (jobId: string) => Promise<unknown>;
 }
 
+/** "You passed on this job: pay too low", as the job was last ranked */
+const ratedAs = (job: RankedJob) => job.score_breakdown.your_feedback?.reason ?? "";
+
 /** The vote given before: as saved, or as the job was last ranked with */
 function savedVerdict(job: RankedJob): MatchVerdict {
   if (job.your_vote !== undefined) return job.your_vote; // 0: taken back since
-  const reason = job.score_breakdown.your_feedback?.reason;
+  const reason = ratedAs(job);
   if (reason === "You liked this job") return 1;
-  if (reason === "You passed on this job") return -1;
+  // It may go on to say why: "You passed on this job: pay too low"
+  if (reason.startsWith("You passed on this job") || reason.startsWith("You already applied")) return -1;
   return 0;
 }
 
@@ -79,9 +87,11 @@ const SOURCE_LABELS: Record<string, string> = {
   remoteok: "RemoteOK",
 };
 
-export default function JobCard({ job, sessionId, change, rank, onVote, saved = false, onToggleSave }: JobCardProps) {
+export default function JobCard({ job, sessionId, change, rank, onVote, onSkip, saved = false, onToggleSave }: JobCardProps) {
   const { score_breakdown } = job;
   const [verdict, setVerdict] = useState<MatchVerdict>(() => savedVerdict(job));
+  const [askWhy, setAskWhy] = useState(false);
+  const saidWhy = ratedAs(job).startsWith("You passed on this job:") || ratedAs(job).startsWith("You already applied");
   const [feedbackError, setFeedbackError] = useState(false);
   const [saving, setSaving] = useState(false);
   const salary = formatSalaryRange(job.salary_min, job.salary_max, job.salary_currency);
@@ -92,10 +102,12 @@ export default function JobCard({ job, sessionId, change, rank, onVote, saved = 
     const value: MatchVerdict = verdict === next ? 0 : next; // pressing it again takes the vote back
     const previous = verdict;
     setVerdict(value);
+    setAskWhy(false);
     setFeedbackError(false);
     try {
       await rateMatch(sessionId, job.id, value);
       onVote?.(job.id, value, previous);
+      setAskWhy(value === -1);
     } catch {
       setVerdict(previous);
       setFeedbackError(true);
@@ -149,6 +161,7 @@ export default function JobCard({ job, sessionId, change, rank, onVote, saved = 
 
       {(score_breakdown.your_feedback ||
         score_breakdown.seniority_penalty_applied ||
+        score_breakdown.avoided_skill ||
         score_breakdown.data_completeness < 50) && (
         <div className="job-flags">
           {score_breakdown.your_feedback && (
@@ -157,6 +170,9 @@ export default function JobCard({ job, sessionId, change, rank, onVote, saved = 
             >
               {score_breakdown.your_feedback.change > 0 ? "↑" : "↓"} {score_breakdown.your_feedback.reason}
             </span>
+          )}
+          {score_breakdown.avoided_skill && (
+            <span className="job-flag job-flag--muted">↓ Needs {score_breakdown.avoided_skill}, which you'd rather avoid</span>
           )}
           {score_breakdown.seniority_penalty_applied && (
             <span className="job-flag">Seniority level may exceed your current experience</span>
@@ -190,6 +206,9 @@ export default function JobCard({ job, sessionId, change, rank, onVote, saved = 
           {sessionId && (
             <span className="match-feedback" role="group" aria-label="Is this a good match?">
               {feedbackError && <span className="feedback-error">Couldn't save that</span>}
+              {verdict === -1 && !askWhy && !saidWhy && (
+                <button type="button" className="say-why" onClick={() => setAskWhy(true)}>Say why</button>
+              )}
               <button
                 type="button"
                 className={`feedback-btn ${verdict === 1 ? "feedback-btn--on feedback-btn--up" : ""}`}
@@ -206,7 +225,7 @@ export default function JobCard({ job, sessionId, change, rank, onVote, saved = 
                 className={`feedback-btn ${verdict === -1 ? "feedback-btn--on feedback-btn--down" : ""}`}
                 aria-pressed={verdict === -1}
                 aria-label="Not a good match"
-                title="Not for me: rank jobs like this lower"
+                title="Not for me: move this job to the bottom"
                 onClick={() => vote(-1)}
               >
                 <ThumbIcon down />
@@ -231,6 +250,10 @@ export default function JobCard({ job, sessionId, change, rank, onVote, saved = 
           </a>
         </div>
       </div>
+
+      {sessionId && askWhy && (
+        <WhyNot sessionId={sessionId} jobId={job.id} onReason={() => onVote?.(job.id, -1, -1)} onSkip={onSkip} />
+      )}
       </div>
     </article>
   );

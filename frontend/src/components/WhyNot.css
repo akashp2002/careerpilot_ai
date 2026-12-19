@@ -1,0 +1,92 @@
+/* Under a card after "Not for me": an optional why, then what to remember */
+.why-not {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-left: 2px solid var(--border-strong);
+  background: var(--surface);
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.why-not-done a {
+  color: var(--accent);
+}
+
+.why-not-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.why-not-option {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.why-not-option:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+.why-not-option--on,
+.why-not-option--on:hover:not(:disabled) {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.why-not-select {
+  width: auto;
+  margin-top: 10px;
+}
+
+.why-not-question {
+  margin-top: 12px;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.why-not-question:first-child {
+  margin-top: 0;
+}
+
+.why-not-number {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.why-not-number .text-input {
+  width: 96px;
+  padding: 7px 10px;
+}
+
+.why-not-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.why-not .feedback-error {
+  margin-top: 8px;
+}
+
+/* On a card passed on earlier without a reason */
+.say-why {
+  min-height: 34px;
+  font-size: 14px;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.say-why:hover {
+  color: var(--accent);
+}

@@ -107,11 +107,31 @@ class MatchFeedback(Base):
     tier = Column(String(10))
     score = Column(Float)
     signals = Column(JSON)
+    reason = Column(String(30))  # why it was passed on, if they said (app/core/avoid.py, REASONS)
+    reason_detail = Column(String(100))  # e.g. the technology they don't want
     job = Column(JSON)  # what the job was (title, company, skills), so later searches can find similar ones
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     __table_args__ = (UniqueConstraint("user_id", "session_id", "job_id", name="uq_match_feedback_job"),)
+
+
+class UserPreference(Base):
+    """Something a user asked to have remembered for every search ("skip jobs
+    in Hyderabad"). status: on, off, or dismissed (a suggestion they said no to)."""
+    __tablename__ = "user_preferences"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    kind = Column(String(20), nullable=False)
+    value = Column(String(100), nullable=False)
+    value_key = Column(String(100), nullable=False)  # what makes it the same one again; "" for a number
+    currency = Column(String(3))  # of a minimum pay
+    status = Column(String(10), nullable=False)
+    from_job = Column(JSON)  # {title, company} of the job it came from
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (UniqueConstraint("user_id", "kind", "value_key", name="uq_user_preferences_value"),)
 
 
 class SearchRun(Base):

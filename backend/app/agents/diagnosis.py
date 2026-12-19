@@ -20,7 +20,7 @@ roles didn't help, doing it twice won't.
 import re
 from collections import Counter
 
-from app.core.matcher import SENIORITY_GAP, Candidate
+from app.core.matcher import SENIORITY_GAP, Candidate, meets_salary_requirement
 from app.core.must_haves import MISSING
 from app.core.stacks import stacks_in_title
 
@@ -147,7 +147,7 @@ def suggestions(state: dict) -> list[dict]:
     for skill, jobs in only_missing(state.get("ranked_jobs") or []).most_common(1):
         out.append({"text": f"Don't insist on {skill} ({jobs} more good match{'es' if jobs != 1 else ''})",
                     "request": f"{skill} is no longer a must-have skill"})
-    hidden = len(state.get("analyzed_jobs") or []) - len(state.get("ranked_jobs") or [])
+    hidden = sum(not meets_salary_requirement(job, preferences) for job in state.get("analyzed_jobs") or [])
     if preferences.get("salary_min") and hidden > 0:
         out.append({"text": f"Remove the minimum salary (it hides {hidden} job{'s' if hidden != 1 else ''})",
                     "request": "no minimum salary"})

@@ -20,6 +20,11 @@ const FIELD_LABELS: Record<string, string> = {
   must_have_skills: "required skills",
   nice_to_have_skills: "preferred skills",
   exclude: "roles to skip",
+  avoid_industries: "industries to skip",
+  avoid_locations: "places to skip",
+  avoid_companies: "companies to skip",
+  avoid_skills: "technologies to avoid",
+  max_experience_years: "most years asked for",
 };
 
 function list(items: string[]): string {

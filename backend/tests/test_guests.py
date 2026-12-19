@@ -124,5 +124,5 @@ async def test_a_guest_with_only_the_sample_resume_starts_clean():
 
     assert user.is_guest is False and db.committed
     assert db.deleted == [sample]  # the sample resume
-    assert set(db.executed) == {"search_runs", "match_feedback"}  # its searches and ratings
+    assert set(db.executed) == {"search_runs", "match_feedback", "user_preferences"}
     assert checkpointer.threads == ["s1", "s2"]

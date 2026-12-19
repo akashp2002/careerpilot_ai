@@ -8,7 +8,9 @@ import type {
   JobSearchRequest,
   ExplanationEvent,
   JobSearchResponse,
+  FeedbackReason,
   MatchVerdict,
+  PreferenceOffer,
 } from "./types";
 import { AUTH_EXPIRED_EVENT } from "../sessionStorageKeys";
 
@@ -89,9 +91,16 @@ export async function streamJobExplanation(
   }
 }
 
-/** Thumbs up (1), down (-1) or neither (0) on a ranked job; used to refit the ranking. */
-export async function rateMatch(sessionId: string, jobId: string, verdict: MatchVerdict): Promise<void> {
-  await apiClient.post("/api/jobs/feedback", { session_id: sessionId, job_id: jobId, verdict });
+/** Thumbs up (1), down (-1) or neither (0) on a ranked job, with why for a thumbs down if they say. */
+export async function rateMatch(
+  sessionId: string,
+  jobId: string,
+  verdict: MatchVerdict,
+  reason?: FeedbackReason,
+  detail?: string,
+): Promise<{ offer: PreferenceOffer | null; applied: boolean }> {
+  const body = { session_id: sessionId, job_id: jobId, verdict, reason, detail };
+  return (await apiClient.post("/api/jobs/feedback", body)).data;
 }
 
 /** What changed between the last two review rounds, from the search's checkpoint history */
@@ -221,6 +230,11 @@ export async function followJobSearch(
 /** The request was turned away by a limit (for a demo guest: the demo's allowance). */
 export function isLimitError(error: unknown): boolean {
   return axios.isAxiosError(error) && error.response?.status === 429;
+}
+
+/** The request itself can't be used, so sending it again won't help */
+export function isRefused(error: unknown): boolean {
+  return axios.isAxiosError(error) && (error.response?.status === 400 || error.response?.status === 422);
 }
 
 export function searchErrorMessage(error: unknown, fallback: string): string {

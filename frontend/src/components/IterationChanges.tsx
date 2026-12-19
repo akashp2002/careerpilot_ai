@@ -12,6 +12,10 @@ const FIELD_LABELS: Record<string, string> = {
   nice_to_have_skills: "Preferred skills",
   exclude: "Skipped roles",
   avoid_industries: "Skipped industries",
+  avoid_locations: "Skipped places",
+  avoid_companies: "Skipped companies",
+  avoid_skills: "Technologies to avoid",
+  max_experience_years: "Most years asked for",
 };
 
 function formatValue(value: unknown, currency: string): string {
@@ -23,6 +27,11 @@ function formatValue(value: unknown, currency: string): string {
     return `${currency} ${value.toLocaleString()}`;
   }
   return String(value);
+}
+
+/** Years are the one number that isn't pay, and there 0 is a limit */
+function formatField(field: string, value: unknown, currency: string): string {
+  return field === "max_experience_years" && typeof value === "number" ? String(value) : formatValue(value, currency);
 }
 
 /** What a minimum pay did, since it often removes nothing: most postings don't list pay */
@@ -74,7 +83,7 @@ export default function IterationChanges({ comparison, currency }: Props) {
           {preference_changes.map((c) => (
             <li key={c.field}>
               <span className="iteration-field">{FIELD_LABELS[c.field] ?? c.field}</span>{" "}
-              <s>{formatValue(c.before, currency)}</s> → <strong>{formatValue(c.after, currency)}</strong>
+              <s>{formatField(c.field, c.before, currency)}</s> → <strong>{formatField(c.field, c.after, currency)}</strong>
             </li>
           ))}
         </ul>

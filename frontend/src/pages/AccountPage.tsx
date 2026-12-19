@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useNavigate } from "react-router";
 import { deleteAccount } from "../api/authApi";
 import { searchErrorMessage } from "../api/jobsApi";
 import { useAuth } from "../context/AuthContext";
@@ -52,10 +52,16 @@ export default function AccountPage() {
         Sign out
       </button>
 
+      <section className="account-delete" aria-labelledby="preferences-heading">
+        <h2 id="preferences-heading">What I remember</h2>
+        <p>Places, companies and other things you asked to skip in every search.</p>
+        <Link to="/preferences" className="btn btn-secondary">See or change them</Link>
+      </section>
+
       <section className="account-delete" aria-labelledby="delete-heading">
         <h2 id="delete-heading">Delete your account</h2>
         <p>
-          This permanently deletes your account, your resume, your searches, your saved jobs and your ratings. It can't be undone.
+          This permanently deletes your account, your resume, your searches, your saved jobs, your ratings and what I remember about your preferences. It can't be undone.
           Match explanations are kept in a temporary cache for up to 7 days before they expire.
         </p>
 

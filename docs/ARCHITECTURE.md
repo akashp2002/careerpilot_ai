@@ -72,7 +72,21 @@ flowchart LR
 
 **Refining in plain language.** "More remote roles, no fintech, higher pay" goes to a Groq tool call with two tools: `update_search` (a typed change: places to add, remove or replace, remote only / include / prefer / exclude, a salary action, industries and title words to skip, skills to require) and `ask_question`. The model only says what to change; code applies it to the current settings, so the numbers never depend on the model: "higher pay" raises the minimum by 20%, or sets it to the middle of the pay the jobs on screen list, or asks for a figure when few of them list any; an amount like "18 LPA" is read from the message; remote changes only if the message mentions it. The changed fields then go through the same routing as before, and the reply says what changed ("Updated: remote roles included and ranked first; skipping fintech companies"). If the tool call fails, one structured call does the refinement instead.
 
-**Your ratings shape the ranking.** A thumbs up or down is saved with a snapshot of the job. The next ranking for that user moves a job they passed on to the bottom, a job they liked up a little, and jobs that resemble either (by embedding similarity, calibrated so only related postings count) up or down by a few points, and the card says why ("Like Backend Engineer at Amazon, which you passed on"). "Re-rank with my ratings" on the review page re-ranks the jobs found without searching again.
+**Your ratings shape the ranking.** A thumbs up or down is saved with a snapshot of the job. The next ranking for that user moves a job they passed on to the bottom, a job they liked up a little, and jobs that resemble a liked one (by embedding similarity, calibrated so only related postings count) up by a few points. The card says why ("Like Backend Engineer at Amazon, which you liked"). "Re-rank with my ratings" on the review page re-ranks the jobs found without searching again.
+
+**A thumbs down asks why.** On its own it can't say what was wrong: passing on a Python job in Hyderabad used to push down the same kind of job in Bangalore. So the card offers optional reasons, and the reason decides what the vote says about other jobs:
+
+| Reason | Effect on similar jobs | What the card offers to skip |
+| --- | --- | --- |
+| Not a good match | Move down | - |
+| Wrong technology | Only jobs that need that technology move down | Rank jobs that need it lower |
+| Pay, location, experience, company, industry | None | Jobs below a pay, in a city, above a number of years, at a company, in an industry |
+| Already applied | None; the job goes to the applied ones | - |
+| No reason given | Move down half as much | - |
+
+Only "not a good match" and "wrong technology" are used when the ranking weights are refitted.
+
+**What I remember.** The card's offer can be accepted for this search or for every search; the second saves it in `user_preferences`. Nothing is remembered without a yes: a pattern in the ratings (two jobs at one company passed on without a reason) is only a suggestion on the "What I remember" page, where everything saved can be changed, turned off or deleted, and shows the job it came from. A new search starts with the saved preferences, except where the request asks for the opposite: "jobs in Hyderabad" finds them even if Hyderabad is normally skipped. The results page lists what the search left out and lets each one be dropped for that search. Skipped places, companies and industries are removed before any job is read, and a posting that doesn't give its location or years is kept. The rules are in `app/core/avoid.py` and call no model.
 
 **Durable runs.** The checkpointer saves the graph's state after every node; what a restart loses is the task driving it. Each run's status is recorded in `search_runs`, and on startup runs still marked running are continued from their last checkpoint (`astream(None)`), at most twice and only if active in the last 6 hours. The page reconnects with backoff when the stream drops or the server says it's restarting, so a deploy in the middle of a search costs the node that was running, not the search. Tested by killing the server mid-analysis: on restart the run picked up at the analysis step, with the plan and search already done.
 
@@ -134,7 +148,7 @@ flowchart LR
 - "Try the live demo" on the landing page or sign-in page creates a private guest account with a sample profile, so a recruiter can run the whole agent without signing up
 - The sample profile is built once from a synthetic resume by the real parser (`python -m app.demo.build_profile`) and copied for each guest, so starting a demo calls no model
 - What a guest can spend is counted with one conditional `UPDATE` (no double spending under concurrent requests): searches and refinements, explanations not yet cached, and uploads per guest, plus daily caps across all guests, all set by environment variables (`GUEST_SEARCH_LIMIT`, `GUEST_DAILY_SEARCHES`, ...)
-- Guests, their profile, ratings, run records and search checkpoints are deleted after 24 hours by an hourly job; their login expires at the same time
+- Guests, their profile, ratings, saved preferences, run records and search checkpoints are deleted after 24 hours by an hourly job; their login expires at the same time
 
 ### Search history and saved jobs
 
@@ -150,7 +164,7 @@ flowchart LR
 - Grounded explanations: open a job card and a verdict, the strengths (each with a quote from the resume and where it's from) and the gaps (each with a step to close it) stream in
 - Human-in-the-loop checkpoint before approval
 - Refinement in plain language through a typed tool call: changes to what or where to search re-plan; pay, remote-first and ratings re-rank existing listings
-- Thumbs up/down that move similar jobs in later rankings, and "What changed" between review rounds
+- Thumbs up/down with an optional reason that decides how similar jobs move, preferences saved only on a yes, and "What changed" between review rounds
 - "How I searched" timeline: probes, plans, searches and reflection decisions
 - Session persistence through LangGraph PostgreSQL checkpoints; searches a restart cuts off continue on startup
 
@@ -186,7 +200,7 @@ flowchart LR
 | `POST` | `/api/auth/guest` | Start a private demo account with a sample resume (24 hours) |
 | `GET` | `/api/auth/me` | The signed-in user; for a guest, what's left of the demo allowance |
 | `POST` | `/api/auth/guest/keep` | Turn the demo into an account, keeping an uploaded resume |
-| `POST` | `/api/auth/delete-account` | Delete the account with its resume, searches, saved jobs and ratings (needs the password) |
+| `POST` | `/api/auth/delete-account` | Delete the account with its resume, searches, saved jobs, ratings and preferences (needs the password) |
 | `GET` | `/api/profile/status` | Read the current candidate profile summary |
 | `POST` | `/api/resume/upload` | Parse and verify a PDF or Word resume |
 | `POST` | `/api/jobs/chat` | Start a search from a request in plain language, or get a follow-up question |
@@ -195,7 +209,9 @@ flowchart LR
 | `GET` | `/api/jobs/sessions/{session_id}/changes` | What changed between two review rounds, from the checkpoint history |
 | `GET` | `/api/jobs/sessions/{session_id}/events` | Server-sent events: progress, then the result (safe to reconnect) |
 | `GET` | `/api/jobs/sessions/{session_id}/jobs/{job_id}/explanation` | Server-sent events: one job's verified strengths, gaps and verdict, then the whole explanation (cached) |
-| `POST` | `/api/jobs/feedback` | Thumbs up or down on a ranked job; shapes this user's later rankings |
+| `POST` | `/api/jobs/feedback` | Thumbs up or down on a ranked job, with an optional reason; shapes this user's later rankings and answers with a setting to offer |
+| `GET`, `POST` | `/api/preferences` | What is remembered for every search, with suggestions; save one, or say no to a suggestion |
+| `PATCH`, `DELETE` | `/api/preferences/{id}` | Change a saved preference, turn it on or off, or delete it |
 | `GET` | `/api/searches` | The user's searches, the last used first |
 | `GET` | `/api/searches/{session_id}/ratings` | The thumbs up and down given in a search |
 | `DELETE` | `/api/searches/{session_id}` | Delete a search and its results |

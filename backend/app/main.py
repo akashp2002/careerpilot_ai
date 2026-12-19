@@ -5,7 +5,7 @@ import os
 import sys
 import uuid
 from contextlib import asynccontextmanager
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
 if sys.platform == "win32":
     # psycopg's async mode needs a selector event loop on Windows
@@ -32,12 +32,16 @@ from app.agents.graph import build_graph
 from app.agents.runner import RunInProgressError, SearchRunner, graph_config
 from app.agents.state import GraphState
 from app.api.auth import router as auth_router
+from app.api.library import mark_applied
 from app.api.library import router as library_router
+from app.api.preferences import router as preferences_router
+from app.api.preferences import use_saved
 from app.core import ai_log, health, usage
+from app.core.avoid import APPLIED, lifted_by, offer_for, places_left
 from app.core.currency import preference_currency
 from app.core.logging_config import configure_logging
 from app.core.database import AsyncSessionLocal, get_db
-from app.core.guardrails import validate_pdf_size, validate_search_inputs
+from app.core.guardrails import sanitize_text, validate_pdf_size, validate_search_inputs
 from app.core.job_cache import close_cache
 from app.core.explanation_runs import ExplanationRuns
 from app.core.explanation_runs import cache_key as explanation_cache_key
@@ -136,6 +140,7 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.include_router(auth_router)
 app.include_router(library_router)
+app.include_router(preferences_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -315,8 +320,13 @@ class PreferenceUpdate(BaseModel):
     must_have_skills: Optional[list[str]] = None
     nice_to_have_skills: Optional[list[str]] = None
     exclude: Optional[list[str]] = None
-    avoid_industries: Optional[list[str]] = Field(default=None, max_length=5)
+    avoid_industries: Optional[list[Annotated[str, Field(max_length=60)]]] = Field(default=None, max_length=20)
     prefer_remote: Optional[bool] = None
+    avoid_locations: Optional[list[Annotated[str, Field(max_length=100)]]] = Field(default=None, max_length=60)
+    avoid_companies: Optional[list[Annotated[str, Field(max_length=200)]]] = Field(default=None, max_length=60)
+    avoid_skills: Optional[list[Annotated[str, Field(max_length=100)]]] = Field(default=None, max_length=60)
+    # -1 takes the limit away (None means "not changed")
+    max_experience_years: Optional[int] = Field(default=None, ge=-1, le=40)
 
 
 class JobResumeRequest(BaseModel):
@@ -341,6 +351,16 @@ class MatchFeedbackRequest(BaseModel):
     job_id: str = Field(max_length=200)
     # 1 thumbs up, -1 thumbs down, 0 takes the vote back
     verdict: Literal[-1, 0, 1]
+    # With a thumbs down, if they say: why, and for a technology which one
+    reason: Optional[Literal["not_a_match", "wrong_technology", "pay", "location", "experience", "company",
+                             "industry", "applied"]] = None
+    detail: Optional[str] = Field(default=None, max_length=100)
+
+
+class MatchFeedbackSaved(BaseModel):
+    """`offer`: a setting that would keep such jobs away, if they want it."""
+    offer: Optional[dict] = None
+    applied: bool = False  # it's now among their applied jobs
 
 
 class ChatTurn(BaseModel):
@@ -437,6 +457,7 @@ async def start_job_search(
         # job's own currency, and the filter only compares like with like
         "salary_currency": preference_currency(),
     }
+    preferences = await use_saved(db, current_user.id, preferences)
     session_id = f"{current_user.id}:{uuid.uuid4()}"
     _start_run(session_id, _initial_state(profile_row, preferences))
     return {"session_id": session_id}
@@ -478,11 +499,12 @@ async def job_search_chat(
     preferences = intent.preferences
     validate_search_inputs(preferences["role"], preferences["locations"], preferences.get("salary_min"), None)
     await charge(db, current_user, "search")
+    preferences = await use_saved(db, current_user.id, preferences)
     session_id = f"{current_user.id}:{uuid.uuid4()}"
     _start_run(session_id, _initial_state(profile_row, preferences))
     return {
         "type": "search_started",
-        "reply": intent.reply,
+        "reply": intent.reply + (" I'm using your saved preferences too." if preferences.get("remembered") else ""),
         "session_id": session_id,
         "preferences": {k: v for k, v in preferences.items() if k != "query"},
     }
@@ -517,7 +539,7 @@ async def resume_job_search(
     runs_again = not payload.approved and bool(payload.rerank or payload.message or payload.updated_preferences)
     if runs_again:
         await check_allowance(db, current_user, "search")
-    if not payload.approved and payload.rerank and not payload.message:
+    if not payload.approved and payload.rerank and not payload.message and not payload.updated_preferences:
         await charge(db, current_user, "search")
         _start_run(payload.session_id, Command(resume={"approved": False, "rerank": True}))
         return {"session_id": payload.session_id, "reply": "Re-ranking with your ratings."}
@@ -542,8 +564,15 @@ async def resume_job_search(
         resume_payload["message"] = payload.message
     elif not payload.approved and payload.updated_preferences:
         updates = payload.updated_preferences.model_dump(exclude_none=True)
+        if updates.get("max_experience_years") == -1:
+            updates["max_experience_years"] = None
+        if updates.get("avoid_locations") and not places_left(
+                {**(snapshot.values.get("preferences") or {}), **updates}, updates["avoid_locations"]):
+            raise HTTPException(status_code=400, detail="That skips every place this search looks in. "
+                                                        "Refine the search to look somewhere else.")
 
     if updates:
+        updates.update(lifted_by(updates, snapshot.values.get("preferences") or {}))
         # Validate the preferences the graph will actually use, with the
         # same rules as a new search.
         merged = {**(snapshot.values.get("preferences") or {}), **updates}
@@ -561,7 +590,7 @@ async def resume_job_search(
     return {"session_id": payload.session_id, "reply": reply}
 
 
-@app.post("/api/jobs/feedback", status_code=status.HTTP_204_NO_CONTENT)
+@app.post("/api/jobs/feedback", response_model=MatchFeedbackSaved)
 @limiter.limit("60/minute")
 async def rate_match(
     request: Request,
@@ -573,7 +602,11 @@ async def rate_match(
     ranked on and what the job was (taken from the search, not from the
     client): the next ranking moves jobs like it up or down for this user
     (POST /api/jobs/resume with rerank re-ranks this search right away), and
-    the ranking weights can be refitted from real judgements."""
+    the ranking weights can be refitted from real judgements.
+
+    A thumbs down can come with a reason, which decides what it says about
+    other jobs; the answer may offer a setting to go with it, which is only
+    used if the user accepts."""
     _require_own_session(payload.session_id, current_user)
     snapshot = await app.state.graph.aget_state(graph_config(payload.session_id))
     ranked = (snapshot.values.get("ranked_jobs") if snapshot else None) or []
@@ -586,16 +619,20 @@ async def rate_match(
         MatchFeedback.session_id == payload.session_id,
         MatchFeedback.job_id == payload.job_id,
     ))
+    reason = payload.reason if payload.verdict < 0 else None
+    detail = (" ".join(sanitize_text(payload.detail or "").split()) or None) if reason else None
     if existing is None:
         db.add(MatchFeedback(
             user_id=current_user.id, session_id=payload.session_id, job_id=payload.job_id,
             verdict=payload.verdict, tier=job.get("match_tier"), score=job.get("match_score"),
-            signals=job.get("ranking_signals"), job=job_snapshot(job),
+            signals=job.get("ranking_signals"), job=job_snapshot(job), reason=reason, reason_detail=detail,
         ))
     else:
-        existing.verdict = payload.verdict
+        existing.verdict, existing.reason, existing.reason_detail = payload.verdict, reason, detail
         existing.job = existing.job or job_snapshot(job)
+    applied = reason == APPLIED and await mark_applied(db, current_user.id, job)
     await db.commit()
+    return {"offer": offer_for(reason, job, snapshot.values.get("preferences") or {}), "applied": applied}
 
 
 @app.get("/api/jobs/sessions/{session_id}/jobs/{job_id}/explanation")

@@ -166,6 +166,21 @@ async def save_job(request: Request, payload: SaveJob, db: AsyncSession = Depend
     return _saved(row)
 
 
+async def mark_applied(db: AsyncSession, user_id: str, job: dict) -> bool:
+    """Puts a job among the applied ones ("already applied" on its card);
+    the caller commits. False when the list is full."""
+    row = await db.scalar(select(SavedJob).where(SavedJob.user_id == user_id, SavedJob.job_id == job["id"]))
+    if row is None:
+        count = await db.scalar(select(func.count()).select_from(SavedJob).where(SavedJob.user_id == user_id))
+        if count >= MAX_SAVED_JOBS:
+            return False
+        row = SavedJob(user_id=user_id, job_id=job["id"], saved_at=datetime.utcnow(),
+                       job={k: job.get(k) for k in SAVED_FIELDS})
+        db.add(row)
+    row.applied_at = row.applied_at or datetime.utcnow()
+    return True
+
+
 @router.patch("/saved-jobs/{saved_id}")
 @limiter.limit("60/minute")
 async def update_saved_job(request: Request, saved_id: int, payload: SavedJobUpdate,
