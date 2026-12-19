@@ -68,6 +68,28 @@ async def test_daily_quota_goes_straight_to_gemini(monkeypatch):
     assert calls["sleeps"] == []
 
 
+async def test_a_caller_can_choose_the_quick_gemini_model(monkeypatch):
+    _install_fakes(monkeypatch, [_rate_limit_error("Limit 100000 tokens per day")] * 2)
+    asked = []
+
+    async def generate(model, **kwargs):
+        asked.append(model)
+        return SimpleNamespace(text="{}")
+
+    async def generate_stream(model, **kwargs):
+        async def chunks():
+            asked.append(model)
+            yield SimpleNamespace(text="{}")
+        return chunks()
+
+    monkeypatch.setattr(llm_client, "gemini_client", SimpleNamespace(aio=SimpleNamespace(
+        models=SimpleNamespace(generate_content=generate, generate_content_stream=generate_stream))))
+    quick = llm_client.GEMINI_QUICK_MODEL
+    await llm_client.get_structured_completion("s", "u", groq_model="m", gemini_model=quick)
+    assert [t async for t in llm_client.stream_completion("s", "u", "m", gemini_model=quick)] == ["{}"]
+    assert asked == [quick, quick]
+
+
 async def test_falls_back_to_gemini_after_retries_run_out(monkeypatch):
     calls = _install_fakes(monkeypatch, [_rate_limit_error("slow down")] * 4)
     assert await _complete() == "from gemini"

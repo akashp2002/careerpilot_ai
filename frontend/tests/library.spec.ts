@@ -183,6 +183,30 @@ test('an explanation keeps weak evidence apart from what backs the match up', as
   await expect(card.locator('section', { hasText: 'What backs it up' })).not.toContainText('Kubernetes');
 });
 
+test('an explanation whose connection closes early offers to try again', async ({ page }) => {
+  const headers = { 'access-control-allow-origin': '*' };
+  const explanation = { verdict: 'Your Python work fits.', strengths: [], weak: [], gaps: [] };
+  const replies = [
+    { type: 'status', message: 'Double-checking 2 more points...' },
+    { type: 'complete', explanation, dropped: 0, cached: false },
+  ];
+  await page.route(/\/explanation$/, (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers: { ...headers, 'access-control-allow-headers': '*' } });
+    }
+    return route.fulfill({ headers, contentType: 'text/event-stream', body: `data: ${JSON.stringify(replies.shift())}\n\n` });
+  });
+  await page.goto('/searches');
+  await page.getByRole('link', { name: 'Backend Engineer' }).click();
+  const card = page.locator('.job-card').first();
+  await card.getByRole('button', { name: 'Why this match?' }).click();
+
+  await expect(card.getByText('The connection was lost.')).toBeVisible();
+  await expect(card.getByText('Double-checking')).toBeHidden();
+  await card.getByRole('button', { name: 'Try again' }).click();
+  await expect(card.getByText('Your Python work fits.')).toBeVisible();
+});
+
 test('"Not for me" asks why, and a place can be skipped now or always', async ({ page }) => {
   const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   let resumed: Record<string, unknown> | null = null;

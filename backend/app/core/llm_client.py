@@ -19,6 +19,9 @@ groq_client = AsyncGroq(api_key=os.getenv("GROQ_API_KEY"), max_retries=0)
 gemini_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 GEMINI_FALLBACK_MODEL = "gemini-flash-latest"
+# For short answers someone is watching load: about a second, where the one
+# above can take over a minute when it's busy
+GEMINI_QUICK_MODEL = "gemini-flash-lite-latest"
 MAX_RETRY_DELAY_SECONDS = 10.0
 
 
@@ -48,6 +51,7 @@ async def get_structured_completion(
     json_schema: dict | None = None,
     schema_name: str = "result",
     step: str = "other",
+    gemini_model: str = GEMINI_FALLBACK_MODEL,
 ) -> str:
     """
     Calls Groq with backoff retry for transient (per-minute) rate limits.
@@ -128,10 +132,10 @@ async def get_structured_completion(
             await asyncio.sleep(delay)
 
     # Fallback path - either daily quota hit, or all Groq retries exhausted
-    logger.info("Using Gemini fallback (%s)", GEMINI_FALLBACK_MODEL)
-    with ai_log.call(step, "gemini", GEMINI_FALLBACK_MODEL) as record:
+    logger.info("Using Gemini fallback (%s)", gemini_model)
+    with ai_log.call(step, "gemini", gemini_model) as record:
         gemini_response = await gemini_client.aio.models.generate_content(
-            model=GEMINI_FALLBACK_MODEL,
+            model=gemini_model,
             contents=f"{system_prompt}\n\n{user_content}",
             config={"temperature": temperature, **gemini_extra},
         )
@@ -147,6 +151,7 @@ async def stream_completion(
     max_completion_tokens: int = 1024,
     max_groq_retries: int = 2,
     step: str = "other",
+    gemini_model: str = GEMINI_FALLBACK_MODEL,
 ):
     """Yields the reply as it's written: Groq, or Gemini if Groq fails.
 
@@ -184,10 +189,10 @@ async def stream_completion(
             await asyncio.sleep(min(max(_retry_after_seconds(e) or 0.0, 2.0 * (2 ** attempt)),
                                     MAX_RETRY_DELAY_SECONDS))
 
-    logger.info("Streaming from Gemini fallback (%s)", GEMINI_FALLBACK_MODEL)
-    with ai_log.call(step, "gemini", GEMINI_FALLBACK_MODEL) as record:
+    logger.info("Streaming from Gemini fallback (%s)", gemini_model)
+    with ai_log.call(step, "gemini", gemini_model) as record:
         stream = await gemini_client.aio.models.generate_content_stream(
-            model=GEMINI_FALLBACK_MODEL,
+            model=gemini_model,
             contents=f"{system_prompt}\n\n{user_content}",
             config={"temperature": temperature},
         )

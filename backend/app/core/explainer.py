@@ -31,6 +31,7 @@ Anything that fails is dropped, and the count of dropped claims is reported.
 The result is assembled into {verdict, strengths, weak, gaps}.
 """
 
+import asyncio
 import json
 import logging
 import re
@@ -42,12 +43,13 @@ from rapidfuzz.fuzz import partial_ratio_alignment
 
 from app.core import ai_log, evidence as ev
 from app.core.guardrails import detect_prompt_injection, sanitize_text
-from app.core.llm_client import stream_completion
+from app.core.llm_client import GEMINI_QUICK_MODEL, stream_completion
 from app.core.skills import find_skills_in_text
 
 logger = logging.getLogger(__name__)
 
 MODEL = "openai/gpt-oss-20b"
+WRITE_SECONDS = 30  # it usually takes a few
 PROMPT_VERSION = "g2"  # part of the cache key: bump when the prompt or checks change
 MAX_STRENGTHS = 4
 MAX_GAPS = 3
@@ -508,9 +510,25 @@ class Verifier:
                            strengths=self.strengths, weak=self.weak, gaps=self.gaps)
 
 
+async def _within(stream, seconds: float):
+    """The stream's items; TimeoutError if it hasn't ended in that many seconds.
+
+    The limit is around each wait for the model rather than the whole loop:
+    a timeout left open across a yield could stop the code reading from this."""
+    deadline = asyncio.get_running_loop().time() + seconds
+    while True:
+        try:
+            async with asyncio.timeout_at(deadline):
+                item = await anext(stream)
+        except StopAsyncIteration:
+            return
+        yield item
+
+
 async def explain_stream(job: dict, profile: dict):
     """Verified items as the model writes them, then one "complete" event
-    with the whole explanation. Raises if the model can't be reached."""
+    with the whole explanation. Raises if the model can't be reached, or
+    takes longer than WRITE_SECONDS."""
     verifier = Verifier(job, profile)
     buffer = ""
 
@@ -522,8 +540,10 @@ async def explain_stream(job: dict, profile: dict):
             return None
         return verifier.check(item)
 
-    async for text in stream_completion(SYSTEM_PROMPT, build_prompt(job, profile, verifier.tier), MODEL,
-                                        temperature=0.2, max_completion_tokens=900, step="explanation"):
+    reply = stream_completion(SYSTEM_PROMPT, build_prompt(job, profile, verifier.tier), MODEL, temperature=0.2,
+                              max_completion_tokens=900, max_groq_retries=0, step="explanation",
+                              gemini_model=GEMINI_QUICK_MODEL)
+    async for text in _within(reply, WRITE_SECONDS):
         objects, buffer = take_objects(buffer + text)
         for obj in objects:
             event = handle(obj)
@@ -535,7 +555,8 @@ async def explain_stream(job: dict, profile: dict):
         ai_log.bad_answer("explanation")
         raise ValueError("the model's reply had nothing usable in it")
     if verifier.pending:
-        yield {"type": "status", "message": "Checking the evidence..."}
+        count = len(verifier.pending)
+        yield {"type": "status", "message": f"Double-checking {count} more point{'s' if count != 1 else ''}..."}
     for event in await verifier.finish():
         yield event
     yield {"type": "complete", "explanation": verifier.result().model_dump(), "dropped": len(verifier.dropped),

@@ -10,7 +10,9 @@ streamed to the browser, and cached by job + resume version.
   joins the run in progress instead of paying for another model call.
 - A run finishes and is cached even if the browser goes away mid-stream.
 - At most MAX_CONCURRENT_RUNS model calls at once, to stay inside the model's
-  per-minute limits; others wait their turn.
+  per-minute limits; others wait their turn. Writing and checking each have a
+  time limit (app/core/explainer.py, evidence.py), so a model that never
+  answers can't hold a card, or a place in the queue, for good.
 """
 
 import asyncio
@@ -130,6 +132,9 @@ class ExplanationRuns:
                         await run.add(event)
             if not run.done:
                 await run.add({"type": "error", "message": "The explanation stopped early. Try again."}, done=True)
+        except TimeoutError:
+            logger.warning("Explanation took too long")
+            await run.add({"type": "error", "message": "This is taking too long. Try again."}, done=True)
         except Exception:
             logger.exception("Explanation failed")
             await run.add({"type": "error", "message": "Couldn't write an explanation right now. Try again."},

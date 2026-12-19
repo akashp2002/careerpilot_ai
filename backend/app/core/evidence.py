@@ -17,15 +17,17 @@ says whether the line shows the requirement; how strong it is stays with the
 rules, so the model can't talk a project up into production experience.
 """
 
+import asyncio
 import json
 import re
 
-from app.core.llm_client import get_structured_completion
+from app.core.llm_client import GEMINI_QUICK_MODEL, get_structured_completion
 from app.core.must_haves import implied_by
 from app.core.skills import aliases_for, is_known, normalize_skill
 
 STRONG, MODERATE, WEAK, NONE = "strong", "moderate", "weak", "none"
 MODEL = "openai/gpt-oss-20b"
+CHECK_SECONDS = 10  # it usually takes one or two, and someone is watching the card load
 PROJECT = "Project: "  # how a project line's source starts
 
 _LEARNED = re.compile(
@@ -126,15 +128,16 @@ _CHECK_SCHEMA = {
 async def grade_with_model(pairs: list[tuple[str, str, str]]) -> list[str]:
     """Grades for (requirement, where, line) pairs the rules left open, in one call.
 
-    Raises when there's no usable answer. A pair the model skipped counts as
+    Raises when there's no usable answer in CHECK_SECONDS. A pair the model skipped counts as
     not shown: evidence nobody could confirm isn't evidence."""
     numbered = "\n\n".join(f"{i}. ASKED: {requirement}\n   RESUME LINE ({where}): {line}"
                            for i, (requirement, where, line) in enumerate(pairs, 1))
-    reply = await get_structured_completion(
-        system_prompt=CHECK_PROMPT, user_content=numbered, groq_model=MODEL, temperature=0,
-        max_completion_tokens=1024, max_groq_retries=1,  # someone is watching the card load
-        json_schema=_CHECK_SCHEMA, schema_name="evidence", step="evidence",
-    )
+    async with asyncio.timeout(CHECK_SECONDS):
+        reply = await get_structured_completion(
+            system_prompt=CHECK_PROMPT, user_content=numbered, groq_model=MODEL, temperature=0,
+            max_completion_tokens=1024, max_groq_retries=0,  # the other model answers sooner than a wait would end
+            json_schema=_CHECK_SCHEMA, schema_name="evidence", step="evidence", gemini_model=GEMINI_QUICK_MODEL,
+        )
     answers = {a["number"]: a["shows"] for a in json.loads(reply)["answers"]}
     grades = []
     for i, (requirement, where, line) in enumerate(pairs, 1):

@@ -334,6 +334,48 @@ async def test_a_failed_run_reports_an_error_and_is_not_cached(monkeypatch, runs
     assert explanation_runs._memory_cache == {}
 
 
+DUTY = _line(type="strength", requirement="Design and build payment APIs", resume_quote="Built payment APIs in Python")
+
+
+async def _never(*args, **kwargs):
+    await asyncio.Event().wait()
+
+
+async def test_a_check_that_never_answers_still_ends_the_card(monkeypatch, runs):
+    monkeypatch.setattr(explainer.ev, "CHECK_SECONDS", 0.02)
+    monkeypatch.setattr(explainer.ev, "get_structured_completion", _never)
+    monkeypatch.setattr(explainer, "stream_completion", _fake_model("\n".join([DUTY, REPLY])))
+    async with asyncio.timeout(5):
+        events = await _collect(runs.stream(JOB, PROFILE))
+    assert {"type": "status", "message": "Double-checking 1 more point..."} in events
+    complete = events[-1]
+    assert complete["type"] == "complete" and complete["checked"] is False
+    # What the rules confirmed stays; what nobody could check isn't called a strength
+    assert [s["requirement"] for s in complete["explanation"]["strengths"]] == ["Python"]
+
+
+async def test_a_model_that_stops_writing_ends_in_an_error_and_frees_its_place(monkeypatch):
+    monkeypatch.setattr(explanation_runs.job_cache, "redis_client", None)
+    explanation_runs._memory_cache.clear()
+    runs = explanation_runs.ExplanationRuns(max_concurrent=1)
+
+    async def stops(*args, **kwargs):
+        yield REPLY[:REPLY.index("\n") + 1]
+        await _never()
+
+    monkeypatch.setattr(explainer, "WRITE_SECONDS", 0.02)
+    monkeypatch.setattr(explainer, "stream_completion", stops)
+    async with asyncio.timeout(5):
+        events = await _collect(runs.stream(JOB, PROFILE))
+        assert [e["type"] for e in events] == ["status", "strength", "error"]
+        assert "too long" in events[-1]["message"]
+        assert explanation_runs._memory_cache == {}
+
+        monkeypatch.setattr(explainer, "WRITE_SECONDS", 5)
+        monkeypatch.setattr(explainer, "stream_completion", _fake_model())
+        assert (await _collect(runs.stream(JOB, PROFILE)))[-1]["type"] == "complete"
+
+
 async def test_a_run_finishes_and_caches_after_the_viewer_leaves(monkeypatch, runs):
     monkeypatch.setattr(explainer, "stream_completion", _fake_model(delay=0.001))
     stream = runs.stream(JOB, PROFILE)

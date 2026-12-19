@@ -78,7 +78,8 @@ export async function streamJobExplanation(
   let buffer = "";
   while (true) {
     const { done, value } = await reader.read();
-    if (done) return;
+    // Closed before the last event, as when the server restarts
+    if (done) throw new Error("The connection was lost. Please try again.");
     buffer += decoder.decode(value, { stream: true });
     const messages = buffer.split("\n\n");
     buffer = messages.pop() || "";
