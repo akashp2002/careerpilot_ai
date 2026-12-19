@@ -1,0 +1,178 @@
+# The made-up job market of the agent evaluation. No posting, company or pay here is real.
+# title | company | place | boards | days old | years | pay (LPA, or "usd" thousands) | required | nice to have | kind | extra
+# boards: a = Adzuna (text cut at 500 characters), c = company careers page, r = RemoteOK. years "-" and pay "-": not stated.
+# Backend, Python
+Backend Engineer | Larkspur Labs | Bangalore | c | 4 | 3-5 | 18-26 | Python, Django/FastAPI, PostgreSQL, Docker | AWS, Redis | backend |
+Backend Engineer | Tamarind Systems | Bangalore | a | 9 | 2-4 | 14-20 | Python, FastAPI, PostgreSQL, REST APIs | Docker | backend |
+Backend Developer (Python) | Kestrel Software | Bangalore | ac | 12 | 2+ | - | Python, Django, MySQL, REST APIs | Celery | backend |
+Senior Backend Engineer | Blue Harbour Tech | Bangalore | c | 3 | 6+ | 35-50 | Python, Kafka, Kubernetes, PostgreSQL | Go | backend |
+Software Engineer, Backend | Nimbus Retail | Bangalore | c | 20 | 3+ | 20-30 | Python, Flask, AWS, Redis | Terraform | backend | ecommerce
+Backend Engineer, Payments | Coinbridge Pay | Bangalore | c | 6 | 3+ | 22-32 | Python, FastAPI, PostgreSQL | Kafka | backend | fintech
+Python Backend Developer | Lendwise | Bangalore | a | 5 | 2-5 | 16-24 | Python, Django, PostgreSQL, AWS | - | backend | fintech
+Python Developer | Orchid Analytics | Bangalore | a | 15 | 1-3 | 8-12 | Python, Flask, SQL, REST APIs | pandas | backend |
+Python Developer (Fresher) | Saffron Softworks | Bangalore | a | 2 | 0-1 | 4-6 | Python, SQL, Git | Django | backend |
+Backend Engineer II | Quartz Mobility | Bangalore | c | 30 | 3-6 | - | Python, FastAPI, Redis, Docker, AWS | Kafka | backend |
+Backend Engineer | Fernway Health | Bangalore | c | 8 | 2+ | 15-22 | Python, Django, PostgreSQL, Celery | FHIR | backend | healthtech inject
+Staff Backend Engineer | Blue Harbour Tech | Bangalore | c | 3 | 9+ | 60-80 | Python, Distributed Systems, Kafka | Go | backend |
+Backend Developer Intern | Larkspur Labs | Bangalore | c | 5 | 0-1 | 3-4 | Python, SQL | Django | backend | intern
+Python Developer Intern | Mango Cloud | Bangalore | a | 7 | 0-1 | 2-4 | Python, Git | Flask | backend | intern
+Junior Python Developer | Banyan Infotech | Pune | a | 3 | 0-1 | 4-6 | Python, Django, SQL | Git | backend |
+Junior Backend Developer | Monsoon Apps | Pune | c | 6 | 0-2 | 5-7 | Python, Flask, MySQL, Git | Docker | backend |
+Associate Software Engineer - Python | Deccan Digital | Pune | c | 11 | 0-1 | 4-7 | Python, SQL, REST APIs | AWS | backend |
+Python Developer | Teakwood Tech | Pune | a | 14 | 1-2 | 6-8 | Python, FastAPI, PostgreSQL | Docker | backend |
+Python Developer | Sahyadri Systems | Pune | ac | 18 | 3-5 | 12-18 | Python, Django, PostgreSQL, Docker | AWS | backend |
+Backend Engineer | Peacock Commerce | Pune | c | 10 | 3+ | 16-24 | Python, FastAPI, Redis, AWS | Kafka | backend | ecommerce
+Senior Python Developer | Sahyadri Systems | Pune | a | 8 | 6+ | 25-35 | Python, Django, AWS, Microservices | Kubernetes | backend |
+Python Intern | Banyan Infotech | Pune | a | 4 | 0-1 | 1-3 | Python, SQL | - | backend | intern
+Backend Intern | Monsoon Apps | Pune | c | 9 | 0-1 | 2-3 | Python, Flask | - | backend | intern
+Python Trainer | Vidya Coaching | Pune | a | 6 | 2+ | 4-6 | Python, SQL | - | support | edtech
+Python Developer | Coromandel Tech | Chennai | a | 13 | 2-4 | 9-14 | Python, Django, MySQL | Docker | backend |
+Backend Engineer | Marina Systems | Chennai | c | 7 | 2-5 | 14-20 | Python, FastAPI, PostgreSQL, AWS | Redis | backend |
+Python Backend Engineer | Palmyra Soft | Chennai | c | 22 | 3+ | - | Python, Flask, Docker, REST APIs | - | backend |
+Lead Python Engineer | Marina Systems | Chennai | c | 7 | 8+ | 40-55 | Python, AWS, Kubernetes | - | backend |
+Backend Engineer | Charminar Cloud | Hyderabad | c | 5 | 2-4 | 15-22 | Python, FastAPI, AWS, Docker | Terraform | backend |
+Python Developer | Golconda Tech | Hyderabad | a | 16 | 3-6 | 12-20 | Python, Django, AWS, PostgreSQL | - | backend |
+Software Engineer - Python | Musi Labs | Hyderabad | c | 25 | 1-3 | 10-15 | Python, Flask, SQL, Redis | AWS | backend |
+Python Developer | Yamuna Tech | Delhi | a | 10 | 2-4 | 8-14 | Python, Django, SQL | - | backend |
+Backend Engineer | Cyberhub Labs | Gurgaon | c | 12 | 3+ | 20-28 | Python, FastAPI, PostgreSQL | Kafka | backend |
+Python Developer | Gateway Infotech | Mumbai | a | 17 | 2-5 | 10-16 | Python, Flask, MySQL | AWS | backend |
+Backend Engineer | Farlight | Remote | r | 4 | 3+ | usd 40-60 | Python, Django, PostgreSQL, AWS | Redis | backend |
+Python Backend Developer | Openfjord | Remote | r | 9 | 2+ | usd 35-50 | Python, FastAPI, Docker | - | backend |
+Senior Backend Engineer | Farlight | Remote | r | 12 | 7+ | usd 80-110 | Python, Kubernetes, Kafka | - | backend |
+Backend Engineer | Redwood Grid | Remote (USA) | r | 5 | 3+ | usd 120-150 | Python, Django, AWS | - | backend | usa
+Backend Engineer | Driftnote | Remote | c | 8 | 2-5 | 20-30 | Python, FastAPI, PostgreSQL, Redis | AWS | backend |
+Python Developer | Gullwing | Remote | r | 95 | 2+ | usd 30-45 | Python, Flask, SQL | - | backend |
+Backend Engineer | Chainmint | Remote | r | 3 | 3+ | usd 50-70 | Python, Go, PostgreSQL | Solidity | backend | crypto
+Backend Engineer | Old Banyan Media | Bangalore | c | 120 | 2-4 | 12-18 | Python, Django, MySQL | - | backend |
+# Backend, other languages
+Java Developer | Golconda Tech | Hyderabad | a | 6 | 3-6 | 12-20 | Java, Spring Boot, MySQL | Kafka | backend |
+Senior Java Developer | Charminar Cloud | Hyderabad | c | 4 | 5-8 | 24-34 | Java, Spring Boot, Kafka, PostgreSQL | AWS | backend |
+Senior Java Engineer | Nizam Bank Tech | Hyderabad | a | 10 | 6+ | 28-38 | Java, Spring Boot, Microservices, Oracle | - | backend | banking
+Senior Backend Engineer (Java) | Musi Labs | Hyderabad | c | 15 | 5+ | 30-42 | Java, Spring Boot, Kubernetes, Redis | Kafka | backend |
+Java Architect | Nizam Bank Tech | Hyderabad | a | 10 | 12+ | 55-70 | Java, Microservices, AWS | - | backend | banking
+Java Developer | Sahyadri Systems | Pune | a | 9 | 4-7 | 16-24 | Java, Spring Boot, Kafka, MySQL | Docker | backend |
+Senior Java Developer | Peacock Commerce | Pune | c | 6 | 5+ | 26-36 | Java, Spring Boot, Kafka, AWS | Redis | backend | ecommerce
+Java Backend Developer | Banyan Infotech | Pune | a | 21 | 3+ | 12-18 | Java, Spring, Oracle | - | backend |
+Java Full Stack Developer | Deccan Digital | Pune | a | 13 | 4-8 | 18-26 | Java, Spring Boot, Angular | - | fullstack |
+Junior Java Developer | Monsoon Apps | Pune | a | 8 | 0-1 | 4-6 | Java, SQL | Spring Boot | backend |
+Java Developer | Quartz Mobility | Bangalore | c | 11 | 4+ | 22-32 | Java, Spring Boot, PostgreSQL, Kafka | AWS | backend |
+Backend Engineer (Java) | Coinbridge Pay | Bangalore | a | 7 | 4-8 | 25-38 | Java, Spring Boot, Redis | Kafka | backend | fintech
+Backend Engineer | Tiffin Express | Bangalore | a | 5 | 3+ | 18-28 | Java, Spring Boot, AWS | - | backend | ecommerce
+Java Backend Engineer | Openfjord | Remote | r | 6 | 4+ | usd 50-70 | Java, Spring Boot, PostgreSQL | Kafka | backend |
+Senior Java Developer | Driftnote | Remote | c | 14 | 5+ | 32-45 | Java, Spring Boot, AWS, Docker | - | backend |
+Java Engineer | Ferngully | Remote | r | 18 | 3+ | usd 45-60 | Java, Kotlin, Spring Boot | - | backend |
+Senior Java Engineer | Redwood Grid | Remote (USA) | r | 7 | 6+ | usd 140-170 | Java, Spring Boot, AWS | - | backend | usa
+Backend Engineer | Plum Delivery | Bangalore | a | 4 | 2-5 | 16-25 | Node.js, TypeScript, MongoDB | Redis | backend |
+Backend Developer | Stackroot | Bangalore | c | 9 | 3+ | 18-26 | Node.js, Express.js, PostgreSQL | AWS | backend |
+Senior Backend Engineer | Plum Delivery | Bangalore | c | 4 | 5+ | 32-45 | Go, Kubernetes, Kafka | gRPC | backend |
+Backend Developer | Ruby Lane Tech | Bangalore | a | 16 | 3+ | 15-25 | Ruby on Rails, PostgreSQL, REST APIs | - | backend |
+Backend Engineer | Tealeaf | Bangalore | a | 12 | 4+ | 20-30 | Go, PostgreSQL, Docker | - | backend |
+Node.js Backend Developer | Teakwood Tech | Pune | a | 5 | 2-4 | 8-14 | Node.js, Express.js, MongoDB | - | backend |
+.NET Backend Developer | Coromandel Tech | Chennai | a | 8 | 3-5 | 10-16 | C#, .NET, SQL Server | Azure | backend |
+PHP Developer | Yamuna Tech | Delhi | a | 14 | 2+ | 5-9 | PHP, Laravel, MySQL | - | backend |
+Backend Engineer | Cyberhub Labs | Gurgaon | a | 6 | 3-5 | 22-30 | Node.js, TypeScript, AWS | - | backend |
+# Looks like backend, isn't
+Backend Support Engineer | Nimbus Retail | Bangalore | a | 3 | 1-3 | 5-8 | Linux, SQL | Python | support | night
+Technical Support Engineer | Stackroot | Pune | a | 6 | 0-2 | 3-5 | Linux, SQL | - | support | night
+Python Sales Engineer | Cloudkite | Bangalore | c | 8 | 3+ | 15-25 | Python, CRM | - | sales |
+Backend Engineering Manager | Blue Harbour Tech | Bangalore | c | 11 | 10+ | 70-90 | Python, AWS | - | backend |
+QA Engineer - Backend APIs | Kestrel Software | Bangalore | a | 7 | 2-4 | 8-12 | Postman, SQL, Selenium | Python | qa |
+Automation Test Engineer (Python) | Orchid Analytics | Pune | a | 12 | 2-4 | 8-13 | Python, Selenium, Pytest | Jenkins | qa |
+QA Engineer | Charminar Cloud | Hyderabad | a | 19 | 1-3 | 5-9 | Selenium, Java, SQL | - | qa |
+# Data analysts
+Data Analyst | Banyan Infotech | Pune | a | 5 | 0-2 | 4-7 | SQL, Excel, Power BI | Python | analyst |
+Junior Data Analyst | Deccan Digital | Pune | c | 3 | 0-1 | 4-6 | SQL, Excel, Tableau | Python | analyst |
+Data Analyst | Peacock Commerce | Pune | c | 9 | 1-3 | 7-10 | SQL, Python, Tableau | A/B Testing | analyst | ecommerce
+Data Analyst | Sahyadri Motors | Pune | a | 12 | 1-2 | 5-8 | Excel, SQL, Power BI | Statistics | analyst |
+Senior Data Analyst | Deccan Digital | Pune | a | 7 | 5+ | 16-22 | SQL, Python, Tableau, Statistics | - | analyst |
+Data Analyst Intern | Teakwood Tech | Pune | a | 4 | 0-1 | 2-3 | Excel, SQL | Python | analyst | intern
+Business Analyst | Monsoon Apps | Pune | a | 10 | 2-4 | 7-11 | Excel, Jira, SQL | - | ba |
+Data Entry Analyst | Paperline | Pune | a | 2 | 0-1 | 2-3 | Excel, Typing | - | support |
+Junior Data Analyst | Gateway Infotech | Mumbai | a | 6 | 0-1 | 5-7 | SQL, Excel, Power BI | - | analyst |
+Data Analyst | Marine Drive Media | Mumbai | c | 8 | 0-2 | 6-9 | SQL, Python, Data Visualization | Tableau | analyst |
+Data Analyst | Lendwise | Mumbai | a | 11 | 1-3 | 7-11 | SQL, Excel, Python | - | analyst | fintech
+Product Data Analyst | Marine Drive Media | Mumbai | c | 14 | 3+ | 14-20 | SQL, Python, A/B Testing, Tableau | - | analyst |
+Data Analyst | Orchid Analytics | Bangalore | c | 5 | 0-2 | 6-9 | SQL, Python, Tableau | pandas | analyst |
+Data Analyst | Nimbus Retail | Bangalore | a | 13 | 2-4 | 9-14 | SQL, Excel, Power BI | - | analyst | ecommerce
+Data Analyst II | Plum Delivery | Bangalore | c | 10 | 3-5 | 16-22 | SQL, Python, Statistics, A/B Testing | - | analyst |
+Data Analyst | Musi Labs | Hyderabad | a | 9 | 1-3 | 6-10 | SQL, Power BI, Excel | - | analyst |
+Data Analyst | Openfjord | Remote | r | 7 | 1+ | usd 20-30 | SQL, Python, Tableau | - | analyst |
+Junior Data Analyst | Driftnote | Remote | c | 6 | 0-1 | 5-8 | SQL, Excel, Python | Power BI | analyst |
+# Data engineers
+Data Engineer | Gateway Infotech | Mumbai | a | 8 | 3-5 | 14-22 | Python, Apache Spark, SQL, Airflow | AWS | dataeng |
+Data Engineer | Marine Drive Media | Mumbai | c | 5 | 3+ | 18-26 | Python, SQL, Airflow, dbt | Snowflake | dataeng |
+Senior Data Engineer | Lendwise | Mumbai | c | 12 | 6+ | 32-45 | Apache Spark, Scala, Kafka, AWS | - | dataeng | fintech
+Data Engineer | Peacock Commerce | Pune | c | 7 | 2-5 | 15-24 | Python, SQL, Apache Spark, AWS | Kafka | dataeng | ecommerce
+Data Engineer | Sahyadri Systems | Pune | a | 15 | 4+ | 18-26 | Python, Airflow, PostgreSQL, Docker | - | dataeng |
+ETL Developer | Banyan Infotech | Pune | a | 20 | 3-6 | 10-16 | Informatica, Oracle, SQL | - | dataeng |
+Data Engineer | Blue Harbour Tech | Bangalore | c | 4 | 3-6 | 25-36 | Python, Apache Spark, Kafka, AWS | Airflow | dataeng |
+Data Engineer | Orchid Analytics | Bangalore | a | 11 | 2-4 | 14-20 | Python, SQL, dbt, Snowflake | - | dataeng |
+Data Engineer II | Quartz Mobility | Bangalore | c | 9 | 4+ | 28-38 | Apache Spark, Python, Airflow, Redshift | - | dataeng |
+Analytics Engineer | Plum Delivery | Bangalore | c | 16 | 3+ | 22-30 | SQL, dbt, Python | - | dataeng |
+Data Engineer | Farlight | Remote | r | 10 | 4+ | usd 50-75 | Python, Apache Spark, Airflow, AWS | - | dataeng |
+# Machine learning
+Machine Learning Engineer | Openfjord | Remote | r | 4 | 4+ | usd 60-90 | Python, PyTorch, Docker, AWS | MLflow | ml |
+Machine Learning Engineer | Driftnote | Remote | c | 7 | 3-6 | 30-45 | Python, TensorFlow, Kubernetes, SQL | - | ml |
+ML Engineer, NLP | Farlight | Remote | r | 11 | 4+ | usd 70-95 | Python, NLP, Transformers, PyTorch | - | ml |
+Senior Machine Learning Engineer | Ferngully | Remote | c | 9 | 5+ | 45-65 | Python, PyTorch, MLflow, AWS | Kubernetes | ml |
+Machine Learning Engineer | Redwood Grid | Remote (USA) | r | 3 | 4+ | usd 150-190 | Python, PyTorch, AWS | - | ml | usa
+Machine Learning Engineer | Larkspur Labs | Bangalore | c | 6 | 3-6 | 32-48 | Python, PyTorch, Docker, AWS | Kubernetes | ml |
+ML Engineer | Tamarind Systems | Bangalore | a | 10 | 2-4 | 18-26 | Python, scikit-learn, SQL | TensorFlow | ml |
+Senior ML Engineer | Plum Delivery | Bangalore | c | 5 | 5+ | 50-70 | Python, TensorFlow, Apache Spark, Kubernetes | - | ml |
+Machine Learning Engineer - Computer Vision | Quartz Mobility | Bangalore | c | 13 | 4+ | 35-50 | C++, OpenCV, PyTorch | CUDA | ml |
+AI Engineer | Kestrel Software | Bangalore | a | 4 | 1-3 | 10-16 | Python, LLMs, LangChain, FastAPI | RAG | ml |
+AI Engineer (Fresher) | Saffron Softworks | Bangalore | c | 2 | 0-1 | 5-8 | Python, LLMs, RAG | LangChain | ml |
+Junior AI Engineer | Orchid Analytics | Bangalore | c | 6 | 0-1 | 6-9 | Python, Machine Learning, SQL | LLMs | ml |
+Associate AI Engineer | Mango Cloud | Bangalore | a | 8 | 0-2 | 5-9 | Python, LangChain, FastAPI | Docker | ml |
+Generative AI Engineer | Blue Harbour Tech | Bangalore | c | 9 | 5+ | 45-60 | Python, LLMs, RAG, AWS | - | ml |
+AI Engineer Intern | Larkspur Labs | Bangalore | c | 5 | 0-1 | 3-5 | Python, Machine Learning | LLMs | ml | intern
+AI Content Writer | Paperline | Bangalore | a | 3 | 1+ | 4-6 | Writing, SEO | - | support |
+Machine Learning Engineer | Charminar Cloud | Hyderabad | c | 8 | 4-7 | 34-46 | Python, PyTorch, SageMaker, AWS | - | ml |
+ML Engineer | Golconda Tech | Hyderabad | a | 14 | 3-5 | 16-24 | Python, TensorFlow, SQL | - | ml |
+Machine Learning Engineer | Musi Labs | Hyderabad | c | 17 | 5+ | 40-55 | Python, MLflow, Kubernetes, Apache Spark | - | ml |
+AI Engineer | Musi Labs | Hyderabad | c | 5 | 0-2 | 7-11 | Python, LLMs, RAG, FastAPI | - | ml |
+Data Scientist | Teakwood Tech | Pune | a | 9 | 2-4 | 10-16 | Python, Machine Learning, Statistics | - | ml |
+# DevOps
+DevOps Engineer | Charminar Cloud | Hyderabad | c | 4 | 2-4 | 14-20 | AWS, Terraform, Kubernetes, Jenkins | Python | devops |
+DevOps Engineer | Golconda Tech | Hyderabad | a | 7 | 1-3 | 8-13 | AWS, Docker, Jenkins, Linux | Ansible | devops |
+Cloud DevOps Engineer | Nizam Bank Tech | Hyderabad | a | 12 | 2-5 | 12-18 | Azure, Docker, Terraform | - | devops | banking
+Site Reliability Engineer | Musi Labs | Hyderabad | c | 9 | 3+ | 20-28 | Kubernetes, Prometheus, Grafana, Linux | Go | devops |
+Senior DevOps Engineer | Charminar Cloud | Hyderabad | c | 4 | 7+ | 32-45 | AWS, Kubernetes, Terraform | - | devops |
+DevOps Engineer | Larkspur Labs | Bangalore | c | 6 | 2-5 | 18-28 | AWS, Kubernetes, Terraform, GitHub Actions | Prometheus | devops |
+DevOps Engineer | Stackroot | Bangalore | a | 10 | 2-4 | 12-18 | Docker, Jenkins, Linux, Bash | AWS | devops |
+Site Reliability Engineer | Plum Delivery | Bangalore | c | 5 | 3+ | 25-35 | Kubernetes, Prometheus, AWS, Python | - | devops |
+Site Reliability Engineer II | Blue Harbour Tech | Bangalore | c | 13 | 6+ | 45-60 | Go, Kubernetes, Linux | - | devops |
+DevOps Engineer | Openfjord | Remote | r | 8 | 2+ | usd 35-55 | AWS, Docker, Terraform | - | devops |
+DevOps Trainer | Vidya Coaching | Hyderabad | a | 11 | 3+ | 5-8 | AWS, Docker | - | support | edtech
+# Frontend and full stack
+React Developer | Larkspur Labs | Bangalore | c | 3 | 2-4 | 14-22 | React, TypeScript, Redux, HTML | Next.js | frontend |
+Frontend Developer | Tamarind Systems | Bangalore | a | 8 | 1-3 | 8-14 | React, JavaScript, CSS | Tailwind CSS | frontend |
+Frontend Engineer | Nimbus Retail | Bangalore | c | 12 | 2-5 | 18-28 | React, Next.js, TypeScript | Jest | frontend | ecommerce
+React JS Developer | Kestrel Software | Bangalore | a | 6 | 2+ | 10-16 | React, JavaScript, Redux, REST APIs | - | frontend |
+Frontend Developer | Stackroot | Bangalore | a | 15 | 2-4 | 9-15 | Angular, TypeScript, RxJS | - | frontend |
+Senior Frontend Engineer | Plum Delivery | Bangalore | c | 5 | 6+ | 35-50 | React, TypeScript, GraphQL | - | frontend |
+Frontend Developer | Coinbridge Pay | Bangalore | c | 9 | 2-4 | 16-24 | React, TypeScript, CSS | - | frontend | fintech
+Frontend Developer Intern | Mango Cloud | Bangalore | a | 4 | 0-1 | 2-4 | React, HTML, CSS | - | frontend | intern
+React Native Developer | Tiffin Express | Bangalore | a | 10 | 2-4 | 12-18 | React Native, JavaScript | - | mobile | ecommerce
+Frontend Developer | Openfjord | Remote | r | 5 | 2+ | usd 30-45 | React, TypeScript, CSS | Next.js | frontend |
+Frontend Engineer | Driftnote | Remote | c | 9 | 2-4 | 18-26 | React, Next.js, Tailwind CSS | - | frontend |
+Frontend Developer | Chainmint | Remote | r | 4 | 2+ | usd 45-60 | React, TypeScript, Web3.js | - | frontend | crypto
+Frontend Engineer | Tokenforge | Remote | c | 7 | 2+ | 25-35 | React, TypeScript | - | frontend | crypto
+Frontend Developer | Redwood Grid | Remote (USA) | r | 6 | 3+ | usd 100-130 | React, TypeScript | - | frontend | usa
+Vue.js Frontend Developer | Gullwing | Remote | r | 13 | 2+ | usd 28-40 | Vue.js, JavaScript | - | frontend |
+Full Stack Developer | Tealeaf | Bangalore | a | 7 | 2-4 | 12-20 | React, Node.js, MongoDB | - | fullstack |
+Full Stack Engineer (Python/React) | Fernway Health | Bangalore | c | 11 | 3-5 | 20-30 | Python, Django, React, PostgreSQL | - | fullstack | healthtech
+Frontend Developer | Gateway Infotech | Mumbai | a | 9 | 2-4 | 9-14 | React, JavaScript, CSS | - | frontend |
+Frontend Developer | Teakwood Tech | Pune | a | 11 | 1-3 | 7-11 | React, JavaScript, HTML | - | frontend |
+# Product
+Product Manager | Larkspur Labs | Bangalore | c | 5 | 3-6 | 28-40 | Product Management, A/B Testing, SQL | Mixpanel | product |
+Product Manager | Nimbus Retail | Bangalore | a | 9 | 4+ | 25-38 | Product Roadmapping, User Research, Jira | - | product | ecommerce
+Product Manager, Growth | Plum Delivery | Bangalore | c | 7 | 3+ | 30-42 | A/B Testing, SQL, Mixpanel | - | product |
+Associate Product Manager | Tamarind Systems | Bangalore | a | 12 | 0-2 | 12-18 | Product Management, Jira | - | product |
+Group Product Manager | Blue Harbour Tech | Bangalore | c | 10 | 10+ | 80-110 | Product Management, SQL | - | product |
+Technical Program Manager | Quartz Mobility | Bangalore | c | 14 | 6+ | 45-60 | Jira, Agile | - | ba |
+Product Manager | Marine Drive Media | Mumbai | c | 6 | 3-5 | 26-36 | Product Management, User Research, SQL | - | product |
+Product Manager | Gateway Infotech | Mumbai | a | 13 | 4-7 | 18-24 | Product Roadmapping, Jira | - | product |
+Product Manager - Lending | Lendwise | Mumbai | c | 8 | 4+ | 32-45 | Product Management, SQL, A/B Testing | - | product | fintech
+Product Sales Manager | Cloudkite | Mumbai | a | 4 | 3+ | 12-20 | CRM, Negotiation | - | sales |
+Product Marketing Manager | Cloudkite | Mumbai | c | 9 | 4+ | 20-28 | Marketing, SEO | - | sales |

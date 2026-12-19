@@ -73,6 +73,12 @@ jobs:
         cd backend
         python -m evals.run_ranking_eval
 
+    # The whole agent in a made-up job market, with recorded AI replies
+    - name: Check the agent
+      run: |
+        cd backend
+        python -m evals.run_agent_eval
+
     - name: Set up Node.js
       uses: actions/setup-node@v4
       with:

@@ -21,6 +21,7 @@ A complete, deployed product rather than a notebook: the AI agent, backend, fron
 | **AI agents** | A tool-calling planner tests searches before choosing a plan, then searches wider when results are thin ([`planner.py`](backend/app/agents/planner.py)) |
 | **Reliable AI output** | Invented skills, quotes and requirements are caught by code and removed ([`explainer.py`](backend/app/core/explainer.py)) |
 | **Measuring AI quality** | Ranking is scored on 330 hand-graded matches, and a deploy stops if it gets worse ([`run_ranking_eval.py`](backend/evals/run_ranking_eval.py)) |
+| **Testing the whole agent** | 48 scenarios in a made-up job market, from unclear requests to job boards failing, also run before every deploy ([`run_agent_eval.py`](backend/evals/run_agent_eval.py)) |
 | **Backend engineering** | Async FastAPI and PostgreSQL, live progress, and searches that continue after a server restart ([`runner.py`](backend/app/agents/runner.py)) |
 | **Frontend** | React and TypeScript, tested in Chromium, Firefox and WebKit |
 | **DevOps** | Tested code is deployed to AWS EC2 automatically through GitHub Actions |
@@ -29,12 +30,13 @@ A complete, deployed product rather than a notebook: the AI agent, backend, fron
 
 | What | Before | After |
 | --- | --- | --- |
+| Agent scenarios that succeeded | 42 of 48 | **47 of 48** |
 | Ranking quality (NDCG@10, on candidates left out when fitting the weights) | 0.680 | **0.940** |
 | Pairs of jobs put in the right order (same candidates) | 89.8% | **98.9%** |
 | Precision of the skills read from job posts | 85% | **94%** |
 | Required experience read correctly | 88% | **100%** |
 
-The evaluation sets are small (6 candidates and 55 real jobs for ranking, 8 postings for reading), so these numbers compare versions of the system rather than promise accuracy. [How they were measured](docs/DEVELOPMENT.md#testing-and-quality-checks).
+The evaluation sets are small (6 candidates and 55 real jobs for ranking, 8 postings for reading), and the agent scenarios use made-up jobs and recorded AI replies. The agent evaluation found four bugs, which were fixed and checked on the same scenarios. So these numbers compare versions of the system rather than promise accuracy. [How they were measured](docs/DEVELOPMENT.md#testing-and-quality-checks).
 
 ## How it works
 
@@ -73,7 +75,7 @@ More detail: [Architecture](docs/ARCHITECTURE.md)
 | AI | LangGraph, Groq, Google Gemini, MCP, sentence-transformers |
 | Backend | Python, FastAPI, PostgreSQL, SQLAlchemy, Alembic, Redis |
 | Frontend | React 19, TypeScript, Vite, TanStack Query |
-| Testing | pytest (500+ tests), Playwright |
+| Testing | pytest (700+ tests), Playwright |
 | Deployment | AWS EC2 and RDS, Nginx, GitHub Actions |
 
 ## Run it locally

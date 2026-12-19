@@ -1,0 +1,16 @@
+{
+ "task_success": 0.979,
+ "constraints_kept": 1.0,
+ "good_matches_defensible": 0.929,
+ "right_jobs_read": 0.887,
+ "right_jobs_in_first_10": 0.867,
+ "recovered_from_failures": 1.0,
+ "search_or_ask_right": 1.0,
+ "searched_again": 11,
+ "searched_again_found_more": 5,
+ "searched_again_found_fewer": 0,
+ "feedback_kept_right_jobs": 1.0,
+ "adzuna_calls_wasted": 0.734,
+ "tokens_per_success": 9334,
+ "ai_seconds_per_search": 13.621
+}

@@ -181,6 +181,33 @@ python -m evals.run_ranking_eval             # compare with evals/ranking/rankin
 python -m evals.run_ranking_eval --update    # accept the current scores as the new standard
 ```
 
+Agent evaluation (runs on GitHub before every deploy, and stops it if the agent got worse; no API keys):
+
+```powershell
+cd backend
+python -m evals.run_agent_eval                   # recorded AI replies, compared with evals/agent/baseline.json
+python -m evals.run_agent_eval --only refinement # one group or scenario
+python -m evals.run_agent_eval --ai              # ask the real AI for replies not recorded for the current prompts
+python -m evals.run_agent_eval --update          # accept the current scores as the new standard
+```
+
+The ranking check grades one step. This one runs the whole agent, from the user's words to the ranked list, through 48 scenarios: first searches, unclear or impossible requests, changes to a search, jobs passed on, and job boards or the AI failing. Only the outside is replaced (`evals/agent/world.py`): the job boards answer from 168 made-up postings, through the same HTTP calls and database rows the app reads, and the AI's replies are recordings. What each request means is written by hand (`scenarios.json`) and which jobs are right follows from the facts of the postings (`postings.txt`), so no AI grades anything. A scenario succeeds when the request was understood, no shown job breaks something the user insisted on, and at least 3 right jobs are in the first 10 (or all of them, if there are fewer).
+
+The first run found four mistakes in the code. "No fintech" in a first message was looked for in job titles only; avoided later, it left the fintech jobs already found, because their text was no longer kept; "only remote" left the jobs in cities; and a city the user took out could come back when the search was widened. Before and after fixing them:
+
+| Metric | Before | After |
+| --- | --- | --- |
+| Scenarios that succeeded | 42 of 48 | 47 of 48 |
+| Shown jobs that break nothing the user insisted on | 95.7% | 100% |
+| Good and Strong matches that are defensible | 93.2% | 92.9% |
+| Right jobs that were read | 88.1% | 88.7% |
+| Right jobs in the first 10 | 85.9% | 86.7% |
+| Scenarios with a failing job board or AI that still succeeded | 5 of 5 | 5 of 5 |
+
+The mistakes were found and fixed on these same scenarios, so the rise shows that they are gone, not how the agent does on requests it wasn't tested with. Still open: a job asking for 9 or more years is called a good match for someone with 4, and one search for backend jobs never tried the title "Python Developer".
+
+What the numbers don't say. The postings are made up and cleaner than real ones, and the scenarios were written by the people who built the agent, so this finds mistakes and compares versions; it doesn't promise a success rate for real users. With recorded replies it tests the code around the AI: after changing a prompt or a model, run it with `--ai`, which asks again only what the change affects (a replay says so when a reply belongs to an older prompt). The recordings come from the app's own models, mostly run by Cloudflare Workers AI and partly by Groq, so the answers can differ a little from production, and the AI times are not Groq's. `--ai` uses `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` from `.env`, which nothing else reads; recording everything took about 7,100 of the 10,000 free units a day. `--host groq` asks Groq instead and takes from the quota the live app uses. The share of wasted job-board calls is high partly because the made-up market is small.
+
 AI call report (needs the database). Every AI call is recorded with its step, model, time, tokens and result, and kept for 30 days. No prompts, replies, resume text or user ids are stored:
 
 ```powershell

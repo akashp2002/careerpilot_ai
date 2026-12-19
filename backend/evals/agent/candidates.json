@@ -1,0 +1,81 @@
+[
+ {"id": "backend", "about": "Backend Python developer, 4 years, Bangalore", "same_as": "A", "years": 4, "up_to_years": 5, "languages": ["Python"]},
+ {"id": "analyst", "about": "Fresher data analyst, Pune", "same_as": "B", "years": 0, "up_to_years": 1, "languages": ["Python", "SQL"]},
+ {"id": "ml", "about": "Machine learning engineer, 5 years", "same_as": "C", "years": 5, "up_to_years": 6, "languages": ["Python"]},
+ {"id": "devops", "about": "DevOps engineer, 2 years, Hyderabad", "same_as": "D", "years": 2, "up_to_years": 3, "languages": ["Python"]},
+ {"id": "product", "about": "Product manager, 4 years, Bangalore", "same_as": "E", "years": 4, "up_to_years": 5, "languages": []},
+ {"id": "frontend", "about": "React frontend developer, 2 years, Bangalore", "same_as": "F", "years": 2, "up_to_years": 3, "languages": ["JavaScript"]},
+ {
+  "id": "fresher", "about": "Fresher, Python, projects only, Pune", "years": 0, "up_to_years": 1, "languages": ["Python"],
+  "profile": {
+   "basics": {"location": "Pune"},
+   "skills": ["Python", "Flask", "Django", "SQL", "MySQL", "Git", "REST APIs", "HTML"],
+   "experience": [],
+   "projects": [
+    {"name": "Library booking system", "description": "Web app where students reserve books", "technologies": ["Python", "Django", "MySQL"], "bullets": ["Built REST APIs for search and booking", "Added login and tests"]},
+    {"name": "Expense tracker", "description": "Tracks monthly spending", "technologies": ["Python", "Flask", "SQL"], "bullets": ["Stores and charts expenses"]}
+   ],
+   "education": [{"degree": "Master of Computer Applications", "institution": "Example University", "end_date": "2026"}]
+  }
+ },
+ {
+  "id": "ai_fresher", "about": "Fresher, AI projects, Bangalore", "years": 0, "up_to_years": 1, "languages": ["Python"],
+  "profile": {
+   "basics": {"location": "Bangalore"},
+   "skills": ["Python", "LangChain", "LLMs", "RAG", "FastAPI", "scikit-learn", "Machine Learning", "SQL", "Docker", "Git"],
+   "experience": [],
+   "projects": [
+    {"name": "Notes assistant", "description": "Answers questions from lecture notes", "technologies": ["Python", "LangChain", "RAG", "FastAPI"], "bullets": ["Retrieves passages and cites them", "Measured answer quality on 80 questions"]},
+    {"name": "Churn model", "description": "Predicts customers likely to leave", "technologies": ["Python", "scikit-learn"], "bullets": ["Compared three models"]}
+   ],
+   "education": [{"degree": "B.E. Computer Science", "institution": "Example Institute", "end_date": "2026"}]
+  }
+ },
+ {
+  "id": "switcher", "about": "Mechanical engineer, 4 years, moving to data analysis, Pune", "years": 0, "up_to_years": 2, "languages": ["SQL"],
+  "profile": {
+   "basics": {"location": "Pune"},
+   "skills": ["SQL", "Excel", "Power BI", "Statistics", "AutoCAD", "Quality Control"],
+   "experience": [
+    {"company": "Auto parts maker", "title": "Production Engineer", "start_date": "Aug 2022", "end_date": "Nov 2026", "bullets": ["Tracked defects in Excel and cut scrap by 12%", "Ran daily output reports for two lines"]}
+   ],
+   "projects": [{"name": "Plant dashboard", "description": "Downtime dashboard", "technologies": ["Power BI", "SQL"], "bullets": ["Shows downtime by machine and shift"]}],
+   "education": [{"degree": "B.E. Mechanical Engineering", "institution": "Example Institute", "end_date": "2022"}]
+  }
+ },
+ {
+  "id": "java", "about": "Java backend developer, 6 years, Hyderabad", "years": 6, "up_to_years": 8, "languages": ["Java"],
+  "profile": {
+   "basics": {"location": "Hyderabad"},
+   "skills": ["Java", "Spring Boot", "Spring", "Microservices", "Kafka", "MySQL", "PostgreSQL", "Redis", "AWS", "Docker", "Kubernetes", "REST APIs"],
+   "experience": [
+    {"company": "Travel company", "title": "Senior Software Engineer", "start_date": "Jan 2024", "end_date": "Nov 2026", "bullets": ["Led four engineers building booking services in Spring Boot", "Moved order events to Kafka, handling 3,000 a second", "Run services on Kubernetes in AWS"]},
+    {"company": "IT services company", "title": "Java Developer", "start_date": "Nov 2020", "end_date": "Dec 2023", "bullets": ["Built Spring services for an insurance client", "Tuned MySQL queries"]}
+   ],
+   "projects": [], "education": []
+  }
+ },
+ {
+  "id": "returning", "about": "Python developer, 3 years, then a 3 year career break, Chennai", "years": 3, "up_to_years": 4, "languages": ["Python"],
+  "profile": {
+   "basics": {"location": "Chennai"},
+   "skills": ["Python", "Django", "MySQL", "PostgreSQL", "REST APIs", "Git", "Docker"],
+   "experience": [
+    {"company": "Education company", "title": "Python Developer", "start_date": "Jun 2020", "end_date": "Jul 2023", "bullets": ["Built course and payment features in Django", "Wrote REST APIs for the mobile app", "Looked after the MySQL database"]}
+   ],
+   "projects": [{"name": "Recipe planner", "description": "Weekly meal planner", "technologies": ["Python", "Django", "Docker"], "bullets": ["Built in 2026 to refresh skills"]}],
+   "education": []
+  }
+ },
+ {
+  "id": "dataeng", "about": "Data engineer, 4 years, Mumbai", "years": 4, "up_to_years": 5, "languages": ["Python", "SQL"],
+  "profile": {
+   "basics": {"location": "Mumbai"},
+   "skills": ["Python", "SQL", "Apache Spark", "Airflow", "AWS", "dbt", "Snowflake", "Kafka", "PostgreSQL", "Docker"],
+   "experience": [
+    {"company": "Logistics company", "title": "Data Engineer", "start_date": "Dec 2022", "end_date": "Nov 2026", "bullets": ["Built Spark pipelines loading 400 GB a day", "Scheduled 60 jobs in Airflow", "Modelled reporting tables in dbt and Snowflake"]}
+   ],
+   "projects": [], "education": []
+  }
+ }
+]
