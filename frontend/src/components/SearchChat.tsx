@@ -142,7 +142,7 @@ export default function SearchChat({ skills, onSessionStarted, onComplete }: Sea
         <Logo size={30} />
         <div>
           <p className="chat-title">Search assistant</p>
-          <p className="chat-subtitle">Plans the search, reads each posting and ranks it against your resume</p>
+          <p className="chat-subtitle">Plans the search, reads the most promising postings and ranks them against your resume</p>
         </div>
       </div>
 
@@ -150,7 +150,7 @@ export default function SearchChat({ skills, onSessionStarted, onComplete }: Sea
         <div className="chat-message chat-message--assistant">
           <p>
             Tell me the role, where you'd like to work and anything that matters to you, like salary,
-            remote work or roles to avoid. I'll fill in the rest from your resume.
+            remote work, skills a job must use or industries to avoid. I'll fill in the rest from your resume.
           </p>
         </div>
 

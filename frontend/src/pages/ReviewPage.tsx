@@ -444,7 +444,7 @@ export default function ReviewPage() {
               <ul>
                 <li>Open “Why this match?” on any job to see the resume lines behind it.</li>
                 <li>Mark jobs “Good fit” or “Not for me”, say why if you like, then re-rank with your ratings.</li>
-                <li>Refine in plain words, like “more remote roles, no fintech”.</li>
+                <li>Refine in plain words, like “only remote, no fintech” or “must use Python”.</li>
               </ul>
             </div>
           )}

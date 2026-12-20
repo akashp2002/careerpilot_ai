@@ -200,8 +200,8 @@ export default function DashboardPage() {
             <div className="page-header">
               <h1>Find your next role</h1>
               <p className="subtitle">
-                Describe what you want in plain words. The agent plans the search, reads every posting and
-                ranks the jobs against your resume.
+                Describe what you want in plain words. The agent plans the search, reads the most promising
+                postings and ranks them against your resume.
               </p>
               {lastSearch && (
                 <Link to={`/searches/${encodeURIComponent(lastSearch.session_id)}`} className="last-search">

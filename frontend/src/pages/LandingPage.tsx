@@ -17,42 +17,42 @@ const STEPS = [
   },
   {
     title: "Say what you want",
-    body: "“Backend roles in Bangalore or remote, at least 15 LPA.” Missing details are asked for or taken from the resume.",
+    body: "“Backend roles in Bangalore or remote, must use Python, at least 15 LPA.” Missing details are asked for or taken from the resume.",
   },
   {
     title: "The agent searches",
-    body: "It plans searches with tool calls, reads each posting, ranks the matches and searches wider when there are too few.",
+    body: "It tests searches, picks a plan and reads the postings that look closest to your resume. Too few good matches? It finds out why and searches again.",
   },
   {
     title: "You review and refine",
-    body: "Open any job to see why it matches, rate jobs, or refine in plain words. After each change you see what moved.",
+    body: "Open any job to see why it matches, say why one isn't right, or refine in plain words. After each change you see what moved.",
   },
 ];
 
 const FEATURES = [
   {
     title: "Explanations backed by quotes",
-    body: "Each strength quotes the resume line that proves it. Code checks every quote and drops any claim it can't back up.",
+    body: "Each strength quotes the resume line behind it and says how strong the proof is. Claims that can't be backed up are left out.",
   },
   {
     title: "A planner that tests its searches",
-    body: "A tool-calling agent probes job boards before committing to a plan, then reflects on the results and broadens if needed.",
+    body: "The agent tries job titles on live boards before it commits. If results are weak, it works out why, such as roles that are too senior, and fixes that first.",
   },
   {
-    title: "Human review in the loop",
-    body: "The search pauses for review. “More remote roles, no fintech” becomes a typed change, applied and re-routed by code.",
+    title: "You stay in control",
+    body: "The search pauses for your review. Say “only remote” or “no fintech”, and code applies it, so what you ruled out stays out.",
   },
   {
     title: "Learns from your ratings",
-    body: "Like a job and similar ones move up. Pass on one, say why, and choose what to skip in later searches.",
+    body: "Like a job and similar ones move up. Pass on one and say why. It remembers what to skip only if you say yes.",
   },
   {
     title: "Ranking you can trust",
-    body: "Requirements are matched to each role and project separately, with weights fitted on labelled pairs and shown as clear tiers.",
+    body: "Skills you insist on are checked in each posting. Jobs built on a language you don't know, or far above your level, are never called good matches.",
   },
   {
     title: "Built to keep running",
-    body: "Checkpointed after every step, with retries and timeouts per step. A search cut off by a restart continues on its own.",
+    body: "Progress is saved after every step, so a search cut off by a restart continues on its own. If one AI service fails, another takes over.",
   },
 ];
 
@@ -169,8 +169,8 @@ export default function LandingPage() {
               Find jobs that actually fit <em>your</em> resume.
             </h1>
             <p className="hero-lead">
-              CareerPilot reads your resume, searches live job boards, and ranks every posting against your real
-              experience, with an explanation for each match that quotes your resume.
+              CareerPilot reads your resume, searches live job boards, and ranks the most promising jobs against
+              your real experience. Open any match to see why it fits, with quotes from your resume.
             </p>
             <div className="hero-actions">
               {demoButton()}
@@ -180,16 +180,6 @@ export default function LandingPage() {
             </div>
             <p className="hero-note">
               No sign-up needed: the demo uses a sample resume and is deleted after 24 hours.
-            </p>
-            <p className="hero-byline">
-              Built by{" "}
-              <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">
-                {AUTHOR}
-              </a>{" "}
-              as a portfolio project ·{" "}
-              <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
-                Source code
-              </a>
             </p>
             {error && <div className="error-banner">{error}</div>}
           </div>

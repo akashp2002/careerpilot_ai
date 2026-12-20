@@ -500,19 +500,6 @@
   }
 }
 
-/* Who built it, for recruiters */
-.hero-byline {
-  margin-top: 22px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border-strong);
-  font-size: 15px;
-  color: var(--text-secondary);
-}
-
-.hero-byline a {
-  font-weight: 600;
-}
-
 /* Back after a demo ran out */
 .demo-ended {
   max-width: var(--content-width);
