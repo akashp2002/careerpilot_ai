@@ -6,7 +6,7 @@
 
 Describe the job you want in your own words. The agent plans a search, checks live job boards, reads the most promising postings and ranks them against your resume. If the results are weak, it works out why and searches again. Every strength it claims is backed by a quote from your resume that the code has checked.
 
-### [▶ Try the live demo](https://ai-careerpilot.duckdns.org) · [Watch the video](https://youtu.be/57b9VlmswFI?si=M0Cm4hNoRFQi0x9c) · [Architecture](docs/ARCHITECTURE.md)
+### [▶ Try the live demo](https://ai-careerpilot.duckdns.org) · [Watch the video](https://youtu.be/81gS3jY-cFY) · [Architecture](docs/ARCHITECTURE.md)
 
 No sign-up needed: press **Try the live demo** to run a real search with a sample resume. A search usually takes under two minutes.
 
