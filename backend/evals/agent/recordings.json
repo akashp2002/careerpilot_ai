@@ -1,27 +1,6 @@
 {
  "about": "Real replies to the agent evaluation, recorded by: python -m evals.run_agent_eval --ai",
  "replies": {
-  "033ede1ea9430f25": {
-   "step": "plan",
-   "prompt": "352f1d5d458e7ba4",
-   "used_by": [
-    "java_only_remote/groq/plan/2"
-   ],
-   "content": "",
-   "tool_calls": [
-    [
-     "chatcmpl-tool-b08e90ce0001bee1",
-     "submit_plan",
-     "{\"search_terms\": [\"Java Developer\"], \"extra_locations\": [], \"include_remote\": true, \"exclude_title_words\": [], \"pages\": 1, \"rationale\": \"I probed for Java Developer jobs in Hyderabad and found relevant listings, so I\\u2019ll search for that title (including remote opportunities) across the sources.\"}"
-    ]
-   ],
-   "host": "cloudflare",
-   "tokens": [
-    910,
-    120
-   ],
-   "seconds": 1.86
-  },
   "06286668e89a101b": {
    "step": "plan",
    "prompt": "352f1d5d458e7ba4",
@@ -314,6 +293,27 @@
    ],
    "seconds": 3.97
   },
+  "12a4afb55de404e8": {
+   "step": "plan",
+   "prompt": "352f1d5d458e7ba4",
+   "used_by": [
+    "remoteok_down/groq/plan/3"
+   ],
+   "content": "",
+   "tool_calls": [
+    [
+     "chatcmpl-tool-b8c6efdac563b78e",
+     "probe_search",
+     "{\"title\": \"Machine Learning Engineer\", \"location\": \"Chennai\"}"
+    ]
+   ],
+   "host": "cloudflare",
+   "tokens": [
+    969,
+    74
+   ],
+   "seconds": 1.45
+  },
   "139fa4b3aa9dd760": {
    "step": "plan",
    "prompt": "352f1d5d458e7ba4",
@@ -356,27 +356,6 @@
     49
    ],
    "seconds": 5.2
-  },
-  "149bce7adabf0dd2": {
-   "step": "plan",
-   "prompt": "352f1d5d458e7ba4",
-   "used_by": [
-    "remoteok_down/groq/plan/5"
-   ],
-   "content": "",
-   "tool_calls": [
-    [
-     "chatcmpl-tool-8cad136135578b12",
-     "probe_search",
-     "{\"title\": \"Machine Learning Engineer\", \"location\": \"Chennai\"}"
-    ]
-   ],
-   "host": "cloudflare",
-   "tokens": [
-    1107,
-    62
-   ],
-   "seconds": 1.7
   },
   "150f0e3e0f8e501d": {
    "step": "plan",
@@ -625,6 +604,27 @@
    ],
    "seconds": 3.44
   },
+  "20caa8de60c6c9cc": {
+   "step": "plan",
+   "prompt": "352f1d5d458e7ba4",
+   "used_by": [
+    "remoteok_down/groq/plan/4"
+   ],
+   "content": "",
+   "tool_calls": [
+    [
+     "chatcmpl-tool-936998aee2460a30",
+     "submit_plan",
+     "{\"search_terms\": [\"Machine Learning Engineer\"], \"extra_locations\": [], \"include_remote\": true, \"exclude_title_words\": [], \"pages\": 1, \"rationale\": \"Searched for senior Machine Learning Engineer roles, focusing on remote-only positions as requested.\"}"
+    ]
+   ],
+   "host": "cloudflare",
+   "tokens": [
+    1036,
+    115
+   ],
+   "seconds": 3.05
+  },
   "226e67b4a2e43f7d": {
    "step": "plan",
    "prompt": "352f1d5d458e7ba4",
@@ -708,28 +708,6 @@
     281
    ],
    "seconds": 7.64
-  },
-  "298ddee1d73cb63a": {
-   "step": "plan",
-   "prompt": "352f1d5d458e7ba4",
-   "used_by": [
-    "ml_only_remote/groq/plan/2",
-    "remoteok_down/groq/plan/2"
-   ],
-   "content": "",
-   "tool_calls": [
-    [
-     "chatcmpl-tool-a6f46cecd73830f3",
-     "probe_search",
-     "{\"title\": \"ML\\u00a0\\u200b\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0\\u00a0ML\\u00a0\\u00a0Engineer\", \"location\": \"Chennai\"}"
-    ]
-   ],
-   "host": "cloudflare",
-   "tokens": [
-    919,
-    142
-   ],
-   "seconds": 2.95
   },
   "2a595588164c6032": {
    "step": "plan",
@@ -852,6 +830,27 @@
     43
    ],
    "seconds": 1.28
+  },
+  "32bc93f35e173676": {
+   "step": "plan",
+   "prompt": "352f1d5d458e7ba4",
+   "used_by": [
+    "frontend_no_crypto/groq/plan/5"
+   ],
+   "content": "",
+   "tool_calls": [
+    [
+     "chatcmpl-tool-9a39ba75787b6470",
+     "probe_search",
+     "{\"title\": \"React Engineer\", \"location\": \"Remote\"}"
+    ]
+   ],
+   "host": "cloudflare",
+   "tokens": [
+    1202,
+    42
+   ],
+   "seconds": 1.34
   },
   "32d3c3456ff1af06": {
    "step": "plan",
@@ -1025,6 +1024,27 @@
    ],
    "seconds": 1.81
   },
+  "3af38bb16ed287cb": {
+   "step": "plan",
+   "prompt": "352f1d5d458e7ba4",
+   "used_by": [
+    "java_only_remote/groq/plan/1"
+   ],
+   "content": "",
+   "tool_calls": [
+    [
+     "chatcmpl-tool-ba035760a29b806f",
+     "submit_plan",
+     "{\"search_terms\": [\"Java Developer\", \"Java Engineer\", \"Backend Java Developer\"], \"extra_locations\": [], \"include_remote\": true, \"exclude_title_words\": [\"senior\", \"lead\", \"architect\", \"manager\", \"sales\", \"support\", \"recruiter\", \"teacher\"], \"pages\": 1, \"rationale\": \"Searched for Java Developer and two common equivalents, focusing on remote-only roles and excluding senior or non\\u2011development titles.\"}"
+    ]
+   ],
+   "host": "cloudflare",
+   "tokens": [
+    826,
+    270
+   ],
+   "seconds": 5.98
+  },
   "3cd6441d61be3dc6": {
    "step": "plan",
    "prompt": "352f1d5d458e7ba4",
@@ -1045,27 +1065,6 @@
     48
    ],
    "seconds": 1.84
-  },
-  "3d05e987a64eef20": {
-   "step": "plan",
-   "prompt": "352f1d5d458e7ba4",
-   "used_by": [
-    "java_only_remote/groq/plan/1"
-   ],
-   "content": "",
-   "tool_calls": [
-    [
-     "chatcmpl-tool-b1f863740f0c295b",
-     "probe_search",
-     "{\"title\": \"Java Developer\", \"location\": \"Hyderabad\"}"
-    ]
-   ],
-   "host": "cloudflare",
-   "tokens": [
-    826,
-    52
-   ],
-   "seconds": 1.17
   },
   "3e45f545fd51cc30": {
    "step": "plan",
@@ -1160,27 +1159,6 @@
    ],
    "seconds": 2.36
   },
-  "409ff1483cdb0983": {
-   "step": "plan",
-   "prompt": "352f1d5d458e7ba4",
-   "used_by": [
-    "frontend_no_crypto/groq/plan/3"
-   ],
-   "content": "",
-   "tool_calls": [
-    [
-     "chatcmpl-tool-a6744b4ba9946f83",
-     "probe_search",
-     "{\"title\": \"UI Engineer\", \"location\": \"Bangalore\"}"
-    ]
-   ],
-   "host": "cloudflare",
-   "tokens": [
-    997,
-    60
-   ],
-   "seconds": 1.86
-  },
   "45ee25b5ee65511e": {
    "step": "plan",
    "prompt": "352f1d5d458e7ba4",
@@ -1222,6 +1200,27 @@
     56
    ],
    "seconds": 1.62
+  },
+  "491f3a79be40a4ea": {
+   "step": "plan",
+   "prompt": "352f1d5d458e7ba4",
+   "used_by": [
+    "then_only_remote/groq/plan/6"
+   ],
+   "content": "",
+   "tool_calls": [
+    [
+     "chatcmpl-tool-91be48dcda2461d5",
+     "probe_search",
+     "{\"title\": \"Backend Engineer\", \"location\": \"Bangalore\"}"
+    ]
+   ],
+   "host": "cloudflare",
+   "tokens": [
+    1048,
+    61
+   ],
+   "seconds": 1.89
   },
   "49f898b0ce7e5d08": {
    "step": "plan",
@@ -1348,6 +1347,27 @@
     45
    ],
    "seconds": 0.77
+  },
+  "4d9d4e08d7835228": {
+   "step": "plan",
+   "prompt": "352f1d5d458e7ba4",
+   "used_by": [
+    "frontend_no_crypto/groq/plan/4"
+   ],
+   "content": "",
+   "tool_calls": [
+    [
+     "chatcmpl-tool-8f5a4f5c8df8b6cc",
+     "probe_search",
+     "{\"title\": \"UI Engineer\", \"location\": \"Remote\"}"
+    ]
+   ],
+   "host": "cloudflare",
+   "tokens": [
+    1123,
+    48
+   ],
+   "seconds": 0.75
   },
   "4ea6457fcf6d952d": {
    "step": "plan",
@@ -1565,8 +1585,7 @@
    "step": "plan",
    "prompt": "352f1d5d458e7ba4",
    "used_by": [
-    "ml_only_remote/groq/plan/3",
-    "remoteok_down/groq/plan/3"
+    "ml_only_remote/groq/plan/3"
    ],
    "content": "",
    "tool_calls": [
@@ -1693,27 +1712,6 @@
     47
    ],
    "seconds": 1.45
-  },
-  "6814de10465c505c": {
-   "step": "plan",
-   "prompt": "352f1d5d458e7ba4",
-   "used_by": [
-    "frontend_no_crypto/groq/plan/1"
-   ],
-   "content": "",
-   "tool_calls": [
-    [
-     "chatcmpl-tool-a5eac4724d6a90bd",
-     "probe_search",
-     "{\"title\": \"Frontend Engineer\", \"location\": \"Bangalore\"}"
-    ]
-   ],
-   "host": "cloudflare",
-   "tokens": [
-    823,
-    53
-   ],
-   "seconds": 1.84
   },
   "684d90323f43feca": {
    "step": "plan",
@@ -2070,6 +2068,27 @@
    ],
    "seconds": 4.75
   },
+  "836cadceb15ff2e5": {
+   "step": "plan",
+   "prompt": "352f1d5d458e7ba4",
+   "used_by": [
+    "ml_only_remote/groq/plan/2"
+   ],
+   "content": "",
+   "tool_calls": [
+    [
+     "chatcmpl-tool-844f75aafe84a014",
+     "submit_plan",
+     "{\"search_terms\": [\"Machine Learning Engineer\"], \"extra_locations\": [], \"include_remote\": true, \"exclude_title_words\": [], \"pages\": 1, \"rationale\": \"Probed remote Machine Learning Engineer jobs and found relevant listings, so we\\u2019ll search that title remotely.\"}"
+    ]
+   ],
+   "host": "cloudflare",
+   "tokens": [
+    932,
+    107
+   ],
+   "seconds": 1.55
+  },
   "83b46af2f7dff2a6": {
    "step": "plan",
    "prompt": "352f1d5d458e7ba4",
@@ -2149,27 +2168,6 @@
    ],
    "seconds": 1.25
   },
-  "8531efcff44c90ad": {
-   "step": "plan",
-   "prompt": "352f1d5d458e7ba4",
-   "used_by": [
-    "remoteok_down/groq/plan/4"
-   ],
-   "content": "",
-   "tool_calls": [
-    [
-     "chatcmpl-tool-99d71e346ae6ad0c",
-     "submit_plan",
-     "{\"search_terms\": [\"Machine Learning Engineer\", \"AI Engineer\", \"Data Scientist\"], \"extra_locations\": [], \"include_remote\": true, \"exclude_title_words\": [], \"pages\": 1, \"rationale\": \"Chennai had no ML Engineer listings, so I added related titles AI Engineer and Data Scientist and will include remote jobs.\"}"
-    ]
-   ],
-   "host": "cloudflare",
-   "tokens": [
-    1455,
-    120
-   ],
-   "seconds": 2.91
-  },
   "862d18deaa181560": {
    "step": "plan",
    "prompt": "352f1d5d458e7ba4",
@@ -2248,6 +2246,27 @@
     92
    ],
    "seconds": 3.08
+  },
+  "8815076da5860cd8": {
+   "step": "plan",
+   "prompt": "352f1d5d458e7ba4",
+   "used_by": [
+    "frontend_no_crypto/groq/plan/2"
+   ],
+   "content": "",
+   "tool_calls": [
+    [
+     "chatcmpl-tool-9de88d4a235fb0af",
+     "probe_search",
+     "{\"title\": \"Frontend Developer\", \"location\": \"Remote\"}"
+    ]
+   ],
+   "host": "cloudflare",
+   "tokens": [
+    920,
+    72
+   ],
+   "seconds": 1.19
   },
   "8864cfa1b66d451b": {
    "step": "plan",
@@ -2353,6 +2372,27 @@
     189
    ],
    "seconds": 3.88
+  },
+  "8c7da9568b7bfc70": {
+   "step": "plan",
+   "prompt": "352f1d5d458e7ba4",
+   "used_by": [
+    "frontend_no_crypto/groq/plan/6"
+   ],
+   "content": "",
+   "tool_calls": [
+    [
+     "chatcmpl-tool-922555ece5a99ab4",
+     "probe_search",
+     "{\"title\": \"JavaScript Engineer\", \"location\": \"Remote\"}"
+    ]
+   ],
+   "host": "cloudflare",
+   "tokens": [
+    1292,
+    71
+   ],
+   "seconds": 1.47
   },
   "8ca767ce9f94bc52": {
    "step": "settings",
@@ -2471,27 +2511,6 @@
    ],
    "seconds": 1.36
   },
-  "918979a457444f65": {
-   "step": "plan",
-   "prompt": "352f1d5d458e7ba4",
-   "used_by": [
-    "frontend_no_crypto/groq/plan/4"
-   ],
-   "content": "",
-   "tool_calls": [
-    [
-     "chatcmpl-tool-8a6c75555143012d",
-     "submit_plan",
-     "{\"search_terms\": [\"Frontend Engineer\", \"Frontend Developer\", \"UI Engineer\"], \"extra_locations\": [], \"include_remote\": true, \"exclude_title_words\": [\"Intern\"], \"pages\": 1, \"rationale\": \"I probed Bangalore for Frontend Engineer (none) and found relevant Frontend Developer listings; added UI Engineer as a common variant and will include remote jobs while excluding intern roles.\"}"
-    ]
-   ],
-   "host": "cloudflare",
-   "tokens": [
-    1078,
-    150
-   ],
-   "seconds": 4.09
-  },
   "91cc7b3c547ae7aa": {
    "step": "plan",
    "prompt": "352f1d5d458e7ba4",
@@ -2533,27 +2552,6 @@
     69
    ],
    "seconds": 1.94
-  },
-  "95136f3d19d5ac64": {
-   "step": "plan",
-   "prompt": "352f1d5d458e7ba4",
-   "used_by": [
-    "frontend_no_crypto/groq/plan/6"
-   ],
-   "content": "",
-   "tool_calls": [
-    [
-     "chatcmpl-tool-982b4d1e28aa26c1",
-     "probe_search",
-     "{\"title\": \"React Developer\", \"location\": \"Bangalore\"}"
-    ]
-   ],
-   "host": "cloudflare",
-   "tokens": [
-    1207,
-    83
-   ],
-   "seconds": 4.84
   },
   "9516e8d17038bb46": {
    "step": "plan",
@@ -2639,27 +2637,6 @@
    ],
    "seconds": 4.38
   },
-  "9b0aa67d0a2e854c": {
-   "step": "plan",
-   "prompt": "352f1d5d458e7ba4",
-   "used_by": [
-    "then_only_remote/groq/plan/5"
-   ],
-   "content": "",
-   "tool_calls": [
-    [
-     "chatcmpl-tool-94801688883f2d40",
-     "probe_search",
-     "{\"title\": \"Backend Developer\", \"location\": \"Bangalore\"}"
-    ]
-   ],
-   "host": "cloudflare",
-   "tokens": [
-    951,
-    69
-   ],
-   "seconds": 1.88
-  },
   "a08ea4c301ae77b7": {
    "step": "plan",
    "prompt": "352f1d5d458e7ba4",
@@ -2681,6 +2658,27 @@
     235
    ],
    "seconds": 5.39
+  },
+  "a09474efdac5ffbe": {
+   "step": "plan",
+   "prompt": "352f1d5d458e7ba4",
+   "used_by": [
+    "then_only_remote/groq/plan/4"
+   ],
+   "content": "",
+   "tool_calls": [
+    [
+     "chatcmpl-tool-9816ce9ea81891d4",
+     "probe_search",
+     "{\"title\": \"Backend Engineer\", \"location\": \"Bangalore\"}"
+    ]
+   ],
+   "host": "cloudflare",
+   "tokens": [
+    837,
+    65
+   ],
+   "seconds": 1.17
   },
   "a123cc2c6d97c7a1": {
    "step": "plan",
@@ -2781,27 +2779,6 @@
    ],
    "seconds": 1.5
   },
-  "a7622c0053ee5375": {
-   "step": "plan",
-   "prompt": "352f1d5d458e7ba4",
-   "used_by": [
-    "frontend_no_crypto/groq/plan/5"
-   ],
-   "content": "",
-   "tool_calls": [
-    [
-     "chatcmpl-tool-9c2be2fdfc1c3359",
-     "probe_search",
-     "{\"title\": \"React Engineer\", \"location\": \"Bangalore\"}"
-    ]
-   ],
-   "host": "cloudflare",
-   "tokens": [
-    1126,
-    49
-   ],
-   "seconds": 2.02
-  },
   "a78073155dfeafc3": {
    "step": "plan",
    "prompt": "352f1d5d458e7ba4",
@@ -2881,26 +2858,26 @@
    ],
    "seconds": 1.58
   },
-  "aeab8962f95cf25b": {
+  "b0aac5d6838446e7": {
    "step": "plan",
    "prompt": "352f1d5d458e7ba4",
    "used_by": [
-    "frontend_no_crypto/groq/plan/2"
+    "frontend_no_crypto/groq/plan/1"
    ],
    "content": "",
    "tool_calls": [
     [
-     "chatcmpl-tool-9d4beab600565d1b",
+     "chatcmpl-tool-8f69ab3bac92238e",
      "probe_search",
-     "{\"title\": \"Frontend Developer\", \"location\": \"Bangalore\"}"
+     "{\"title\": \"Frontend Engineer\", \"location\": \"Remote\"}"
     ]
    ],
    "host": "cloudflare",
    "tokens": [
-    904,
-    51
+    823,
+    56
    ],
-   "seconds": 2.08
+   "seconds": 0.92
   },
   "b0f1c2189b31fddf": {
    "step": "plan",
@@ -2965,6 +2942,27 @@
    ],
    "seconds": 0.73
   },
+  "b51abe3c9aec3c25": {
+   "step": "plan",
+   "prompt": "352f1d5d458e7ba4",
+   "used_by": [
+    "java_only_remote/groq/plan/2"
+   ],
+   "content": "",
+   "tool_calls": [
+    [
+     "chatcmpl-tool-b553ca5eab0f0308",
+     "submit_plan",
+     "{\"search_terms\": [\"Java Backend Engineer\", \"Java Software Engineer\", \"Spring Boot Developer\"], \"extra_locations\": [], \"include_remote\": true, \"exclude_title_words\": [\"intern\", \"internship\", \"trainee\", \"apprentice\"], \"pages\": 2, \"rationale\": \"Added new titles that appeared strong in the prior results (Java Backend Engineer, Java Software Engineer) and a skill\\u2011focused title (Spring Boot Developer) to capture more mid\\u2011level remote Java roles, and increased pages to 2 for deeper coverage.\"}"
+    ]
+   ],
+   "host": "cloudflare",
+   "tokens": [
+    1117,
+    195
+   ],
+   "seconds": 2.36
+  },
   "b711c86e75568e62": {
    "step": "plan",
    "prompt": "352f1d5d458e7ba4",
@@ -2985,49 +2983,6 @@
     227
    ],
    "seconds": 7.66
-  },
-  "b8cc5faea771d436": {
-   "step": "plan",
-   "prompt": "352f1d5d458e7ba4",
-   "used_by": [
-    "ml_only_remote/groq/plan/1",
-    "remoteok_down/groq/plan/1"
-   ],
-   "content": "",
-   "tool_calls": [
-    [
-     "chatcmpl-tool-a8224542f8b67a00",
-     "probe_search",
-     "{\"title\": \"Machine Learning Engineer\", \"location\": \"Chennai\"}"
-    ]
-   ],
-   "host": "cloudflare",
-   "tokens": [
-    836,
-    48
-   ],
-   "seconds": 1.64
-  },
-  "bab24fe829e2b318": {
-   "step": "plan",
-   "prompt": "352f1d5d458e7ba4",
-   "used_by": [
-    "then_only_remote/groq/plan/4"
-   ],
-   "content": "",
-   "tool_calls": [
-    [
-     "chatcmpl-tool-a86c78380d50c0e6",
-     "probe_search",
-     "{\"title\": \"Backend Engineer\", \"location\": \"Bangalore\"}"
-    ]
-   ],
-   "host": "cloudflare",
-   "tokens": [
-    837,
-    47
-   ],
-   "seconds": 2.22
   },
   "bbe8f562a97158cc": {
    "step": "plan",
@@ -3133,6 +3088,28 @@
     47
    ],
    "seconds": 1.41
+  },
+  "c52bc10c8197409b": {
+   "step": "plan",
+   "prompt": "352f1d5d458e7ba4",
+   "used_by": [
+    "ml_only_remote/groq/plan/1",
+    "remoteok_down/groq/plan/1"
+   ],
+   "content": "",
+   "tool_calls": [
+    [
+     "chatcmpl-tool-acef0095877788b1",
+     "probe_search",
+     "{\"title\": \"Machine Learning Engineer\", \"location\": \"Remote\"}"
+    ]
+   ],
+   "host": "cloudflare",
+   "tokens": [
+    836,
+    81
+   ],
+   "seconds": 2.33
   },
   "c5d4e2c5540b3174": {
    "step": "plan",
@@ -3438,6 +3415,27 @@
     173
    ],
    "seconds": 3.78
+  },
+  "cfd7e0f8dd740a1f": {
+   "step": "plan",
+   "prompt": "352f1d5d458e7ba4",
+   "used_by": [
+    "remoteok_down/groq/plan/5"
+   ],
+   "content": "",
+   "tool_calls": [
+    [
+     "chatcmpl-tool-857e9796a56f97a9",
+     "submit_plan",
+     "{\"search_terms\": [\"Machine Learning Engineer\", \"AI Engineer\", \"Senior AI Engineer\", \"Machine Learning Scientist\"], \"extra_locations\": [], \"include_remote\": true, \"exclude_title_words\": [], \"pages\": 2, \"rationale\": \"Added related titles like AI Engineer and Machine Learning Scientist to capture more senior ML roles and increased pages to 2 to gather enough strong matches.\"}"
+    ]
+   ],
+   "host": "cloudflare",
+   "tokens": [
+    1099,
+    143
+   ],
+   "seconds": 2.27
   },
   "d0d9e24c22a6e647": {
    "step": "plan",
@@ -3793,27 +3791,6 @@
    ],
    "seconds": 3.02
   },
-  "e3c0ca3c3a271952": {
-   "step": "plan",
-   "prompt": "352f1d5d458e7ba4",
-   "used_by": [
-    "then_only_remote/groq/plan/6"
-   ],
-   "content": "",
-   "tool_calls": [
-    [
-     "chatcmpl-tool-b060d00ba4f5d737",
-     "probe_search",
-     "{\"title\": \"Backend Engineer (Python)\", \"location\": \"Bangalore\"}"
-    ]
-   ],
-   "host": "cloudflare",
-   "tokens": [
-    1046,
-    118
-   ],
-   "seconds": 4.2
-  },
   "e3cc2af438fa32c9": {
    "step": "plan",
    "prompt": "352f1d5d458e7ba4",
@@ -3876,6 +3853,69 @@
     123
    ],
    "seconds": 3.53
+  },
+  "e7dd0f1070cab59b": {
+   "step": "plan",
+   "prompt": "352f1d5d458e7ba4",
+   "used_by": [
+    "then_only_remote/groq/plan/7"
+   ],
+   "content": "",
+   "tool_calls": [
+    [
+     "chatcmpl-tool-a783c4e2024ce39b",
+     "submit_plan",
+     "{\"search_terms\": [\"Backend Engineer\", \"Backend Developer\", \"Python Backend Developer\"], \"extra_locations\": [], \"include_remote\": true, \"exclude_title_words\": [\"Senior\", \"Lead\", \"Manager\", \"Architect\"], \"pages\": 1, \"rationale\": \"I probed Backend Engineer and Backend Developer for remote jobs and saw solid results, adding Python Backend Developer to capture Python\\u2011focused roles while excluding senior/lead titles.\"}"
+    ]
+   ],
+   "host": "cloudflare",
+   "tokens": [
+    1154,
+    168
+   ],
+   "seconds": 2.47
+  },
+  "eacb5925fe734956": {
+   "step": "plan",
+   "prompt": "352f1d5d458e7ba4",
+   "used_by": [
+    "remoteok_down/groq/plan/2"
+   ],
+   "content": "",
+   "tool_calls": [
+    [
+     "chatcmpl-tool-b41767b566ab752d",
+     "probe_search",
+     "{\"title\": \"Machine Learning Engineer\", \"location\": \"Chennai\"}"
+    ]
+   ],
+   "host": "cloudflare",
+   "tokens": [
+    902,
+    85
+   ],
+   "seconds": 1.78
+  },
+  "ebf6675d5bb36083": {
+   "step": "plan",
+   "prompt": "352f1d5d458e7ba4",
+   "used_by": [
+    "then_only_remote/groq/plan/5"
+   ],
+   "content": "",
+   "tool_calls": [
+    [
+     "chatcmpl-tool-9162c3b4c86fb5f7",
+     "probe_search",
+     "{\"title\": \"Backend Developer\", \"location\": \"Remote\"}"
+    ]
+   ],
+   "host": "cloudflare",
+   "tokens": [
+    943,
+    73
+   ],
+   "seconds": 1.48
   },
   "ed63035190578fbc": {
    "step": "plan",
@@ -3969,7 +4009,7 @@
    ],
    "seconds": 2.38
   },
-  "f3df8989452068d6": {
+  "f398103427f833d4": {
    "step": "plan",
    "prompt": "352f1d5d458e7ba4",
    "used_by": [
@@ -3978,17 +4018,17 @@
    "content": "",
    "tool_calls": [
     [
-     "chatcmpl-tool-b189d5ae5195953d",
+     "chatcmpl-tool-85a136b96ebc41db",
      "submit_plan",
-     "{\"search_terms\": [\"Frontend Engineer\", \"Frontend Developer\", \"UI Engineer\", \"React Developer\"], \"extra_locations\": [], \"include_remote\": true, \"exclude_title_words\": [\"intern\", \"senior\", \"sr\", \"lead\", \"principal\", \"staff\", \"manager\", \"head\", \"director\"], \"pages\": 2, \"rationale\": \"Added 'React Developer' as an alternate title because it returned relevant listings in Bangalore, and increased pages to 2 to capture more results while keeping remote searches enabled.\"}"
+     "{\"search_terms\": [\"Frontend Engineer\", \"Frontend Developer\", \"React Developer\", \"React Engineer\"], \"extra_locations\": [], \"include_remote\": true, \"exclude_title_words\": [\"senior\", \"sr\", \"lead\", \"principal\", \"staff\", \"manager\", \"head\", \"director\"], \"pages\": 2, \"rationale\": \"Added 'React Developer' and 'React Engineer' to capture more React\\u2011focused roles and increased pages to 2 to gather enough strong matches for an entry\\u2011level remote frontend engineer.\"}"
     ]
    ],
    "host": "cloudflare",
    "tokens": [
-    1297,
-    139
+    1379,
+    186
    ],
-   "seconds": 4.48
+   "seconds": 3.11
   },
   "f75a656e18be5c12": {
    "step": "plan",
@@ -4056,27 +4096,6 @@
    ],
    "seconds": 1.45
   },
-  "faee1c67209a9e49": {
-   "step": "plan",
-   "prompt": "352f1d5d458e7ba4",
-   "used_by": [
-    "then_only_remote/groq/plan/7"
-   ],
-   "content": "",
-   "tool_calls": [
-    [
-     "chatcmpl-tool-aa66d5a47818fe4d",
-     "submit_plan",
-     "{\"search_terms\": [\"Backend Engineer\", \"Backend Developer\", \"Python Backend Developer\"], \"extra_locations\": [], \"include_remote\": true, \"exclude_title_words\": [\"Support\", \"QA\", \"Recruiter\", \"Sales\", \"Teacher\"], \"pages\": 1, \"rationale\": \"Probed Bangalore for Backend Engineer and Developer; both returned relevant listings, so we'll search those titles plus a Python\\u2011focused variant, include remote jobs, and filter out non\\u2011engineering roles.\"}"
-    ]
-   ],
-   "host": "cloudflare",
-   "tokens": [
-    1131,
-    162
-   ],
-   "seconds": 5.33
-  },
   "fb75537a707ece33": {
    "step": "plan",
    "prompt": "352f1d5d458e7ba4",
@@ -4135,6 +4154,27 @@
     62
    ],
    "seconds": 1.7
+  },
+  "fdf44ed9b6bc1b79": {
+   "step": "plan",
+   "prompt": "352f1d5d458e7ba4",
+   "used_by": [
+    "frontend_no_crypto/groq/plan/3"
+   ],
+   "content": "",
+   "tool_calls": [
+    [
+     "chatcmpl-tool-85e8f36c306801c6",
+     "submit_plan",
+     "{\"search_terms\": [\"Frontend Engineer\", \"Frontend Developer\", \"React Developer\"], \"extra_locations\": [], \"include_remote\": true, \"exclude_title_words\": [], \"pages\": 1, \"rationale\": \"I probed remote listings for Frontend Engineer and Frontend Developer and found relevant results, so I\\u2019ll search those titles plus a common variant React Developer, focusing on remote-only jobs.\"}"
+    ]
+   ],
+   "host": "cloudflare",
+   "tokens": [
+    1017,
+    170
+   ],
+   "seconds": 5.3
   },
   "ff824e2d81ba6eb7": {
    "step": "plan",

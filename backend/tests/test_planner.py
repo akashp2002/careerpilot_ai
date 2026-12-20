@@ -129,6 +129,27 @@ async def test_agent_probes_then_submits(monkeypatch):
     assert "Technical Support Engineer" in tool_messages[0]["content"]
 
 
+@pytest.mark.parametrize("places, told, looked_in", [
+    (["Remote"], "only", "Remote"),
+    (["Pune", "Remote"], "welcome", "Bangalore"),
+])
+async def test_only_remote_is_never_tried_in_a_city(monkeypatch, places, told, looked_in):
+    """The model used to try the city on the resume when the user named none."""
+    tried = []
+
+    async def fake_probe(title, location):
+        tried.append(location)
+        return {"title": title, "location": location, "found": 1, "right_title": 1, "sample_titles": [title]}
+
+    model = ScriptedModel([[_call("probe_search", {"title": "Software Engineer", "location": "Bangalore"}, "p1")],
+                           [_call("submit_plan", _plan_args(), "s1")]])
+    monkeypatch.setattr(planner, "run_probe", fake_probe)
+    monkeypatch.setattr(planner, "groq_tool_turn", model)
+    await planner.make_plan(PREFS | {"locations": places, "remote_ok": True}, PROFILE | {"basics": {"location": "Bangalore"}})
+    assert tried == [looked_in]
+    assert f'"remote": "{told}"' in model.requests[0]["messages"][1]["content"]
+
+
 async def test_probe_budget_then_forced_submit(monkeypatch):
     monkeypatch.setattr(planner, "MAX_PROBES", 2)
 

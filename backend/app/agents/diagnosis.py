@@ -20,6 +20,7 @@ roles didn't help, doing it twice won't.
 import re
 from collections import Counter
 
+from app.agents.job_search import is_remote_location
 from app.core.matcher import ENOUGH_YEARS, SENIORITY_GAP, Candidate, meets_salary_requirement
 from app.core.must_haves import MISSING
 from app.core.stacks import stacks_in_title
@@ -149,5 +150,7 @@ def suggestions(state: dict) -> list[dict]:
     if preferences.get("salary_min") and hidden > 0:
         out.append({"text": f"Remove the minimum salary (it hides {hidden} job{'s' if hidden != 1 else ''})",
                     "request": "no minimum salary"})
-    out.append({"text": "Add another city", "request": None})
+    # Someone who wants only remote jobs has no use for another city
+    in_a_city = any(not is_remote_location(place) for place in preferences.get("locations") or [])
+    out.append({"text": "Add another city" if in_a_city else "Try another job title", "request": None})
     return out

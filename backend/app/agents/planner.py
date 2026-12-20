@@ -198,6 +198,12 @@ def _remote_allowed(preferences: dict) -> bool | None:
     return preferences.get("remote_ok")
 
 
+def _only_remote(preferences: dict) -> bool:
+    """They want remote jobs and named no city."""
+    places = preferences.get("locations") or []
+    return bool(_remote_allowed(preferences)) and all(is_remote_location(place) for place in places)
+
+
 def _grounded(words: list, titles: list[str]) -> list:
     """Words that appear (as whole words) in at least one of the titles."""
     text = " | ".join(t.lower() for t in titles)
@@ -366,8 +372,11 @@ def _assistant_message(message) -> dict:
     }
 
 
-async def run_planner_agent(context: str) -> tuple[dict, list[dict]]:
-    """The tool-calling loop. Returns (submit_plan arguments, probes made)."""
+async def run_planner_agent(context: str, only_remote: bool = False) -> tuple[dict, list[dict]]:
+    """The tool-calling loop. Returns (submit_plan arguments, probes made).
+
+    With `only_remote` every probe looks at remote jobs, whatever place the
+    model names: the city on the resume says nothing about that search."""
     messages = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": context}]
     probes: list[dict] = []
 
@@ -402,7 +411,7 @@ async def run_planner_agent(context: str) -> tuple[dict, list[dict]]:
                 args = json.loads(call.function.arguments or "{}")
             except json.JSONDecodeError:
                 return {"error": "Arguments weren't JSON."}
-            return await run_probe(args.get("title"), args.get("location"))
+            return await run_probe(args.get("title"), "Remote" if only_remote else args.get("location"))
 
         budget = MAX_PROBES - len(probes)
         answers = await asyncio.gather(*(answer(call, i < budget) for i, call in enumerate(calls)))
@@ -430,7 +439,8 @@ async def plan_in_one_call(context: str) -> dict:
 
 
 def build_context(preferences: dict, profile: dict, previous: dict | None = None, feedback: dict | None = None) -> str:
-    remote = {True: "welcome", False: "not wanted"}.get(_remote_allowed(preferences), "not specified")
+    remote = "only" if _only_remote(preferences) else {
+        True: "welcome", False: "not wanted"}.get(_remote_allowed(preferences), "not specified")
     request = {
         "role": preferences.get("role"),
         "locations": [loc for loc in preferences.get("locations") or [] if not is_remote_location(loc)],
@@ -468,7 +478,7 @@ async def make_plan(
     """(plan, probes, how it was made: "agent" | "single-shot" | "rules")."""
     context = build_context(preferences, profile, previous, feedback)
     try:
-        raw, probes = await run_planner_agent(context)
+        raw, probes = await run_planner_agent(context, _only_remote(preferences))
         mode = "agent"
     except Exception as e:
         logger.warning("Planner agent failed (%s: %s), planning in one call", type(e).__name__, str(e)[:200])

@@ -154,3 +154,5 @@ def test_suggestions_fit_the_search():
     hidden = _state(OTHER, preferences=PREFS | {"salary_min": 1500000}, plan=PLAN | {"locations": ["Pune", "Remote"]},
                     analyzed_jobs=[*OTHER, *({**job, "salary_max": 900000} for job in LEAD[:2])])
     assert [s["text"] for s in suggestions(hidden)] == ["Remove the minimum salary (it hides 2 jobs)", "Add another city"]
+    only_remote = _state(OTHER, preferences=PREFS | {"locations": ["Remote"], "remote_ok": True}, plan=PLAN | {"locations": ["Remote"]})
+    assert [s["text"] for s in suggestions(only_remote)] == ["Try another job title"]
