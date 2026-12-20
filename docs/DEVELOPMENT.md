@@ -110,7 +110,7 @@ cd backend
 python -m evals.run_jd_eval
 ```
 
-It scores the analyzer on 8 hand-labelled postings written to cover the hard cases (requirements after a long "About us", experience stated at the end, nice-to-haves, alternatives, soft-skill filler, an internship, a contract, a short snippet). Against the previous analyzer, with the same model:
+It scores the analyzer on 8 labelled postings written to cover the hard cases (requirements after a long "About us", experience stated at the end, nice-to-haves, alternatives, soft-skill filler, an internship, a contract, a short snippet). Against the previous analyzer, with the same model:
 
 | Metric | Before | After |
 | --- | --- | --- |
@@ -128,7 +128,7 @@ python -m evals.run_evidence_eval         # the rules alone, no API keys
 python -m evals.run_evidence_eval --ai    # with the model for the pairs the rules leave open
 ```
 
-It grades 60 requirement and resume line pairs, written and labelled by hand for this check, not taken from real resumes. Half were used to write the rules and the prompt; these are the results on the other 30:
+It grades 60 requirement and resume line pairs, written and labelled for this check, not taken from real resumes. Half were used to write the rules and the prompt; these are the results on the other 30:
 
 | Metric | Quote check only (before) | Rules and model |
 | --- | --- | --- |
@@ -164,7 +164,7 @@ The data is in `backend/evals/ranking`: 55 real postings (analysis only), 6 synt
 
 A job that states far more years than the candidate has (they have under 70% of them, and are more than a year and a half short) is kept out of Good and Strong too: 4 years against 9+, but not against 5+. The agent evaluation showed the need. In the graded pairs every such job was graded a stretch at best, and the rule changes none of the scores of the ranking check. There are few such jobs, so the exact cut-off is a judgement: shares from 50% to 80% did about as well.
 
-The cross-encoder (ms-marco-MiniLM-L-6-v2) didn't help: it was trained to match search queries to passages, not resumes to jobs. Its pass is fitted and kept, but off by default, which also saves about 90 MB on a small server. The grades are hand-assigned and the set is small, so these numbers compare rankers rather than promise accuracy; thumbs feedback from real searches is how the weights should keep improving. The Strong and Stretch cut-offs are fitted on the held-out scores. The fitted Good cut-off (0.871) was too strict: a real search ended with no good match among 39 jobs, so it was lowered by hand to 0.77. None of the 299 pairs graded "not a fit" comes out Good or Strong, and 12 of the 21 jobs rated Good or Strong were graded good or strong (the other 9 a stretch).
+The cross-encoder (ms-marco-MiniLM-L-6-v2) didn't help: it was trained to match search queries to passages, not resumes to jobs. Its pass is fitted and kept, but off by default, which also saves about 90 MB on a small server. The set is small, so these numbers compare rankers rather than promise accuracy; thumbs feedback from real searches is how the weights should keep improving. The Strong and Stretch cut-offs are fitted on the held-out scores. The fitted Good cut-off (0.871) was too strict: a real search ended with no good match among 39 jobs, so it was lowered by hand to 0.77. None of the 299 pairs graded "not a fit" comes out Good or Strong, and 12 of the 21 jobs rated Good or Strong were graded good or strong (the other 9 a stretch).
 
 **Choosing what to read** (`app/core/shortlist.py`). The model reads 25 jobs in the first round, and which ones used to depend on their ids rather than the resume. On the graded data, jobs graded good or strong that were among the 25 read:
 
@@ -193,7 +193,7 @@ python -m evals.run_agent_eval --ai              # ask the real AI for replies n
 python -m evals.run_agent_eval --update          # accept the current scores as the new standard
 ```
 
-The ranking check grades one step. This one runs the whole agent, from the user's words to the ranked list, through 48 scenarios: first searches, unclear or impossible requests, changes to a search, jobs passed on, and job boards or the AI failing. Only the outside is replaced (`evals/agent/world.py`): the job boards answer from 168 made-up postings, through the same HTTP calls and database rows the app reads, and the AI's replies are recordings. What each request means is written by hand (`scenarios.json`) and which jobs are right follows from the facts of the postings (`postings.txt`), so no AI grades anything. A scenario succeeds when the request was understood, no shown job breaks something the user insisted on, and at least 3 right jobs are in the first 10 (or all of them, if there are fewer).
+The ranking check grades one step. This one runs the whole agent, from the user's words to the ranked list, through 48 scenarios: first searches, unclear or impossible requests, changes to a search, jobs passed on, and job boards or the AI failing. Only the outside is replaced (`evals/agent/world.py`): the job boards answer from 168 made-up postings, through the same HTTP calls and database rows the app reads, and the AI's replies are recordings. What each request means is written down in advance (`scenarios.json`) and which jobs are right follows from the facts of the postings (`postings.txt`), so no AI grades anything. A scenario succeeds when the request was understood, no shown job breaks something the user insisted on, and at least 3 right jobs are in the first 10 (or all of them, if there are fewer).
 
 The first run found four mistakes in the code. "No fintech" in a first message was looked for in job titles only; avoided later, it left the fintech jobs already found, because their text was no longer kept; "only remote" left the jobs in cities; and a city the user took out could come back when the search was widened. It also showed jobs asking for 9 or more years as good matches for someone with 4. Before and after fixing these:
 
@@ -253,7 +253,7 @@ flowchart LR
     Health --> Publish
 ```
 
-- **CI:** Backend tests, the ranking check, Alembic migrations, an API health check and Playwright tests in three browsers, with PostgreSQL and Redis services.
+- **CI:** Backend tests, the ranking check, the agent evaluation, Alembic migrations, an API health check and Playwright tests in three browsers, with PostgreSQL and Redis services.
 - **CD:** Triggered only after the `E2E Tests` workflow completes successfully for `main`; manual dispatch remains available.
 - **Deployment target:** AWS EC2 with systemd-managed backend and Nginx-served frontend.
 - **Short interruptions:** The site keeps running while packages install and the frontend builds; only the backend restart interrupts it. A failure before that leaves the running version in place.

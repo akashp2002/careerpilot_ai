@@ -1,5 +1,5 @@
 """
-Measures job-description analysis against hand-labelled postings.
+Measures job-description analysis against labelled postings.
 
     python -m evals.run_jd_eval                      # the current analyzer
     python -m evals.run_jd_eval --analyzer some.module:function

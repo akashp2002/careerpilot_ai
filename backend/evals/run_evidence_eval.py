@@ -5,12 +5,12 @@ Measures how well resume evidence is graded (app/core/evidence.py).
     python -m evals.run_evidence_eval --ai    # with the model for the pairs the rules leave open
 
 evidence/pairs.json has 60 requirement and resume line pairs, written and
-graded by hand for this check (not from real resumes) before the rules were.
+graded for this check (not from real resumes) before the rules were.
 The "dev" half was used to write the rules; the "test" half was only scored.
 
-- weak shown as proof: graded weak or none by hand, strong or moderate by the app
+- weak shown as proof: graded weak or none in the data, strong or moderate by the app
 - proof called weak: the other way round
-- same grade: exactly the hand grade
+- same grade: exactly the grade in the data
 
 "Quote check only" is how it worked before: a quote counted as proof if it was
 in the resume and named the skill, and a duty was left to the model writing it.
