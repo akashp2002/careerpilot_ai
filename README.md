@@ -10,7 +10,7 @@ Describe the job you want in your own words. The agent plans a search, checks li
 
 No sign-up needed: press **Try the live demo** to run a real search with a sample resume. A search usually takes under two minutes.
 
-![A job match explained with quotes from the resume, and a note that three claims that couldn't be backed up were left out](docs/images/explained-match.png)
+![A strong job match explained with quotes from the resume, how strong each piece of evidence is, the gaps to close, and a note that one claim that could not be backed up was left out](docs/images/explained-match.png)
 
 ## What it does
 
